@@ -184,6 +184,11 @@ export class Occlusion {
     }));
   }
 
+  standard() {
+    this.quad.material.defines = {};
+    this.quad.material.needsUpdate = true;
+  }
+
   resize(renderer) {
     renderer.getDrawingBufferSize(this.size);
     this.target.setSize(this.size.x, this.size.y);

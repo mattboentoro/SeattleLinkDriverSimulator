@@ -13,6 +13,7 @@ import { busAtlas, plateAtlas } from './vehicles.js';
 import { Train, LENGTH } from './train.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
+import { Governor, standard, ultra } from './quality.js';
 
 export const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
 const passengerEye = 11.93;
@@ -29,6 +30,8 @@ export class View {
     this.camera = new T.PerspectiveCamera(52, 1, .049, 1560);
     this.camera.layers.enable(1);
     this.occlusion = new Occlusion(this.renderer, this.camera);
+    this.governor = new Governor(ultra);
+    this.lastFrame = 0;
     this.monitor = new T.PerspectiveCamera(54, 1.6, .08, 26);
     this.monitorBox = document.getElementById('door-monitor');
     this.aerial = keep(new T.Texture(assets.aerial));
@@ -70,7 +73,7 @@ export class View {
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (w < 1 || h < 1) return;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8, Math.sqrt(2550000 / (w * h))));
+    this.renderer.setPixelRatio(this.governor.scale * Math.min(devicePixelRatio, 1.8, Math.sqrt(2550000 / (w * h))));
     this.renderer.setSize(w, h, false);
     this.occlusion.resize(this.renderer);
     this.camera.aspect = w / h;
@@ -170,9 +173,21 @@ export class View {
     this.riders = new Riders(this.playRoot, this.train);
     this.scene.fog = new T.Fog(0xc6dfef, 81, 390);
     this.setCamera(0);
+    this.governor.reset();
+    this.lastFrame = 0;
     this.resize();
   }
+  pace() {
+    const now = performance.now(), dt = (now - this.lastFrame) / 1000;
+    const step = this.lastFrame && this.governor.sample(dt);
+    this.lastFrame = now;
+    if (step === 'extras') {
+      standard();
+      this.occlusion.standard();
+    } else if (step === 'scale') this.resize();
+  }
   render(d) {
+    this.pace();
     outdoorTime.value = d.time;
     const c = this.camera, s = d.s;
     const cameraS = s - [1.76, LENGTH + 11, passengerEye, 8.2][this.mode];

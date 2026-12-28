@@ -186,7 +186,11 @@ Drifting cloud shadows cross the ground, and the image uses an ACES film
 response with a cool-neutral grade. Roads, lots and platforms are damp
 from a morning shower: low spots hold shallow puddles that reflect the sky.
 On desktop browsers, contact shading also adds one bounce of nearby color
-and a light film grain; touch devices skip both to stay smooth.
+and a light film grain; touch devices skip both to stay smooth. If frames
+stay below 40 fps for more than a second and a half while driving, the game
+drops the bounce, grain and denser forests, then lowers render resolution in
+steps to 60%. It never raises quality again during a run. The lighter
+setting is remembered in the browser; clear the site's storage to reset it.
 The main camera uses a floating-point color buffer on compatible hardware.
 Lake Washington reflects the surroundings; smaller water surfaces reflect
 the sky. Wind and ripples follow the simulation clock, including pause.
