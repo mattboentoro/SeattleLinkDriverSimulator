@@ -2,7 +2,8 @@ import { PI, Parts, faces, group, lit, panel, print, random, surface } from './g
 import { bellevueDistrict as district } from './bellevue-data.js';
 import { bellevueFrame, bellevueStructures } from './bellevue-roads.js';
 import { stationFrame, trackCoordinates } from './district-roads.js';
-import { Buildings, fir, parkedBus, tree } from './scenery.js';
+import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
+import { asphalt, masonry } from './surfaces.js';
 import { roadSign } from './wayside.js';
 
 const white = 0xeff1e9, concrete = 0xbcc6c5, steel = 0x516673, ink = 0x263d4e, brick = 0xb75736;
@@ -350,7 +351,7 @@ function eastMain(parent, route, cutaways) {
 }
 
 function freeway(root) {
-  const b = new Parts(root);
+  const b = new Parts(root,lit,true);
   for (const [x,z,north] of [[90,32,false],[119,-44,true]]) {
     const k = north ? 1 : -1;
     for (const side of [-1,1]) b.cyl(x+side*7.5,-8.76,z,.155,7.11,steel);
@@ -366,10 +367,125 @@ function freeway(root) {
   b.finish();
 }
 
+// The vacant-looking spaces at NE 8th are mostly surface parking and
+// service drives. Keep the dealer forecourts low under the rail curve.
+function commercialFrontage(root, plot, x, z, cross) {
+  const rng = random(1168);
+  const pavement = new Parts(root,asphalt), edges = new Parts(root,masonry,true);
+  const cars = new Parts(root,lit,true), frontage = plot('116th service buildings');
+  const shops = new Buildings(frontage), service = new Parts(frontage,masonry,true);
+  const lot = (u, v, n, rows, y = 0) => {
+    const w = 2.24*n+1.25;
+    pavement.box(u,y-.108,v,w,.22,rows*9.5,0x636969);
+    for (let i = 0; i < rows; i++)
+      parkingRow(cars,u-n*1.12,y+.012,v+9.5*(i-(rows-1)/2),n,rng);
+    for (const k of [-1,1]) edges.box(u+k*w/2,y+.071,v,.22,.16,rows*9.5,concrete);
+  };
+  const drive = (u,v,w,d) => pavement.box(u,-.048,v,w,.125,d,0x515b61);
+  // Service station with a striped canopy, shop and two dispenser islands.
+  const fuel = (u,v,k) => {
+    drive(u,v,12.8,13.7);
+    service.box(u,4.36,v,10.8,.76,6.53,white);
+    service.box(u,4.48,v,10.85,.312,6.59,k > 0 ? 0x165993 : 0xdd8c32);
+    for (const t of [-1,1]) {
+      service.box(u+t*2.74,1.99,v,.29,4,.39,white);
+      service.box(u+t*2.74,.167,v,.97,.31,4.9,concrete);
+      for (const end of [-1,1]) {
+        service.box(u+t*2.74,1.054,v+end*1.3,.62,1.61,.75,steel);
+        service.box(u+t*2.74,1.414,v+end*1.3,.65,.47,.61,white);
+        service.cyl(u+t*2.74,.66,v+end*2.32,.06,1.03,0xf0b332);
+      }
+    }
+    shops.lowRise(u+10*k,0,v+1,0,7.5,8.26,1,true,.43,4.84);
+    service.box(u-5*k,2.44,v-5.1,.32,4.91,.38,steel);
+    service.box(u-5*k,4.2,v-5.1,2.52,2.36,.34,0x12588e);
+    for (const h of [3.65,4.05,4.45]) service.box(u-5*k,h,v-5.1,2.09,.11,.36,white);
+  };
+  fuel(192.5,cross+20,1);
+  fuel(x+76,cross+21,-1);
+  shops.lowRise(x-29,0,cross+25,0,6.37,11.9,1,true,.34,4.5);
+  shops.lowRise(x+15,0,cross+22,0,7.71,9.34,1,false,.26,4.88);
+  lot(x-29,cross+37.8,3,1);
+  lot(x+15,cross+37.2,6,1);
+  // Ribbed service garage, bays and a fenced auto yard on the outside
+  // of the bend, bounded by Eastrail and the 119th Ave access drive.
+  const u = x+5.5, v = -32;
+  service.box(u,2.91,v,22.39,5.91,12.28,0xbdc2bb);
+  service.box(u,5.92,v,23.13,.33,12.9,0x69767e);
+  service.box(u,5.24,v,22.57,.51,12.59,0x3d6a79);
+  for (let i = -2; i <= 2; i++) {
+    const bay = u+i*4.18;
+    service.box(bay,2.13,v+6.22,3.48,4.33,.16,0x45525d);
+    service.box(bay,2,v+6.33,3.13,3.97,.11,0x91a2a8);
+    for (let j = 1; j < 7; j++) service.box(bay,j*.57,v+6.4,3.14,.061,.05,steel);
+    service.box(bay,3.18,v+6.42,3.16,.52,.075,0x344f61);
+    service.box(bay,6.28,v-2,1.76,.52,2.21,0x89979a);
+  }
+  drive(x+19,-25,38,34);
+  drive(x+36,-42,43,6);
+  drive(x+58,-8,6,101);
+  drive(x+108,-42,8,184);
+  drive(x+81,-20,51,5);
+  drive(201,-35,34,5.1);
+  drive(x+8,44,92,5.75);
+  for (const k of [-1,1]) {
+    edges.box(x+58+k*3.41,.07,-8,.71,.27,101,concrete);
+    edges.box(x+108+k*4.57,.07,-42,.97,.27,184,concrete);
+    for (let i = 0; i < 10; i++)
+      pavement.box(x+108+k*.19,.032,-78+i*8,.105,.025,5.56,0xd2b962);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = x+11+i*4.5;
+    edges.cyl(a,1.02,-40,.043,2.04,steel);
+    if (i < 9) {
+      edges.box(a+2.25,2,-40,4.51,.068,.073,steel);
+      edges.box(a+2.25,.79,-40,4.51,.085,.067,steel);
+    }
+  }
+  for (const [dx,v,n,rows] of [[24,-17,6,1],[38,-30,11,1],[41,-51,12,1],
+    [83,-34,12,2],[79,-6,13,2],[19,18,6,3],[43,36,9,1],
+    [66,z+13,9,3],[92,z+20,10,3],[73,86,12,2],[-45,z-64,9,2]]) lot(x+dx,v,n,rows);
+  lot(191,cross+36,5,1);
+  lot(190,z,4,4);
+  for (const dx of [16,49,72,98]) {
+    lamp(edges,x+dx,0,-48,1);
+    for (const w of [-24,8,38]) tree(edges,x+dx,0,w,4+rng()*3,rng());
+  }
+  // Raised concrete islands in the divided stretch of NE 8th.
+  for (const [a,end] of [[190,x-23],[x+3,x+46],[x+69,x+96]]) {
+    edges.box((a+end)/2,.287,cross,end-a,.2,1.46,0xb9b8aa);
+    edges.box((a+end)/2,.399,cross,end-a-.81,.09,1.24,0x587545);
+    for (let u = a+1.5; u < end-1; u += 2.34) {
+      edges.ball(u,.635,cross,1.31,.49,.61,0x55753f);
+      if (u < a+2) tree(edges,u,.42,cross,3.8,rng());
+    }
+  }
+  // The narrow three-storey 700 block between 112th and the HOV ramp.
+  const lower = new Buildings(plot('112th frontage'));
+  lower.lowRise(65.81,-12.25,-36.4,0,9.91,11.1,3,true,.06,9.6);
+  lower.lowRise(66.32,-12.25,18,0,9.56,10.71,1,false,.13,4.9);
+  lower.lowRise(66.23,-12.25,32,0,9.65,8.4,2,true,.46,6.7);
+  lower.lowRise(66.87,-12.25,45,0,11.57,11.8,5,true,.7,13.9);
+  lower.lowRise(63,-12.25,88,0,17,19,3,true,.23,9.8);
+  lot(65.5,-46.78,4,1,-12.2);
+  lot(63.7,104,6,1,-12.2);
+  for (let i = 0; i < 23; i++) {
+    const v = -237+i*5.1;
+    (i%3 ? tree : fir)(edges,64.1+3*rng(),-12.27,v,7+rng()*7,rng());
+  }
+  shops.finish();
+  lower.finish();
+  pavement.finish();
+  cars.finish();
+  service.finish();
+  edges.finish();
+}
+
 function wilburton(root, route, plot) {
   const at = trackCoordinates(route, root), [x,,z] = at(7615), cross = at(7560)[2];
+  commercialFrontage(root,plot,x,z,cross);
   const medical = plot('Overlake'), shops = plot('Wilburton shops');
-  const rng = random(8008), b = new Parts(root), west = new Buildings(medical), lots = new Buildings(shops);
+  const rng = random(8008), b = new Parts(root,masonry,true), west = new Buildings(medical), lots = new Buildings(shops);
   const foundations = new Parts(medical);
   for (const [east,south,w,d,h] of district.medical) {
     const u = 147+(east-9995)*.195, v = z+(south+2028)*.345;
@@ -387,19 +503,20 @@ function wilburton(root, route, plot) {
   for (const [east,south,w,d,h] of district.wilburton) {
     if (east < 10100) continue;
     const u = x+(east-10241)*.433-(east < 10200 && south < -2010 ? 14 : 0);
-    const v = south > -1600 ? (south+1500)*.23+33 :
+    const v = south > -1400 ? 90 : south > -1600 ? (south+1500)*.23+33 :
       south > -1917 ? Math.max(cross+23, z+(south+2028)*.421) : Math.min(cross-22,z+(south+2028)*.421);
     lots.lowRise(u,0,v,0,w*.338,d*.312,h > 10 ? 3 : 1,true,rng(),h*.72);
   }
   lots.finish();
   const parking = new Buildings(root);
-  for (const [u,v] of [[195,-70],[192,8],[206,-16],[240,-2],[x+24,z],[x+25,z+24],[x-42,z+26],[x+60,cross+45]]) {
+  for (const [u,v] of [[192,8],[206,-16],[x+1,-2],[x+24,z],[x+25,z+24],[x-42,z+26]]) {
     parking.lot(u,0,v,0,rng);
   }
   parking.finish();
   const frontage = new Buildings(plot('116th frontage'));
   frontage.lowRise(150,-7,23,0,27,19,3,true,.62,17);
   frontage.lowRise(151,-6,-44,0,21,31,5,false,.27,16);
+  frontage.lowRise(158,-5,cross+23,0,13,11,1,false,.42,7.4);
   frontage.trim.box(150,-9.44,23,27,5.73,19,0x858f8a);
   frontage.trim.box(151,-9.07,-44,21,6.56,31,0x858f8a);
   frontage.finish();
@@ -437,8 +554,8 @@ function wilburton(root, route, plot) {
     if (i%3 === 1) lamp(b,184,0,v,-1);
   }
   for (let i = 0; i < 75; i++) {
-    const u = x+69+rng()*84, v = -275+rng()*395;
-    if ([cross,63,114].some(a => Math.abs(v-a) < 14) || (v < z-32 && u < x+126)) continue;
+    const u = x+132+rng()*74, v = -275+rng()*395;
+    if ([cross,63,114].some(a => Math.abs(v-a) < 14) || (u < x+153 && v > -165 && v < 55)) continue;
     (i%3 ? fir : tree)(b,u,0,v,8+rng()*13,rng());
   }
   for (const k of [-1,1]) {
@@ -454,7 +571,7 @@ function wilburton(root, route, plot) {
     lamp(b,u,0,cross+12,-1);
   }
   for (let i = 0; i < 140; i++) {
-    const x = 330 + rng()*83, z = -74 + rng()*216;
+    const x = 400 + rng()*65, z = -74 + rng()*216;
     if (Math.abs(z-63) < 14 || Math.abs(z-114) < 13) continue;
     fir(b,x,0,z,12+rng()*17,rng());
   }
@@ -471,9 +588,9 @@ function wilburton(root, route, plot) {
   b.finish();
 }
 
-export function buildBellevue(parent, route) {
+export function buildBellevue(parent, route, ground) {
   const root = bellevueFrame(parent, route);
-  const { paths, cutaways, vehicles, sixth } = bellevueStructures(root,route);
+  const { paths, cutaways, vehicles, sixth } = bellevueStructures(root,route,ground);
   const plot = name => {
     const part = group(root);
     part.name = name;

@@ -139,7 +139,7 @@ function bank(route, s, side) {
 
 // Adjacent triangles use exactly the same cross-section, even where a curve
 // or chunk ends. Paint is part of the surface, not a second plane above it.
-export function roadSurface(root, route, start, end, junctions) {
+export function roadSurface(root, route, start, end, junctions, landQuads) {
   const ground = route.geo.track.point;
   const vertices = [], colors = [];
   const quad = (a, b, c, d, color) => {
@@ -228,6 +228,7 @@ export function roadSurface(root, route, start, end, junctions) {
       band(3, inner, asphalt, -.037, STREET_Y);
     } else {
       const y1 = Math.min(STREET_Y, route.height(s) - .31), y2 = Math.min(STREET_Y, route.height(t) - .31);
+      if (area !== 'tunnel' && !river) landQuads?.push(vertices.length / 3);
       quad(ground(s, OTHER - inner, y1), ground(s, inner, y1), ground(t, inner, y2),
         ground(t, OTHER - inner, y2), area === 'tunnel' ? 0x222c36 : grass);
       if (y1 < STREET_Y || y2 < STREET_Y) for (const x of [OTHER - inner, inner]) {
@@ -243,6 +244,7 @@ export function roadSurface(root, route, start, end, junctions) {
         const z = hill ? b.rise * Math.min(1, (OUTER - v) / 12) : 0;
         quad(at(s, u), at(s, toU, y), at(t, toV, z), at(t, v), grass);
         if (!river) {
+          landQuads?.push(vertices.length / 3 - 6);
           colors[colors.length - 2] = [a[from], a[to], b[to]];
           colors[colors.length - 1] = [a[from], b[to], b[from]];
         }

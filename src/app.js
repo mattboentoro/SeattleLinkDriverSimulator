@@ -4,7 +4,15 @@ import { makeRoute, lines, terrainAt } from './routes.js';
 import { RailMap } from './map.js';
 import { basemap, landmarks } from './geography.js';
 import { Sound } from './audio.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import rainierUrl from './rainier.svg';
+import aerialUrl from './seattle-metro.webp';
+import skyUrl from './noon.hdr';
+import detailUrl from './surface-detail.webp';
+import canopiesUrl from './canopies.webp';
+import linkUrl from './link-logo.svg';
+import agencyUrl from './sound-transit-logo.svg';
+import noseUrl from './sound-transit-vertical.svg';
 
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -310,6 +318,7 @@ function closeViews() {
 function camera(mode, hint = true) {
   closeViews();
   view.setCamera(mode, terrainAt(route, drive.s).station?.side ?? drive.stop.side);
+  el('hud').classList.toggle('passenger', mode === 2);
   text(el('view-name'), CAMERAS[mode]);
   Array.from(el('views').children).forEach((b, i) => b.setAttribute('aria-pressed', mode === i));
   if (hint && mode === 3) toast('Drag to orbit · pinch or scroll to zoom');
@@ -489,15 +498,15 @@ function notice(message) {
   el('notice').hidden = false;
   text(el('notice'), message);
 }
-function initialize(rainierImage) {
+function initialize(assets) {
   // Don't leave a live, unmonitored WebGL context waiting for image decoding.
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) {
     notice('Link Driver requires WebGL 2. Open this file in a current browser with hardware acceleration enabled.');
     return;
   }
-  view = new View(canvas, gl, rainierImage);
-  map = new RailMap(el('route-map'), selectStop);
+  view = new View(canvas, gl, assets);
+  map = new RailMap(el('route-map'), selectStop, assets.aerial);
   el('download-data').href = URL.createObjectURL(new Blob([JSON.stringify({ ...basemap, landmarks })], { type: 'application/json' }));
   wireControls();
   new ResizeObserver(() => {
@@ -513,7 +522,7 @@ function initialize(rainierImage) {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     const { mode, orbitSide, zoom, pan, tilt } = view;
-    view = new View(canvas, gl, rainierImage);
+    view = new View(canvas, gl, assets);
     if (drive) {
       view.start(route);
       Object.assign(view, { mode, orbitSide, zoom, pan, tilt });
@@ -524,6 +533,16 @@ function initialize(rainierImage) {
   selectRoute(1);
 }
 
-const image = new Image();
-image.src = rainierUrl;
-image.decode().then(() => initialize(image), () => notice('Could not load the embedded Mount Rainier image.'));
+async function image(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
+Promise.all([image(rainierUrl), image(aerialUrl), image(detailUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
+  image(linkUrl), image(agencyUrl), image(noseUrl)]).then(
+  ([rainier, aerial, detail, canopies, panorama, link, agency, nose]) =>
+    initialize({ rainier, aerial, detail, canopies, panorama, marks: { link, agency, nose } }),
+  error => notice(`Could not load the embedded game textures: ${error.message}`)
+);

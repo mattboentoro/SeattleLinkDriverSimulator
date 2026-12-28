@@ -2,6 +2,7 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { PI, Parts, faces, group, lit } from './gfx.js';
 import { platformAt } from './geography.js';
 import { MID, STREET_Y } from './roads.js';
+import { surfaceFinish } from './surfaces.js';
 
 const concrete = 0xb8bbb6, white = 0xf6f5ed, yellow = 0xefbc52;
 
@@ -77,6 +78,7 @@ export function roadNetwork(parent) {
       }
     }
     const surface = faces(root, vertices, colors);
+    surfaceFinish(surface.material, 'asphalt');
     surface.castShadow = path.some(deck);
     if (speed) {
       for (let i = 0; i < lanes; i++) {

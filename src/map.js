@@ -1,5 +1,6 @@
 import { airportDistrict, basemap, bellevueStop, inBellevue, landmarks, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
+import { drawAerial } from './metro.js';
 
 const places = [
   ['SEATTLE', 47.612, -122.331], ['BELLEVUE', 47.612, -122.19],
@@ -28,13 +29,17 @@ function drawBellevue(c, scale, stroke) {
     c.fill();
   };
   for (const park of [d.park, d.isan]) shape(park, '#387560');
+  for (const verge of d.verges) shape(verge, '#386352');
+  for (const lot of d.lots) shape(lot, '#485d69');
+  for (const drive of d.drives) stroke(drive, '#83989b', Math.max(.78, scale*4.1));
   shape(d.lake, '#0b293e');
   for (const street of d.streets) stroke(street, '#526e79', Math.max(1.1, 11 * scale));
   for (const road of d.freeway) stroke(road, '#879395', 21 * scale);
   for (const ramp of d.ramps) stroke(ramp, '#72888f', Math.max(1, 6 * scale));
   stroke(d.eastrail, '#6cd49e', Math.max(1.35, 5 * scale));
   stroke(d.transitCenter, '#8eb9bf', 19 * scale);
-  for (const [blocks, color] of [[d.blocks, '#45616e'], [d.eastMain, '#586f7a'], [d.wilburton, '#46616c'],
+  for (const [blocks, color] of [[d.blocks, '#45616e'], [d.eastMain, '#586f7a'], [d.wilburton, '#5a7783'],
+    [d.frontage, '#78929a'],
     [d.medical, '#647f91'], [d.towers, '#89a6b7']]) {
     for (const [x, z, w, h, height] of blocks) {
       c.fillStyle = height > 135 ? '#b4ced4' : color;
@@ -133,8 +138,9 @@ function drawStadiums(c, scale, stroke) {
 }
 
 export class RailMap {
-  constructor(canvas, select) {
+  constructor(canvas, select, aerial) {
     this.canvas = canvas;
+    this.aerial = aerial;
     this.ctx = canvas.getContext('2d');
     this.select = select;
     this.pointers = new Map();
@@ -299,6 +305,7 @@ export class RailMap {
     c.translate(...this.xy([0, 0]));
     c.scale(scale, scale);
     c.lineJoin = c.lineCap = 'round';
+    drawAerial(c, this.aerial, scale, this.center, w, h);
     c.fillStyle = '#0b293e';
     c.strokeStyle = '#315368';
     c.lineWidth = 1 / scale;
@@ -433,6 +440,8 @@ export class RailMap {
         ['Meydenbauer Center',9627,-1773],['Transit Center',9381,-1729],
         ['NE 8th St',10030,-1926],['Main St',9420,-1124],['112th Ave SE',9730,-773],
         ['116th Ave NE',10099,-1501],['NE 6th St',9770,-1722],['Hilton Bellevue',9854,-801],
+        ['Hotel 116',10002,-1785],['Lake Bellevue Dr',10423,-2097],['120th Ave NE',10492,-1761],
+        ['Lincoln Center',9945,-1631],['Whole Foods',10179,-2027],
         ['NE 4th St',9320,-1530],['110th Ave NE',9496,-1270]]) {
         label(name, ...this.xy([x,z]), name === 'Eastrail' ? '#91e4b6' : '#bad8df', 10.4,
           name === 'Meydenbauer Center' ? 1 : 0);

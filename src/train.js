@@ -1,12 +1,15 @@
 import * as T from 'three';
-import { PI, Parts, ease, group, keep, lit, panel, pitch, point, print, random, texture, unlit, yaw } from './gfx.js';
+import { PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, random, texture, unlit, yaw } from './gfx.js';
+import { reflective } from './daylight.js';
+import { PassengerInfo, passengerCabin } from './interior.js';
+import { HALF, cabPanels, doorCenters, sidePanel } from './carbody.js';
 
-const HALF = 12.6, CAR = 25.85, COUPLER = .68;
+const CAR = 25.85, COUPLER = .68;
+const carDoors = [...doorCenters, ...doorCenters.map(z => CAR - z).reverse()];
 export const LENGTH = CAR * 2 + COUPLER;
-export const DOORS = [3.55, 10.44, CAR - 10.44, CAR - 3.55,
-  CAR + COUPLER + 3.55, CAR + COUPLER + 10.44, LENGTH - 10.44, LENGTH - 3.55];
+export const DOORS = [...carDoors, ...carDoors.map(z => CAR + COUPLER + z)];
 const enamel = 0xf6f8f5, silver = 0xbac9cf, navy = 0x152938, rubber = 0x131b24;
-const blue = 0x0865ac, teal = 0x10b8b1, gold = 0xffc03b;
+const skirt = 0x132c51, gold = 0xffc03b;
 
 function gradient(ctx, x1, y1, x2, y2, stops) {
   const grad = ctx.createLinearGradient(x1, y1, x2, y2);
@@ -29,134 +32,216 @@ function led(ctx, route, x, y, w, h) {
   ctx.font = `900 ${h * .66}px Arial`;
   ctx.fillStyle = '#ffffff';
   ctx.fillText(route.line, x + h / 2, y + .54 * h);
-  ctx.fillStyle = '#ffbc49';
-  ctx.shadowColor = '#ff8b23';
-  ctx.shadowBlur = 6;
-  ctx.font = `700 ${h * .61}px monospace`;
-  ctx.fillText(route.sign.toUpperCase(), x + w * .5 + h * .48, y + h * .54, w - h - 32);
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#07121966';
-  for (let i = 0; i < h; i += 7) ctx.fillRect(x + h, y + i, w - h, 1.6);
-  for (let i = h; i < w; i += 7) ctx.fillRect(x + i, y + 4, 1.5, h - 8);
+  ledText(ctx, route.sign, x + h, y, w - h, h);
 }
 
-function frontArt(route) {
+function frontArt(route, marks) {
   return texture(1024, 1280, (c, w, h) => {
     c.fillStyle = gradient(c, 0, 0, w, 0, [
-      [0, '#c0d2dd'], [.15, '#fdfcf4'], [.62, '#edf4f7'], [.88, '#ccdbe2'], [1, '#91a9bc']]);
+      [0, '#bec4ca'], [.12, '#f4f3ed'], [.52, '#fffefa'], [.88, '#e7e7e4'], [1, '#9aa5ae']]);
     c.fillRect(0, 0, w, h);
-    const stripe = (y, depth, color) => {
-      c.beginPath();
-      c.moveTo(0, y);
-      c.bezierCurveTo(200, y + 35, 700, y + 35, w, y);
-      c.lineTo(w, y + depth);
-      c.bezierCurveTo(700, y + depth + 35, 200, y + depth + 35, 0, y + depth);
-      c.fillStyle = color;
-      c.fill();
-    };
-    stripe(1060, 198, '#095899');
-    stripe(1040, 62, '#04adae');
-    stripe(1031, 12, '#a6d749');
-    const shield = new Path2D('M 55 247 Q 54 72 200 64 L 824 64 Q 970 72 969 247 L 938 773 Q 934 860 854 869 Q 512 890 170 869 Q 90 860 86 773 Z');
-    c.fillStyle = '#0c1923';
+    // Dark fiberglass brow wraps over the top of the front window.
+    c.fillStyle = gradient(c, 145, 0, 217, 235, [
+      [0, '#5a6b8b'], [.18, '#465b7f'], [.75, '#233957'], [1, '#14263b']]);
+    c.fill(new Path2D('M 0 0 H1024 L 947 237 Q 919 182 870 170 L 157 170 Q 110 182 77 237 Z'));
+    c.lineWidth = 4;
+    c.strokeStyle = '#8290a1';
+    c.stroke(new Path2D('M 18 0 L 87 211 M 1006 0 L 937 211'));
+    const shield = new Path2D('M 69 222 Q 69 148 153 143 Q 512 130 871 143 Q 955 148 955 222 L 941 817 Q 938 871 876 879 Q 512 930 148 879 Q 86 871 83 817 Z');
+    c.fillStyle = '#101721';
     c.fill(shield);
-    c.strokeStyle = '#7891a1';
-    c.lineWidth = 6;
+    c.strokeStyle = '#526174';
+    c.lineWidth = 7;
     c.stroke(shield);
     c.save();
-    const windowShape = new Path2D('M 89 287 Q 88 251 125 251 L 899 251 Q 936 251 935 287 L 904 760 Q 900 828 835 832 Q 512 850 189 832 Q 124 828 120 760 Z');
+    const windowShape = new Path2D('M 101 258 H 923 L 911 798 Q 911 856 861 861 Q 512 903 163 861 Q 113 856 113 798 Z');
     c.clip(windowShape);
-    c.fillStyle = gradient(c, 0, 240, 100, 855, [
-      [0, '#163044'], [.46, '#36566a'], [.67, '#416881'], [.68, '#27435a'], [1, '#15293a']]);
-    c.fillRect(0, 230, w, 650);
-    const rng = random(77);
+    c.fillStyle = gradient(c, 0, 264, 25, 839, [
+      [0, '#16394c'], [.11, '#4695ab'], [.262, '#cbe4e5'], [.265, '#465963'],
+      [.54, '#53646b'], [.75, '#455564'], [.76, '#263442'], [1, '#101b28']]);
+    c.fillRect(0, 256, w, 646);
+    const rng = random(117);
     for (let i = 0; i < w; i += 45) {
-      c.fillStyle = '#142c4299';
-      c.fillRect(i, 605 - rng() ** 2 * 167, 48, 330);
+      c.fillStyle = '#25384a67';
+      c.fillRect(i, 686 - rng() ** 2 * 117, 46, 330);
     }
-    c.fillStyle = '#06192970';
-    c.fillRect(90, 719, 860, 182);
-    c.fillRect(199, 552, 164, 167);
-    c.fillRect(651, 540, 150, 179);
-    c.fillStyle = '#b9e9ff15';
-    c.fill(new Path2D('M 128 840 L 425 250 L 638 250 L 361 850 Z M 420 850 L 700 250 L 740 250 L 472 850 Z'));
-    c.strokeStyle = '#aff0ff3b';
-    c.lineWidth = 3;
-    c.stroke(new Path2D('M 0 310 Q 512 430 1024 325 M 0 334 Q 512 453 1024 350'));
-    c.restore();
-    led(c, route, 148, 98, 728, 142);
-    c.strokeStyle = '#0a1620';
-    c.lineWidth = 12;
-    c.lineCap = 'round';
-    c.stroke(new Path2D('M 488 850 L 647 524 L 707 354 M 515 857 L 655 535 M 553 768 L 732 304'));
-    c.strokeStyle = '#7693a4';
+    c.fillStyle = '#101b2799';
+    c.fillRect(90, 736, 860, 167);
+    c.fillRect(507, 377, 7, 366);
+    c.fillRect(168, 695, 258, 47);
+    c.fillRect(658, 637, 106, 115);
+    c.fillStyle = '#e3f7ff15';
+    c.fill(new Path2D('M 111 830 L 341 250 L 496 250 L 249 858 Z M 359 852 L 595 250 L 642 250 L 405 866 Z'));
+    c.strokeStyle = '#e6f5ff54';
     c.lineWidth = 2;
-    c.stroke(new Path2D('M 488 850 L 647 524 L 707 354'));
-    c.fillStyle = '#203f54';
-    c.font = 'bold 48px Arial';
-    c.fillText(route.line === 1 ? '214' : '238', 512, 981);
-    for (const x of [64, 718]) {
-      rounded(c, x, 906, 242, 121, 53, '#829399');
-      rounded(c, x + 6, 911, 230, 110, 49, '#132534');
-      for (const offset of [60, 135]) {
-        const xx = x + (x < 100 ? offset : 242 - offset);
-        rounded(c, xx - 34, 928, 68, 68, 34, '#a6b9c4');
-        rounded(c, xx - 27, 935, 54, 54, 27, '#fffdde');
-      }
-      rounded(c, x + (x < 100 ? 178 : 28), 939, 36, 47, 20, '#ffc247');
+    c.stroke(new Path2D('M 45 365 Q 451 328 992 354 M 670 200 L 289 727 M 546 223 L 914 596'));
+    c.restore();
+    led(c, route, 111, 162, 802, 89);
+    c.strokeStyle = '#111923';
+    c.lineWidth = 11;
+    c.lineCap = 'round';
+    c.stroke(new Path2D('M 562 830 L 424 720 L 198 718 M 569 819 L 434 706 M 152 708 L 480 708 M 400 656 L 425 767'));
+    c.strokeStyle = '#445462';
+    c.lineWidth = 4;
+    c.stroke(new Path2D('M 558 820 L 431 712 L 190 711'));
+    rounded(c, 456, 823, 112, 40, 8, '#0d1621');
+    c.fillStyle = gradient(c, 0, 1000, 0, h, [[0, '#243d68'], [.3, '#183463'], [1, '#08172c']]);
+    c.fillRect(0, 1014, w, 266);
+    for (const y of [1023, 1046, 1069, 1092]) {
+      c.fillStyle = '#111b32';
+      c.fillRect(0, y, w, 5);
+      c.fillStyle = '#576684';
+      c.fillRect(0, y + 5, w, 3);
     }
-    rounded(c, 339, 1147, 346, 150, 28, '#0d2133');
-    rounded(c, 442, 12, 140, 32, 14, '#fff6d3');
+    for (const flip of [false, true]) {
+      c.save();
+      if (flip) { c.translate(w, 0); c.scale(-1, 1); }
+      c.fillStyle = '#00a2aa';
+      c.fill(new Path2D('M 0 878 L 166 929 L 270 1014 H0Z'));
+      c.fillStyle = '#066479';
+      c.fill(new Path2D('M0 933 L143 972 L200 1014 H0Z'));
+      c.fillStyle = '#172332';
+      c.fill(new Path2D('M 61 1019 V911 Q 66 897 88 903 L 296 935 Q 342 944 354 1019 Z'));
+      rounded(c, 86, 939, 60, 23, 5, '#ffbb38');
+      rounded(c, 86, 973, 60, 28, 5, '#c42d2d');
+      rounded(c, 177, 950, 126, 52, 12, '#89959e');
+      rounded(c, 181, 954, 118, 44, 10, '#fff3cd');
+      c.fillStyle = '#ccbd95';
+      for (let x = 193; x < 295; x += 21) c.fillRect(x, 955, 2, 42);
+      c.restore();
+    }
+    c.drawImage(marks.nose, 443, 914, 138, 91);
+    for (const x of [429,541]) rounded(c, x, 1218, 54, 24, 5, '#080e19');
   });
 }
 
-// The windscreen is recessed and the lower shell bows out around the coupler.
-function nose(parent, route) {
-  const geo = new T.PlaneGeometry(1, 1, 46, 40);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const col = i % 47;
-    const u = Math.max(-1, Math.min(1, (23 - col) / 22)), v = uv.getY(i);
-    uv.setX(i, (1 - u) / 2);
-    if (col === 0 || col === 46) {
-      pos.setXYZ(i, u * 1.364, .19 + v * 3.33, .83);
-      continue;
-    }
-    const cap = Math.max(0, (v - .87) / .13, (.12 - v) / .12);
-    const half = 1.365 - .16 * cap * cap - .045 * v;
-    const z = -.17 + .44 * Math.max(0, v - .23) + .45 * Math.abs(u) ** 4 + .17 * cap * cap;
-    pos.setXYZ(i, u * half, .19 + v * 3.33, z);
-  }
-  geo.computeVertexNormals();
-  const shell = new T.Mesh(geo, new T.MeshBasicMaterial({ map: frontArt(route) }));
-  shell.castShadow = true;
+// The curved forehead runs back into a raised roof fairing. Keep the
+// dashboard behind this one-sided shell so the operator can see through it.
+function nose(parent, route, marks) {
+  const { front, brow, lamp } = cabPanels();
+  const shell = new T.Mesh(front, reflective(new T.MeshPhongMaterial({
+    map: frontArt(route,marks), shininess: 46, specular: 0x3d4752
+  }), .18, true));
+  shell.name = 'Link cab shell';
+  shell.castShadow = shell.receiveShadow = true;
   parent.add(shell);
+  const fairing = new T.Mesh(brow, new T.MeshPhongMaterial({ color: 0x3d5273, side: T.DoubleSide }));
+  fairing.castShadow = fairing.receiveShadow = true;
+  parent.add(fairing);
+  const rim = new Parts(parent), headlight = new Parts(parent, unlit);
+  const [,lampY,lampZ] = lamp;
+  const lens = (batch, depth, radius, length, color) =>
+    batch.cyl(0,lampY+.46*depth,lampZ-depth,radius,length,color,-1.09);
+  lens(rim,.01,.14,.122,0x112031);
+  lens(rim,.072,.119,.019,0xb9bec0);
+  lens(rim,.083,.105,.015,0x4d514e);
+  lens(headlight,.091,.081,.011,0xffe8ac);
+  lens(headlight,.1,.062,.008,0xfffff3);
+  for (const y of [.725,.789,.853]) rim.box(0,y,-.229,1.41,.022,.026,0x101e38);
+  for (const k of [-1,1]) {
+    rim.box(k*1.308,.605,.197,.096,.051,.26,skirt);
+    headlight.box(k*.712,1.04,-.213,.185,.064,.018,0xfffada,0,-k*.16);
+  }
+  rim.finish();
+  headlight.finish();
 }
 
-const wave = keep(new T.MeshLambertMaterial({ map: keep(texture(1600, 200, (c, w, h) => {
-  c.fillStyle = '#f7fafc';
-  c.fillRect(0, 0, w, h);
-  for (const [dy, fill] of [[0, '#93cf45'], [11, '#00aead'], [50, '#0476bc'], [82, '#12467c']]) {
-    c.beginPath();
-    c.moveTo(0, 91 + dy);
-    c.bezierCurveTo(460, 110 + dy, 470, -42 + dy, 950, 50 + dy);
-    c.bezierCurveTo(1300, 116 + dy, 1230, 156 + dy, 1600, 82 + dy);
-    c.lineTo(w, h);
-    c.lineTo(0, h);
-    c.fillStyle = fill;
-    c.fill();
-  }
-})) }));
-
-const reflection = keep(new T.MeshBasicMaterial({
-  transparent: true, depthWrite: false, opacity: .66,
+const reflection = keep(reflective(new T.MeshPhongMaterial({
+  transparent: true, depthWrite: false, opacity: .79, shininess: 99, specular: 0x7e9daf,
   map: keep(texture(512, 256, (c, w, h) => {
-    c.fillStyle = gradient(c, 0, 0, 0, h, [[0, '#0e253a'], [.58, '#45748a'], [.6, '#244864'], [1, '#101e34']]);
+    c.fillStyle = gradient(c, 0, 0, 0, h, [[0, '#09141f'], [.58, '#294458'], [.6, '#1c3044'], [1, '#0d1721']]);
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#c7f6ff24';
+    c.fillStyle = '#c7f6ff11';
     c.fill(new Path2D('M 0 256 L 173 0 H 280 L 105 256 Z M 134 256 L 312 0 H 346 L 171 256 Z'));
   }))
-}));
+}), .25));
+
+// One continuous paint job per side, sampled by both fixed panels and
+// sliding leaves. Coordinates here are meters along and down from the roof.
+function sideFinish(sign, marks) {
+  const map = texture(2520, 659, (c, w, h) => {
+    c.scale(w/HALF, h/3.295);
+    if (sign > 0) { c.translate(HALF,0); c.scale(-1,1); }
+    c.fillStyle = gradient(c, 0, 0, 0, 3.3, [
+      [0,'#b4c1ce'], [.05,'#f3f6f8'], [.23,'#fdfdfa'], [.7,'#eff1f1'], [1,'#aeb6c5']]);
+    c.fillRect(0,0,HALF,3.3);
+    for (const [offset, color] of [[0,'#00a6b0'],[.144,'#006478'],[.288,'#102d53']]) {
+      c.beginPath();
+      c.moveTo(0,2.325+offset);
+      for (let i = 0; i < 6; i++) {
+        const a = i*2.24;
+        c.bezierCurveTo(a+.39,2.325+offset,a+.59,2.138+offset,a+.93,2.138+offset);
+        c.bezierCurveTo(a+1.23,2.138+offset,a+1.41,2.427+offset,a+1.68,2.427+offset);
+        c.bezierCurveTo(a+1.93,2.427+offset,a+2.03,2.325+offset,a+2.24,2.325+offset);
+      }
+      c.lineTo(HALF+.9,3.3); c.lineTo(0,3.3); c.closePath();
+      c.fillStyle = color;
+      c.fill();
+    }
+    c.fillStyle = gradient(c,0,2.5,0,3.3,[[0,'#19396b00'],[.48,'#4171ac27'],[1,'#040c22bf']]);
+    c.fillRect(0,2.5,HALF,.8);
+    c.fillStyle = '#344352';
+    c.fillRect(1.12,.251,HALF,.012);
+    c.fillStyle = '#233950';
+    c.fillRect(.23,2.73,HALF,.017);
+    c.fillStyle = '#080f20';
+    c.fillRect(.23,3.232,HALF,.064);
+    for (const z of [1.86, 2.775, 4.325, 5.75, 7, 8.24, 9.664, 11.215, 12.51]) {
+      c.fillStyle = '#3e536e82';
+      c.fillRect(z,2.033,.009,1.21);
+      c.fillStyle = '#c1d5e292';
+      for (const y of [2.8,3.16]) c.fillRect(z+.051,y,.044,.017);
+    }
+    const logo = (z, y, art, length) => {
+      c.save();
+      c.translate(z,y);
+      if (sign > 0) c.scale(-1,1);
+      c.drawImage(art, -length/2, 0, length, length * art.naturalHeight / art.naturalWidth);
+      c.restore();
+    };
+    logo(2.326,.393,marks.link,1.087);
+    logo(8.151,.351,marks.agency,2.169);
+    c.save();
+    c.translate(1.406,.851);
+    c.scale(sign > 0 ? -.0087 : .0087,.01);
+    c.fillStyle = '#283a5d';
+    c.textAlign = 'center';
+    c.font = 'bold 18px Arial';
+    c.fillText('119B',0,0);
+    c.restore();
+    const window = (x,y,w,h,r) => {
+      rounded(c,x,y,w,h,r,'#79868a');
+      rounded(c,x+.013,y+.013,w-.026,h-.026,r-.012,'#0c141b');
+      c.globalCompositeOperation = 'destination-out';
+      rounded(c,x+.058,y+.061,w-.116,h-.122,r-.042,'#000');
+      c.globalCompositeOperation = 'source-over';
+    };
+    window(.948,.925,.889,1.11,.107);
+    window(2.002,.777,.637,1.164,.103);
+    for (let i = 0; i < 4; i++) window(4.442+1.293*i,.779,1.176,1.167,.095);
+    window(11.35,.779,1.142,1.167,.095);
+    for (const z of doorCenters) {
+      for (const k of [-1,1]) {
+        window(z+.36*k-.243,.955,.486,1.127,.094);
+        c.fillStyle = '#2b3c45';
+        c.fillRect(z+.75*k,.736,.017,2.42);
+      }
+      c.fillStyle = '#a6adb3';
+      c.fillRect(z-.765,.697,1.53,.044);
+      c.fillStyle = '#344852';
+      c.fillRect(z-.765,.741,1.53,.012);
+    }
+  });
+  return reflective(new T.MeshPhongMaterial({
+    map, alphaTest: .5, specular: 0x414751, shininess: 43
+  }), .045);
+}
+
+function skin(parent, material, sign, dir = 0) {
+  const shell = new T.Mesh(sidePanel(sign,dir),material);
+  shell.castShadow = shell.receiveShadow = true;
+  parent.add(shell);
+}
 
 function cab(parent, b, lights) {
   const shell = group(parent);
@@ -190,11 +275,17 @@ function cab(parent, b, lights) {
 }
 
 function equipment(b) {
-  b.box(0, 3.57, 6.7, 2.26, .14, 10.47, 0x7f949e);
-  for (const z of [2.65, 7.9]) {
-    b.box(0, 3.78, z, 2.13, .39, 2.35, silver);
-    for (let i = 0; i < 14; i++) b.box(0, 3.989, z + i * .126 - .81, 1.73, .022, .07, 0x627787);
-    for (const side of [-1, 1]) b.box(side * 1.07, 3.77, z, .025, .18, 1.95, navy);
+  b.box(0, 3.554, 7.3, 2.28, .13, 10.48, 0x828e9c);
+  for (const z of [3.31, 7.9]) {
+    b.box(0, 3.694, z, 2.08, .192, 2.35, silver);
+    for (let i = 0; i < 20; i++) b.box(0, 3.793, z + i * .093 - .89, 1.73, .014, .063, 0x4c606c);
+    for (const side of [-1, 1]) b.box(side * 1.043, 3.682, z, .025, .11, 1.95, navy);
+  }
+  for (const k of [-1,1]) {
+    b.box(1.234*k,3.56,6.965,.263,.164,11.26,enamel);
+    b.box(1.188*k,3.665,7.19,.298,.141,10.82,enamel,0,0,-k*.42);
+    b.box(1.024*k,3.711,7.32,.098,.128,10.53,0xd1d8de);
+    for (const z of [3.53,6.54,9.56,12.48]) b.box(1.23*k,3.586,z,.264,.169,.012,silver);
   }
   b.box(0, 3.74, 11.05, 1.58, .23, 2.44, navy);
   for (const side of [-1, 1]) {
@@ -207,108 +298,89 @@ function equipment(b) {
   b.box(0, 5.5, 11.3, 1.85, .082, .17, rubber);
 }
 
-function buildHalf(route, display, sideDisplay) {
+function buildHalf(route, info, sideDisplay, marks) {
   const body = new T.Group();
   const b = new Parts(body, lit, true), lights = new Parts(body, unlit);
-  const aisle = new Parts(body);
-  nose(body, route);
+  nose(body, route, marks);
   equipment(b);
   cab(body, b, lights);
+  passengerCabin(body, route, info);
   b.box(0, .36, 6.56, 2.68, .27, 12.09, 0x57616d);
   b.box(0, .51, 6.48, 2.68, .06, 12.22, 0x657584);
   b.box(0, .79, .83, 2.51, .94, .41, enamel);
-  b.box(0, 3.15, 6.56, 2.66, .67, 12.07, enamel);
-  b.box(0, 3.25, .786, 2.39, .38, .55, enamel);
+  b.box(0, 3.15, 6.89, 2.65, .67, 11.42, enamel);
+  b.box(0, 3.25, 1.053, 2.3, .38, .27, enamel);
   b.box(0, 2.83, 6.57, 2.56, .1, 12, 0xd3dadc);
-  b.box(0, .28, -.03, .83, .28, .42, rubber);
-  b.box(0, .31, -.3, .54, .23, .23, 0x52606b);
-  b.box(0, .31, -.425, .33, .12, .02, rubber);
-  b.box(0, 2.55, 2.51, 1.37, .34, .2, rubber);
-  panel(body, display, 0, 2.55, 2.619, 1.3, .26);
+  b.box(0, .24, .215, 1.92, .199, .57, rubber);
+  b.box(0, .285, -.115, .43, .155, .195, 0x1d2631);
   for (const sign of [-1, 1]) {
     const x = sign * 1.312, ry = sign * PI / 2;
-    b.box(x, 3.37, 6.63, .102, .23, 11.94, enamel);
-    b.box(x, 3.05, 6.55, .109, .415, 12.1, enamel);
-    b.box(x, 2.786, 6.55, .115, .12, 12.09, navy);
-    b.box(x, .29, 6.48, .113, .16, 12.22, 0x0d4176);
-    b.box(x, 2.12, .8, .135, 1.74, .41, enamel);
-    b.box(x * .95, 1.94, .675, .13, 2.46, .25, rubber, 0, -.45 * sign);
-    for (const [a, end] of [[.39, 2.8], [4.3, 9.69], [11.19, HALF]]) {
+    const paint = sideFinish(sign,marks);
+    skin(body,paint,sign);
+    b.box(x, 3.044, 6.872, .095, .755, 11.45, enamel);
+    b.box(x, .294, 6.49, .095, .205, 12.22, skirt);
+    b.box(x, 2.017, 1.889, .096, 1.66, .154, enamel);
+    b.box(x, 1.87, .872, .091, 1.29, .108, enamel);
+    b.box(x, 1.986, 1.394, .058, 1.103, .817, rubber);
+    for (const [a, end] of [[0, 2.8], [4.3, 9.69], [11.19, HALF]]) {
       const z = (a + end) * .5, d = end - a;
-      b.box(x, .83, z, .104, 1.05, d, enamel);
-      b.box(x, 1.32, z, .11, .123, d, navy);
-      panel(body, wave, sign * 1.369, .835, z, d, .99, ry);
-      const panes = Math.ceil(d / 2.15);
-      for (let i = 0; i < panes; i++) {
-        const loc = a + (i + .5) * d / panes;
-        b.box(x, 2.03, a + i * d / panes, .114, 1.48, .107, navy);
-        panel(body, reflection, sign * 1.34, 2.045, loc, d / panes - .08, 1.38, ry);
-      }
-      b.box(x, 2.03, end - .04, .114, 1.48, .08, navy);
+      const inset = a === 0 ? .82 : 0;
+      b.box(x, .922, z+inset/2, .096, 1.014, d-inset, enamel);
+      panel(body, reflection, sign*1.348, 2.055, z+inset/2, d-inset, 1.317, ry);
+      b.box(x, 1.438, z+inset/2, .096, .069, d-inset, 0x8c9a9e);
     }
-    panel(body, sideDisplay, sign * 1.373, 3.056, 5.78, 2.44, .36, ry);
-    b.box(sign * 1.48, 2.52, .77, .16, .31, .27, 0x183041);
-    b.box(sign * 1.4, 2.68, .77, .29, .055, .1, silver);
+    for (let i = 0; i <= 4; i++) b.box(x,2.06,4.381+i*1.293,.091,1.325,.146,enamel);
+    for (const doorZ of doorCenters) {
+      b.box(x,3.113,doorZ,.095,.739,1.504,enamel);
+      b.box(x,.366,doorZ,.095,.345,1.504,skirt);
+      b.box(sign*1.38,.476,doorZ,.037,.045,1.377,silver);
+    }
+    panel(body, sideDisplay, sign * 1.371, 2.978, 5.58, 2.18, .282, ry);
+    b.box(sign*1.414,2.459,1.927,.091,.173,.155,enamel);
+    b.box(sign*1.434,2.438,1.918,.067,.081,.163,rubber);
+    for (const y of [.996,1.158]) b.cyl(sign*1.373,y,.816,.055,.029,y>1 ? gold : silver,0,0,PI/2);
     for (const z of [2.08, 11.18]) {
-      b.box(0, .225, z, 1.94, .32, 1.91, rubber);
+      if (sign > 0) b.box(0, .225, z, 1.94, .32, 1.91, rubber);
       for (const a of [-.55, .55]) {
         b.cyl(sign * .72, .25, z + a, .25, .165, rubber, 0, 0, PI / 2);
         b.cyl(sign * .82, .25, z + a, .15, .05, silver, 0, 0, PI / 2);
       }
     }
-    for (const doorZ of [3.55, 10.44]) {
+    for (const doorZ of doorCenters) {
       for (const dir of [-1, 1]) {
         b.box(x, 1.59, doorZ + .757 * dir, .135, 2.39, .057, rubber);
-        aisle.cyl(sign * .96, 1.65, doorZ + .84 * dir, .028, 2.23, gold);
-        aisle.box(sign * .965, 1.14, doorZ + .855 * dir, .55, .94, .05, 0xcbd9df);
       }
-      b.box(x, 2.81, doorZ, .135, .15, 1.54, navy);
+      b.box(x, 2.78, doorZ, .129, .056, 1.54, 0x6c797e);
       b.box(x, .51, doorZ, .15, .046, 1.44, gold);
-      lights.box(sign * 1.386, 2.86, doorZ, .028, .043, .66, 0xffdc8b);
+      lights.box(sign * 1.386, 2.823, doorZ, .028, .037, .39, 0xffdc8b);
     }
     for (const dir of [-1, 1]) {
       const leaf = group(body);
       leaf.name = `leaf${sign}:${dir}`;
-      const d = new Parts(leaf);
-      for (const z0 of [3.55, 10.44]) {
+      const d = new Parts(leaf, lit, true);
+      skin(leaf,paint,sign,dir);
+      for (const z0 of doorCenters) {
         const z = z0 + .36 * dir;
-        d.box(1.379 * sign, .925, z, .052, .776, .713, sign === 1 ? blue : 0x085f9d);
-        d.box(1.379 * sign, 2.625, z, .052, .24, .713, blue);
-        d.box(1.409 * sign, 1.02, z, .015, .089, .71, teal);
-        d.box(1.409 * sign, 1.093, z, .015, .042, .71, 0x94d443);
-        d.box(1.345 * sign, .94, z, .023, .784, .711, 0xb9d2de);
-        for (const e of [-1, 1]) d.box(1.38 * sign, 1.91, z + .313 * e, .067, 1.27, .093, blue);
+        d.box(1.378*sign,.978,z,.052,.876,.713,0x5884ad);
+        d.box(1.378*sign,2.613,z,.052,.252,.713,0x5884ad);
+        for (const e of [-1,1]) {
+          d.box(1.38*sign,1.965,z+.295*e,.045,1.12,.116,0x5884ad);
+          d.box(1.348*sign,1.965,z+.229*e,.019,1.126,.035,rubber);
+        }
         d.box(1.381 * sign, 1.63, z - .34 * dir, .075, 2.21, .032, rubber);
-        panel(leaf, reflection, 1.39 * sign, 1.9, z, .568, 1.25, ry);
-        d.box(1.382 * sign, 1.72, z, .047, .042, .58, gold);
-        d.box(1.354 * sign, 1.26, z, .15, .045, .64, silver);
-        d.cyl(1.417 * sign, 1.215, z - .18 * dir, .055, .036, 0xe8ffd1, 0, 0, PI / 2);
+        panel(leaf, reflection, 1.395*sign, 1.965, z, .47, 1.097, ry);
+        d.box(1.364*sign,.586,z,.121,.048,.692,silver);
+        d.cyl(1.421*sign,1.195,z-.18*dir,.045,.028,0xc6e5de,0,0,PI/2);
+        if (dir === sign) {
+          d.cyl(1.328*sign,1.274,z-.207*dir,.054,.025,silver,0,0,PI/2);
+          d.cyl(1.308*sign,1.274,z-.207*dir,.041,.023,0xe34d2c,0,0,PI/2);
+        }
       }
       d.finish();
-    }
-    for (let i = 0; i < 8; i++) {
-      const z = 4.92 + i * .595;
-      aisle.box(1.05 * sign, .717, z, .39, .34, .535, navy);
-      aisle.box(.995 * sign, .963, z, .58, .16, .55, i < 2 ? 0x168f96 : 0x1d629f);
-      aisle.box(1.235 * sign, 1.32, z, .109, .695, .554, i < 2 ? 0x1ba3a1 : 0x164c82);
-      aisle.box(1.226 * sign, 1.66, z, .132, .058, .574, silver);
-    }
-    aisle.box(1.03 * sign, 2.615, 7.58, .47, .26, 9.83, 0xd4dadb);
-    lights.box(.78 * sign, 2.63, 7.54, .132, .06, 9.89, 0xfff9dd);
-    aisle.box(.57 * sign, 2.432, 7.54, .048, .045, 9.89, gold);
-    for (let i = 0; i < 10; i++) {
-      const z = 3.37 + .88 * i;
-      aisle.box(.57 * sign, 2.337, z, .027, .204, .032, 0x435664);
-      aisle.box(.57 * sign, 2.216, z, .04, .04, .163, gold);
-    }
-    for (const z of [4.28, 7.1, 9.78, 11.43]) {
-      aisle.cyl(.57 * sign, 2.601, z, .021, .33, silver);
-      if (z === 7.1) aisle.cyl(.57 * sign, 1.48, z, .025, 1.91, gold);
     }
   }
   b.finish();
   lights.finish();
-  aisle.finish();
   return body;
 }
 
@@ -324,12 +396,12 @@ function bellows(parent) {
 }
 
 export class Train {
-  constructor(parent, route) {
+  constructor(parent, route, marks) {
     this.root = group(parent);
     this.route = route;
     const side = new T.MeshBasicMaterial({ map: texture(768, 112, c => led(c, route, 0, 0, 768, 112)) });
-    this.display = print('WELCOME ABOARD', '#ffe3a3', '#0a1b26');
-    const template = buildHalf(route, this.display, side);
+    this.info = new PassengerInfo(route);
+    const template = buildHalf(route, this.info, side, marks);
     this.segments = [];
     this.joints = [];
     for (let unit = 0; unit < 2; unit++) {
@@ -345,8 +417,13 @@ export class Train {
         const dashboard = body.getObjectByName('cab');
         dashboard.visible = false;
         const leaves = [];
-        for (const side of [-1, 1]) for (const dir of [-1, 1]) {
-          leaves.push({ obj: body.getObjectByName(`leaf${side}:${dir}`), dir, side: rear ? -side : side });
+        for (const side of [-1, 1]) {
+          const physical = rear ? -side : side;
+          const indicators = body.getObjectByName(`door-indicators:${side}`);
+          for (const lamp of indicators.children) lamp.material = this.info.indicators[physical];
+          for (const dir of [-1, 1]) {
+            leaves.push({ obj: body.getObjectByName(`leaf${side}:${dir}`), dir, side: physical });
+          }
         }
         if (!unit && !rear) {
           this.cab = body;
@@ -356,20 +433,6 @@ export class Train {
       }
     }
     this.move(0, 0, 1, true);
-  }
-
-  setDisplay(name) {
-    if (this.displayName === name) return;
-    this.displayName = name;
-    const c = this.display.map.image.getContext('2d');
-    c.fillStyle = '#0c1925';
-    c.fillRect(0, 0, 640, 112);
-    c.fillStyle = '#ffca64';
-    c.textBaseline = 'middle';
-    c.textAlign = 'center';
-    c.font = 'bold 63px monospace';
-    c.fillText(name.toUpperCase(), 320, 58, 615);
-    this.display.map.needsUpdate = true;
   }
 
   move(s, slide, platformSide, straight = false) {

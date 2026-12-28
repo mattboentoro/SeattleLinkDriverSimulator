@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { Group, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
 import { airportAt, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import { expressway, frontage, intersections, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
@@ -10,9 +10,47 @@ import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../sr
 import { airportPlatform, SEA_WALK } from '../src/airport-stations.js';
 import { bellevueFrame, bellevueRoads, bellevueStructures } from '../src/bellevue-roads.js';
 import { bellevuePlatform, bellevuePortal } from '../src/bellevue-stations.js';
+import { cabPanels, doorCenters, sidePanel } from '../src/carbody.js';
+import { MetroGround } from '../src/metro.js';
+import atlas from '../src/metro-atlas.json' with { type: 'json' };
 
 const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol Hill',
   'Westlake', 'Symphony', 'Pioneer Square', 'International District/Chinatown'];
+
+test('the raked Link cab meets continuous painted headers without filling the sliding doorways', () => {
+  const { front, brow } = cabPanels(), cab = new Mesh(front);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, 1));
+  const noseAt = y => {
+    ray.ray.origin.set(0, y, -1);
+    return ray.intersectObject(cab)[0].point.z;
+  };
+  const angle = Math.atan((noseAt(3) - noseAt(1.5)) / 1.5) * 180 / Math.PI;
+  assert.ok(Math.abs(angle - 15) < .1, `Windscreen rake: ${angle}`);
+  for (const side of [-1, 1]) {
+    const wall = new Mesh(sidePanel(side));
+    const sample = (z, y, object = wall) => {
+      ray.ray.origin.set(side * 2, y, z);
+      ray.ray.direction.set(-side, 0, 0);
+      return ray.intersectObject(object)[0];
+    };
+    for (const dir of [-1, 1]) {
+      const leaf = new Mesh(sidePanel(side, dir));
+      for (const center of doorCenters) {
+        const z = center + dir * .36;
+        assert.equal(sample(z, 1.7), undefined, 'Open door must be clear');
+        const header = sample(z, 3.23), sill = sample(z, .35), closed = sample(z, 1.7, leaf);
+        assert.ok(header && sill && closed, `Missing paint at ${side}, ${z}`);
+        assert.ok(Math.abs(header.uv.x - closed.uv.x) < 1e-6);
+        assert.ok(Math.abs(sill.uv.x - closed.uv.x) < 1e-6);
+        assert.ok(Math.abs(header.uv.y - sample(center + dir * .9, 3.23).uv.y) < 1e-6);
+      }
+      dispose(leaf);
+    }
+    dispose(wall);
+  }
+  dispose(cab);
+  brow.dispose();
+});
 
 test('station anchors survive distance compression and route reversal', () => {
   for (const line of [1, 2]) {
@@ -30,6 +68,28 @@ test('station anchors survive distance compression and route reversal', () => {
     const [x, y] = project(47.6116, -122.337);
     const [wx, wy] = out.stops.find(st => st.name === 'Westlake').xy;
     assert.ok(Math.hypot(wx - x, wy - y) < 35);
+  }
+});
+
+test('Bellevue terrain samples the aerial photograph at the platform centers in either direction', () => {
+  const sheets = Object.values(atlas), region = atlas.bellevue;
+  const width = Math.max(...sheets.map(s => s.x + s.width)), height = Math.max(...sheets.map(s => s.y + s.height));
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), root = new Group();
+    const texture = new Texture(), ground = new MetroGround(root, route, texture);
+    const frame = bellevueFrame(root, route), terrain = [];
+    bellevueStructures(frame, route, ground);
+    frame.traverse(o => { if (o.material?.map === texture) terrain.push(o); });
+    root.updateMatrixWorld(true);
+    for (const st of route.stops.filter(s => s.code >= 57 && s.code <= 59)) {
+      ray.ray.origin.set(...route.geo.track.point(st.s - 24, MID, 20));
+      const [{ uv }] = ray.intersectObjects(terrain);
+      const x = region.west + (uv.x * width - region.x) * region.meters;
+      const z = region.north + ((1 - uv.y) * height - region.y) * region.meters;
+      assert.ok(Math.hypot(x - st.xy[0], z - st.xy[1]) < 16, `Aerial offset at ${st.name}`);
+    }
+    dispose(root);
   }
 });
 

@@ -7,7 +7,8 @@ const read = file => readFile(file, 'utf8');
 const font = async file => (await readFile(`node_modules/${file}`)).toString('base64');
 const [html, css, code, ui, display, licenses] = await Promise.all([
   read('src/index.html'), read('src/style.css'),
-  build({ entryPoints: ['src/app.js'], bundle: true, minify: true, write: false, loader: { '.svg': 'dataurl' },
+  build({ entryPoints: ['src/app.js'], bundle: true, minify: true, write: false,
+    loader: { '.svg': 'dataurl', '.webp': 'dataurl', '.hdr': 'dataurl' },
     format: 'iife', target: 'es2020', legalComments: 'none' }),
   font('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
   font('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2'),

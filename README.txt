@@ -45,6 +45,15 @@ on the right and Meydenbauer Center on the left. For the skyline view,
 start from Downtown Redmond and pick Wilburton. The Eastrail truss is on
 the right as the train crosses NE 8th. Look ahead as the tracks turn west
 over I-405. In Orbit (4), drag to face east for the Cascade Range.
+Look for the service garages, car lots, planted median and fuel canopies
+along 116th and NE 8th. Zoom the map for buildings and access roads.
+
+Passenger view
+Press 3 to look down the aisle. The near four-stop display shows the
+current or next stop and the exit side on approach. Blue door lights turn
+green on the boarding side when the doors are open. A smaller amber
+display above the far cab door repeats the station name. Drag to look
+around the car, including the wheelchair-access decal on the right.
 
 Training mode
 Turn on Training mode before starting to drive an empty train. Hold Power
@@ -98,6 +107,47 @@ python tools\render_rainier.py USGS_1_n47w122.tif. This writes
 dist\rainier-reference.webp, not the illustration used by the game.
 https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n47w122/USGS_1_n47w122.tif
 
+Photography and daylight
+The map and ground use an offline mosaic of public-domain USDA FPAC-BC
+National Agriculture Imagery Program (NAIP) photography, Washington 2023.
+It covers both lines at 8 m per pixel, with 2 m insets around the stadiums
+and Bellevue. The 3D ground follows the shortened track, so aerial features
+are approximate. To regenerate src\seattle-metro.webp, install numpy,
+pillow and rasterio in a separate Python environment and run
+python tools\render_metro.py with internet access. The game itself and
+npm run build use only the included files.
+https://planetarycomputer.microsoft.com/dataset/naip
+
+The HDR sky is Kloofendal 48d Partly Cloudy (Pure Sky), by Greg Zaal and
+Jarod Guest, oriented for Seattle at noon PDT in early September. The sky
+lights the scene and reflections. Filtered sunlight shadows and screen-space
+ambient occlusion add detail near the train. The panorama and the four
+grayscale channels of src\surface-detail.webp are from Poly Haven (CC0):
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/grass_path_3
+https://polyhaven.com/a/concrete_floor_02
+https://polyhaven.com/a/gravel_stones
+https://polyhaven.com/license
+The foliage in src\canopies.webp combines CC0 photos from OpenGameArt:
+high-res tree textures by rubberduck and Leafy tree/plant branch by
+qubodup, based on a texture by titus.
+https://opengameart.org/content/high-res-tree-textures
+https://opengameart.org/content/leafy-treeplant-branch
+
+Train and lettering
+The two-car model is based on Seattle's Kinkisharyo Series 1 vehicles.
+The interior combines elements of the E-Suite refurbishment with the
+older amber station display. Dimensions and fittings are illustrative.
+https://www.kinkisharyo.com/projects/seattle-wa-sound-transit-st/
+https://www.soundtransit.org/blog/platform/our-oldest-trains-are-getting-new-look-whole-lot-more
+The Link and Sound Transit lettering uses vector outlines from Sound
+Transit's signage manual via Wikimedia Commons (public-domain text logos,
+resized and recolored). The trademarks belong to Sound Transit.
+https://commons.wikimedia.org/wiki/File:Sound_Transit_Link_Light_Rail_logo.svg
+https://commons.wikimedia.org/wiki/File:Sound_Transit_logo.svg
+https://commons.wikimedia.org/wiki/File:Sound_Transit_vertical_logo.svg
+
 Geography and notices
 This independent game is not affiliated with Sound Transit and is not for
 navigation or operator training. The map uses real distances; the 3D route
@@ -110,8 +160,8 @@ https://www.soundtransit.org/ride-with-us/routes-schedules/2-line
 https://www.soundtransit.org/ride-with-us/stations/link-light-rail-stations
 https://www.soundtransit.org/blog/platform/understanding-sound-transits-new-three-digit-station-codes
 https://seattletransitblog.com/2026/02/09/signs-for-two-car-link-trains-return-to-seattle/
-The game draws its own signs. Platform photos were consulted as references;
-no photographs or official sign images are embedded in the game.
+The game draws its own platform signs. No station reference photographs
+or official platform sign images are embedded in the game.
 https://commons.wikimedia.org/wiki/Category:Pinehurst_station
 https://commons.wikimedia.org/wiki/Category:Westlake_station_(Sound_Transit)
 https://commons.wikimedia.org/wiki/Category:Judkins_Park_station
@@ -143,7 +193,7 @@ The First Avenue storefronts, hotel, event center, bus bases and industrial
 buildings use generalized OpenStreetMap footprints and estimated heights.
 The playable alignment has wider tracks and tighter curves than the map,
 so some setbacks and ramp lengths differ. Google satellite and Street View
-were visual references only; no imagery is bundled or fetched. Mount Rainier
+were references only; no Google imagery is bundled or fetched. Mount Rainier
 follows its bearing from the route. During a drive, separate layers of
 Cascade peaks and wooded foothills follow the eastern horizon. The crests
 are illustrative, with exaggerated relief and approximate geographic anchors
@@ -162,7 +212,7 @@ without changing the stop height. NE 6th meets the HOV ramps in the median;
 the separate rail bridge continues east past 116th. Building heights,
 ramps, setbacks and station architecture are simplified. Google Maps
 satellite, Street View and project photos were visual references only.
-No photographs or Google map data are shipped or requested by the game.
+No Google imagery or Google map data are shipped or requested by the game.
 https://www.openstreetmap.org/#map=16/47.6146/-122.1905
 https://www.openstreetmap.org/relation/4547854
 https://aiawa.org/portfolio/bellevue-downtown-station-sound-transit/
@@ -247,5 +297,5 @@ Roads and water: U.S. Census Bureau, 2025 TIGER/Line.
 https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
 
 Three.js, Inter, and Barlow Condensed are bundled with their license notices
-in the exported HTML. The train, scenery, interface and sound effects are
-created in code; no map tiles, external images or online accounts are needed.
+in the exported HTML. The models, textures, interface and sound effects
+run offline; no map server, external images or online accounts are needed.
