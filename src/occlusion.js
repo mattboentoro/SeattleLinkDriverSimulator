@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { sunDirection } from './daylight.js';
+import { outdoorTime, sunDirection } from './daylight.js';
+import { ultra } from './quality.js';
 
 const vertexShader = `
   varying vec2 vUv;
@@ -48,23 +49,28 @@ export class Occlusion {
     }));
     this.quad = new FullScreenQuad(new T.ShaderMaterial({
       depthTest: false, depthWrite: false, blending: T.NoBlending,
+      defines: ultra ? { ULTRA: 1 } : {},
       uniforms: {
         image, size,
         glow: { value: this.glow.texture },
         depth: { value: this.target.depthTexture },
         sun: { value: new T.Vector3() },
+        worldSun: { value: sunDirection },
         daylight: { value: 1 },
-        invProjection: { value: camera.projectionMatrixInverse }
+        time: outdoorTime,
+        invProjection: { value: camera.projectionMatrixInverse },
+        viewToWorld: { value: camera.matrixWorld }
       },
       vertexShader,
       fragmentShader: `
         uniform sampler2D image, glow;
         uniform highp sampler2D depth;
         uniform vec2 size;
-        uniform vec3 sun;
-        uniform float daylight;
-        uniform mat4 invProjection;
+        uniform vec3 sun, worldSun;
+        uniform float daylight, time;
+        uniform mat4 invProjection, viewToWorld;
         varying vec2 vUv;
+        vec3 bounce = vec3(0.);
 
         vec3 positionAt(vec2 uv) {
           float z = textureLod(depth, uv, 0.).x;
@@ -93,33 +99,86 @@ export class Occlusion {
           const int count = 16;
           for (int i = 0; i < count; i++) {
             float t = (float(i) + .5) / float(count);
-            vec3 delta = positionAt(vUv + pixel * dir * (1.5 + pixels * t * t)) - p;
+            vec2 uv = vUv + pixel * dir * (1.5 + pixels * t * t);
+            vec3 delta = positionAt(uv) - p;
             float length2 = max(dot(delta, delta), .0000001);
             float facing = max(dot(normal, delta) * inversesqrt(length2) - .12, 0.);
-            blocked += facing * max(1. - length2 / (radius * radius), 0.);
+            float weight = facing * max(1. - length2 / (radius * radius), 0.);
+            blocked += weight;
+            #ifdef ULTRA
+            // One diffuse bounce from what the occluders show on screen.
+            if ((i & 1) == 0) bounce += textureLod(image, uv, 0.).rgb * min(weight * 2.2, 1.);
+            #endif
             dir = mat2(-.73737, .67549, -.67549, -.73737) * dir;
           }
+          bounce *= (2. / float(count)) * (1. - smoothstep(30., 90., distance));
           return 1. - min(.64, 2.85 * blocked / float(count)) * (1. - smoothstep(45., 115., distance));
         }
 
-        vec3 daylightFilm(vec3 rgb, vec3 p) {
+        float hash(vec2 q) {
+          return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        float noise(vec2 q) {
+          vec2 i = floor(q), f = fract(q);
+          f = f * f * (3. - 2. * f);
+          return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
+                     mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
+        }
+
+        // Shadows of the partly cloudy sky, projected along the sun from a
+        // 1.2 km cloud deck and drifting with the westerly wind.
+        float cloudShade(vec3 world) {
+          vec2 q = world.xz + worldSun.xz / worldSun.y * (1200. - world.y);
+          q = (q + vec2(7.2, -2.1) * time) / 620.;
+          float n = noise(q) * .55 + noise(q * 2.13 + 4.7) * .28 + noise(q * 4.41 + 9.1) * .17;
+          return smoothstep(.56, .7, n);
+        }
+
+        vec3 aces(vec3 v) {
+          v = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777) * v;
+          vec3 a = v * (v + .0245786) - .000090537;
+          vec3 b = v * (.983729 * v + .4329510) + .238081;
+          return clamp(mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602) * (a / b), 0., 1.);
+        }
+
+        vec3 daylightFilm(vec3 rgb, vec3 p, float sky) {
+          vec3 world = (viewToWorld * vec4(p, 1.)).xyz;
+          float shade = (1. - sky) * cloudShade(world) * (1. - smoothstep(600., 1100., -p.z));
+          rgb *= mix(vec3(1.), vec3(.66, .7, .77), shade);
           float facing = max(0., dot(normalize(p), sun));
-          float haze = smoothstep(8., 210., -p.z);
-          vec3 air = vec3(.45,.56,.66) + vec3(.78,.49,.21) * pow(facing, 4.);
-          rgb = mix(rgb, air, haze * mix(.13,.045,smoothstep(900.,1250.,-p.z)));
+          float haze = smoothstep(8., 260., -p.z);
+          vec3 air = vec3(.47,.56,.64) + vec3(.62,.44,.24) * pow(facing, 4.);
+          rgb = mix(rgb, air, haze * mix(.2,.07,smoothstep(900.,1250.,-p.z)));
           // Two radii of bloom, sampled from the quarter-resolution light pyramid.
-          rgb += textureLod(glow, vUv, 1.2).rgb * .25 + textureLod(glow, vUv, 3.45).rgb * .18;
+          rgb += textureLod(glow, vUv, 1.2).rgb * .22 + textureLod(glow, vUv, 3.45).rgb * .17;
           vec2 edge = vUv * 2. - 1.;
-          rgb *= 1. - .14 * dot(edge, edge);
+          rgb *= 1. - .16 * dot(edge, edge);
+          // Cool-neutral midday balance: muted concrete, rich evergreens.
+          rgb *= vec3(.965, 1., 1.035);
           float luma = dot(rgb, vec3(.2126, .7152, .0722));
-          rgb = mix(vec3(luma), rgb, .91);
-          vec3 film = rgb * (1.65 * rgb + .078) / (rgb * (1.52 * rgb + .39) + .20);
-          return film + vec3(.002, .003, .005);
+          float foliage = smoothstep(.0, .06, rgb.g - max(rgb.r, rgb.b) * .92);
+          rgb = max(mix(vec3(luma), rgb, mix(.86, 1.22, foliage)), 0.);
+          vec3 film = aces(rgb * 1.52);
+          film = mix(film, film * film * (3. - 2. * film), .2);
+          return film + vec3(.0015, .002, .0035);
         }
         void main() {
+          float z = textureLod(depth, vUv, 0.).x;
           vec3 p = positionAt(vUv);
-          vec3 rgb = texture2D(image, vUv).rgb * visibility(p);
-          gl_FragColor = vec4(mix(rgb, daylightFilm(rgb, p), daylight), 1.);
+          vec2 texel = 1. / size;
+          vec3 centre = texture2D(image, vUv).rgb;
+          // Restore texture crispness lost to MSAA resolve and mip filtering.
+          vec3 ring = texture2D(image, vUv + vec2(texel.x, 0.)).rgb + texture2D(image, vUv - vec2(texel.x, 0.)).rgb
+                    + texture2D(image, vUv + vec2(0., texel.y)).rgb + texture2D(image, vUv - vec2(0., texel.y)).rgb;
+          vec3 sharp = max(centre + (centre * 4. - ring) * .11 * daylight, 0.);
+          vec3 rgb = sharp * visibility(p);
+          float luma = dot(rgb, vec3(.2126, .7152, .0722));
+          rgb += bounce * .22 * mix(vec3(1.), rgb / max(max(rgb.r, max(rgb.g, rgb.b)), .05), .65) * daylight;
+          vec3 color = mix(rgb, daylightFilm(rgb, p, step(.99999, z)), daylight);
+          #ifdef ULTRA
+          color += (hash(gl_FragCoord.xy + fract(time * 7.13) * 91.) - .5) * .012 * daylight;
+          #endif
+          gl_FragColor = vec4(color, 1.);
           #include <colorspace_fragment>
         }`
     }));

@@ -4,6 +4,8 @@ import { reflective } from './daylight.js';
 import { PassengerInfo, passengerCabin } from './interior.js';
 import { HALF, cabPanels, doorCenters, opposingTrack, sidePanel } from './carbody.js';
 import { makeRoute } from './routes.js';
+import { cabDetail } from './cab-detail.js';
+import { wornMetal } from './surfaces.js';
 
 const CAR = 25.85, COUPLER = .68;
 const carDoors = [...doorCenters, ...doorCenters.map(z => CAR - z).reverse()];
@@ -244,32 +246,24 @@ function skin(parent, material, sign, dir = 0) {
 function cab(parent, b, lights) {
   const shell = group(parent);
   shell.name = 'cab';
-  const deck = new Parts(shell);
+  const deck = new Parts(shell, wornMetal);
   b.box(0, 1.62, 2.33, 2.64, 2.22, .09, 0xd0dcde);
   b.box(0, 1.67, 2.39, .84, 2.15, .045, 0x516474);
   b.box(0, 1.97, 2.422, .66, .93, .025, 0x132a39);
   b.box(.31, 1.33, 2.455, .045, .22, .065, silver);
-  deck.box(0, .97, .71, 2.61, .85, 1.17, 0x233240);
-  deck.box(0, 1.35, .69, 2.56, .15, 1.16, 0x36475b);
+  deck.box(0, .97, .71, 2.61, .85, 1.17, 0x1c262f);
+  deck.box(0, 1.35, .69, 2.56, .15, 1.16, 0x2b3843);
   deck.box(0, 1.43, .94, 2.5, .07, .75, 0x1b2a37, .23);
   deck.box(0, 1.51, .42, 2.56, .105, .19, 0x101a26);
-  deck.box(0, 1.52, .66, .71, .21, .32, 0x101d2b, -.16);
-  deck.box(0, 1.533, .83, .63, .155, .022, 0x153e48, -.16);
-  deck.box(0, 2.91, .38, 2.6, .34, .47, 0x253747);
+  deck.box(0, 2.91, .38, 2.6, .34, .47, 0x1d2830);
   deck.box(0, 2.745, .49, 2.58, .04, .22, 0x0a1820);
   for (const side of [-1, 1]) {
-    deck.beam([1.18 * side, 1.29, .18], [1.12 * side, 3.02, .52], .15, .14, 0x202d37);
-    deck.box(.77 * side, 1.47, .91, .67, .04, .52, 0x495b6b, .27);
-    for (let i = 0; i < 5; i++) {
-      deck.box(side * (.52 + i * .12), 1.5, .89, .085, .06, .105,
-        [0x2fc49e, 0xe0e3e4, 0x233144, 0xffab25, 0xce3a32][i], .27);
-    }
+    deck.beam([1.18 * side, 1.29, .18], [1.12 * side, 3.02, .52], .15, .14, 0x283238);
   }
-  for (let i = 0; i < 15; i++) lights.box((i - 7) * .035, 1.542, .85, .018, .05, .01,
-    i < 8 ? 0x1ef3c2 : 0x43717d);
   deck.rod([-.44, 1.28, .18], [.83, 1.61, .23], .014, rubber);
   deck.rod([.1, 1.44, .22], [1.05, 1.68, .25], .018, rubber);
   deck.finish();
+  cabDetail(shell, lights);
 }
 
 function equipment(b) {

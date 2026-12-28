@@ -7,7 +7,7 @@ import { titleScene, sky } from './scenery.js';
 import { leaves, sightline } from './vegetation.js';
 import { outdoorTime, reflectionLight, skyLight, sunDirection } from './daylight.js';
 import { Occlusion } from './occlusion.js';
-import { cover, detail } from './surfaces.js';
+import { cover, detail, trackScans } from './surfaces.js';
 import { water } from './water.js';
 import { busAtlas, plateAtlas } from './vehicles.js';
 import { Train, LENGTH } from './train.js';
@@ -39,6 +39,8 @@ export class View {
     detail.needsUpdate = true;
     cover.image = assets.ground;
     cover.needsUpdate = true;
+    trackScans.image = assets.track;
+    trackScans.needsUpdate = true;
     leaves.image = assets.canopies;
     leaves.needsUpdate = true;
     plateAtlas.image = assets.plates;
@@ -81,6 +83,7 @@ export class View {
     this.aerial.dispose();
     detail.dispose();
     cover.dispose();
+    trackScans.dispose();
     plateAtlas.dispose();
     busAtlas.dispose();
     water.uniforms.wind.value.dispose();

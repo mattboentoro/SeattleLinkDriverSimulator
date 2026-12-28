@@ -38,16 +38,28 @@ export function opposingTrack(route) {
 // along the same raked seam, even at the curved transition into the roof.
 const rake = v => Math.max(0, v - .255) * 3.57 * Math.tan(15 * PI / 180);
 const cabSeam = v => .38 + rake(v) + .064 * v;
+const profile = (u, v) => {
+  const edge = Math.abs(u), top = ease(Math.max(0, (v - .7) / .3));
+  const half = 1.361 - .049*v - .044*top - .05*Math.max(0, 1-v*10);
+  return [u*half, .19 + v*3.57 - .344*edge**2.65*top,
+    -.221 + rake(v) + .35*edge**4 + .18*Math.max(0,(v-.82)/.18)**2];
+};
+
+// The inner face of the cab glass, the part of the nose art left clear.
+export function windscreen() {
+  const glass = new T.PlaneGeometry(1, 1, 24, 12);
+  const { position, uv } = glass.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = profile(-.8 + 1.6 * uv.getX(i), .34 + .45 * uv.getY(i));
+    position.setXYZ(i, x, y, z + .014);
+  }
+  glass.computeVertexNormals();
+  return glass;
+}
 
 export function cabPanels() {
   const front = new T.PlaneGeometry(1, 1, 50, 48);
   const { position, uv } = front.attributes;
-  const profile = (u, v) => {
-    const edge = Math.abs(u), top = ease(Math.max(0, (v - .7) / .3));
-    const half = 1.361 - .049*v - .044*top - .05*Math.max(0, 1-v*10);
-    return [u*half, .19 + v*3.57 - .344*edge**2.65*top,
-      -.221 + rake(v) + .35*edge**4 + .18*Math.max(0,(v-.82)/.18)**2];
-  };
   for (let i = 0; i < position.count; i++) {
     const col = i % 51;
     const u = T.MathUtils.clamp((25-col)/24, -1, 1), v = uv.getY(i);

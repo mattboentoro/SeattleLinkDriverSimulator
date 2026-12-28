@@ -13,7 +13,7 @@ import { bus, crossingBus, vehicle } from './vehicles.js';
 import { Landscape } from './landscape.js';
 import { MetroGround } from './metro.js';
 import { frontagePlot } from './blocks.js';
-import { asphalt, ballast, bridge, masonry, railSteel, surfaceFinish } from './surfaces.js';
+import { asphalt, ballast, bridge, masonry, platformDeck, railRust, railSteel, surfaceFinish, tactile } from './surfaces.js';
 import { asphalt as roadColor } from './pavement.js';
 import { entranceIcon, stationSigns } from './signs.js';
 import { railSignal } from './rail-signal.js';
@@ -140,8 +140,9 @@ function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, cros
       }
     }
     for (const rail of [x - .72, x + .72]) {
-      run(rail, -.102, .162, .025, 0x564335);
-      run(rail, -.058, .065, .086, 0x765640);
+      const rust = rails.layer(railRust);
+      strip(rust, s - .025, s + 8.025, rail, -.102, .162, .025, 0x6f6257);
+      strip(rust, s - .025, s + 8.025, rail, -.058, .065, .086, 0x80695a);
       strip(rails,s-.015,s+8.015,rail,-.01,.085,.041,0xbac2c6);
     }
     const wires = area === 'tunnel' ? overhead : body;
@@ -567,12 +568,13 @@ function station(root, st, route, index, ground) {
   }
   for (const x of platforms) {
     const dir = x > 0 ? 1 : -1;
+    const slabs = b.layer(platformDeck), domes = b.layer(tactile);
     for (let s = st.s - 64; s < st.s + 16; s += 8) {
       const run = (xx, y, w, h, c) => strip(b, s - .014, s + 8.014, xx, y, w, h, c);
       run(x, -.11, 3.84, 1.23, concrete);
-      run(x, .496, 3.87, .054, 0xd0cabc);
+      strip(slabs, s - .014, s + 8.014, x, .496, 3.87, .054, 0xd0cabc);
       for (const edge of [-1, 1]) {
-        run(x + edge * 1.72, .535, .355, .04, yellow);
+        strip(domes, s - .014, s + 8.014, x + edge * 1.72, .535, .355, .04, 0xffffff);
         run(x + edge * 1.472, .535, .061, .026, 0xeee9df);
       }
       b.box(...point(s, x, .528), 3.16, .013, .041, steel, 0, yaw(s));

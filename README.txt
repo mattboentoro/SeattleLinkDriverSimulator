@@ -182,9 +182,17 @@ The HDR sky is Kloofendal 48d Partly Cloudy (Pure Sky), by Greg Zaal and
 Jarod Guest, oriented for Seattle at noon PDT in early September. The sky
 lights the scene and reflections. Filtered shadows, contact shading, a
 highlight glow and distance haze are applied to the 3D view, not the HUD.
+Drifting cloud shadows cross the ground, and the image uses an ACES film
+response with a cool-neutral grade. Roads, lots and platforms are damp
+from a morning shower: low spots hold shallow puddles that reflect the sky.
+On desktop browsers, contact shading also adds one bounce of nearby color
+and a light film grain; touch devices skip both to stay smooth.
 The main camera uses a floating-point color buffer on compatible hardware.
 Lake Washington reflects the surroundings; smaller water surfaces reflect
 the sky. Wind and ripples follow the simulation clock, including pause.
+
+The cab windscreen carries wiper arcs, road film and sun glare, and dust
+drifts through the light over the operator's desk.
 
 The panorama and four detail channels in src\surface-detail.webp are
 from Poly Haven (CC0). The 2x2 atlas in src\ground-cover.webp combines
@@ -199,6 +207,16 @@ https://polyhaven.com/a/leafy_grass
 https://polyhaven.com/a/forest_ground_04
 https://polyhaven.com/a/rock_face_04
 https://polyhaven.com/license
+The track and platform scans in src\track-materials.webp are CC0 materials
+from ambientCG: Gravel 022 (ballast), Concrete 042 A (platform slabs),
+Tactile Paving 003 (edge strips) and Rust 007 (rail webs). To rebuild the
+atlas, install numpy and pillow in a separate Python environment and run
+python tools\pack_materials.py with internet access.
+https://ambientcg.com/view?id=Gravel022
+https://ambientcg.com/view?id=Concrete042A
+https://ambientcg.com/view?id=TactilePaving003
+https://ambientcg.com/view?id=Rust007
+https://docs.ambientcg.com/license/
 The foliage in src\canopies.webp combines CC0 photos from OpenGameArt:
 high-res tree textures by rubberduck and Leafy tree/plant branch by
 qubodup, based on a texture by titus.
