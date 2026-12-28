@@ -1,4 +1,4 @@
-import { airportDistrict, basemap, landmarks, project, stadiumDistrict } from './geography.js';
+import { airportDistrict, basemap, bellevueStop, inBellevue, landmarks, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
 
 const places = [
@@ -17,6 +17,43 @@ const line = (ctx, pts) => {
   ctx.moveTo(...pts[0]);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
 };
+
+function drawBellevue(c, scale, stroke) {
+  const d = basemap.bellevueDistrict;
+  const shape = (points, fill) => {
+    c.beginPath();
+    line(c, points);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  for (const park of [d.park, d.isan]) shape(park, '#387560');
+  shape(d.lake, '#0b293e');
+  for (const street of d.streets) stroke(street, '#526e79', Math.max(1.1, 11 * scale));
+  for (const road of d.freeway) stroke(road, '#879395', 21 * scale);
+  for (const ramp of d.ramps) stroke(ramp, '#72888f', Math.max(1, 6 * scale));
+  stroke(d.eastrail, '#6cd49e', Math.max(1.35, 5 * scale));
+  stroke(d.transitCenter, '#8eb9bf', 19 * scale);
+  for (const [blocks, color] of [[d.blocks, '#45616e'], [d.eastMain, '#586f7a'], [d.wilburton, '#46616c'],
+    [d.medical, '#647f91'], [d.towers, '#89a6b7']]) {
+    for (const [x, z, w, h, height] of blocks) {
+      c.fillStyle = height > 135 ? '#b4ced4' : color;
+      c.fillRect(x - w / 2, z - h / 2, w, h);
+    }
+  }
+  c.fillStyle = '#51727b';
+  for (const [x, ...row] of d.homes) for (const z of row) c.fillRect(x - 7, z - 9, 14, 18);
+  shape(d.cityHall, '#b47962');
+  shape(d.meydenbauer, '#af9b7a');
+  shape(d.plaza, '#9abbbe');
+  if (scale > .17) {
+    for (const side of [-1, 1]) {
+      stroke([[9685 + 8 * side,-883],[9679 + 8 * side,-991]], '#b7d9e0', 5 * scale);
+      stroke([[9567,-1694 + 8 * side],[9683,-1694 + 8 * side]], '#b7d9e0', 5 * scale);
+    }
+    stroke([[10240,-1970],[10246,-2085]], '#b7d9e0', 21 * scale);
+  }
+}
 
 function drawAirport(c, scale, stroke) {
   const { runways, terminal, north, south, arrivals, walkway, garage, spirals, curb, links, lots, roads,
@@ -124,6 +161,7 @@ export class RailMap {
       if (at >= 4915 && at <= (route.line === 1 ? 5255 : 5285)) this.focusDistrict();
       else if (route.line === 1 && at >= 8190 && at <= 9200)
         this.focus(route.geo.locate(drive.s), Math.min(this.w / 2310, this.h / 2220, .21));
+      else if (inBellevue(route, drive.s)) this.focusBellevue(route.geo.locate(drive.s));
       else this.focus(route.geo.locate(drive.s), .05);
     } else if (index) this.focusStop(route.stops[index]);
   }
@@ -158,12 +196,19 @@ export class RailMap {
   }
   focusStop(stop) {
     if (stop.code === 53 || stop.code === 54) this.focusDistrict();
+    else if (bellevueStop(this.route, stop)) this.focusBellevue(stop.xy);
     else if (this.route.line === 1 && stop.code >= 63 && stop.code <= 65) {
       const [x, y] = stop.xy;
       this.scale = this.base;
       this.focus([x + (stop.code === 65 ? 250 : -210), y],
         Math.min(this.w / 1520, this.h / 1420, .35));
     } else this.focus(stop.xy);
+  }
+  focusBellevue([x, z]) {
+    this.scale = this.base;
+    const downtown = x < 9830 && z < -1410;
+    if (downtown) this.focus([9620,-1500], Math.min((this.w - 30) / 1780, (this.h - 74) / 1180, .4));
+    else this.focus([x - 140, z + (x > 9830 ? 100 : -245)], Math.min(this.w / 1370, this.h / 1170, .48));
   }
   focusDistrict() {
     const east = this.route.line === 2;
@@ -286,6 +331,7 @@ export class RailMap {
     };
     if (scale > .04) drawStadiums(c, scale, stroke);
     if (route.line === 1 && scale > .017) drawAirport(c, scale, stroke);
+    if (route.line === 2 && scale > .055) drawBellevue(c, scale, stroke);
     stroke(basemap.routes[2 - route.line].points, route.line === 1 ? '#397bb5' : '#24846e', 2.35);
     stroke(route.geo.points, '#071c2d', 7.3);
     stroke(route.geo.points, color, 4.3);
@@ -376,10 +422,25 @@ export class RailMap {
       const stadium = pin.kind === 'football' || pin.kind === 'ballpark';
       const dx = stadium ? Math.max(0, 115 * scale - 6) : 0;
       if (dx && label(pin.name, x - dx, y, '#ffd683', 10.4, -1)) continue;
-      if (!label(pin.name, x, y, '#ffd683', 10.4, -1) && (stadium || pin === this.focused))
+      const side = pin.kind === 'cityHall' && scale > .23 ? 1 : -1;
+      if (!label(pin.name, x, y, '#ffd683', 10.4, side) && (stadium || pin === this.focused))
         label(pin.name, x, y, '#ffd683', 11, 0, -22);
     }
     for (const dot of dots) if (!main.includes(dot)) stationLabel(dot);
+    if (route.line === 2 && scale > .1) {
+      for (const [name, x, z] of [['Lake Bellevue',10398,-2230],['I-405',9866,-1432],
+        ['Overlake',9995,-2210],['Isan Park',9618,-1072],['Eastrail',10220,-1820],
+        ['Meydenbauer Center',9627,-1773],['Transit Center',9381,-1729],
+        ['NE 8th St',10030,-1926],['Main St',9420,-1124],['112th Ave SE',9730,-773],
+        ['116th Ave NE',10099,-1501],['NE 6th St',9770,-1722],['Hilton Bellevue',9854,-801],
+        ['NE 4th St',9320,-1530],['110th Ave NE',9496,-1270]]) {
+        label(name, ...this.xy([x,z]), name === 'Eastrail' ? '#91e4b6' : '#bad8df', 10.4,
+          name === 'Meydenbauer Center' ? 1 : 0);
+      }
+      if (scale > .23) for (const [x, z, , , , , name] of basemap.bellevueDistrict.towers) {
+        if (name) label(name, ...this.xy([x,z]), '#daebf5', 10, name === 'The Bravern' ? 1 : -1);
+      }
+    }
     if (route.line === 1 && scale > .088) {
       for (const [name, xy] of [['Control tower', airportDistrict.tower], ['Angle Lake Park', [1945,19165]],
         ['Bow Lake', [2016,17972]], ['Rental cars', [2008,15425]], ['SEA garage', [1550,17410]]]) {

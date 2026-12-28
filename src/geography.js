@@ -1,13 +1,24 @@
 import data from './map-data.json' with { type: 'json' };
 import rooflines from './rooflines.json' with { type: 'json' };
 import surface from './surface.json' with { type: 'json' };
+import { bellevueDistrict } from './bellevue-data.js';
 
 // Local east/south coordinates in meters, shared by the map and 3D scenery.
 export const project = (lat, lon) => [(lon + 122.32) * 75140, (47.6 - lat) * 111200];
 
-// Airport roads and structures are centered on the platforms, not on the
+// District roads and structures are centered on the platforms, not on the
 // operator's stopping mark 24 m beyond each midpoint in either direction.
-export const airportAt = (route, marker) => route.geo.outbound(marker) - 24;
+export const platformAt = (route, marker) => route.geo.outbound(marker) - 24;
+export const airportAt = platformAt;
+export const inBellevue = (route, s) => {
+  const marker = route.geo.outbound(s + 24);
+  return route.line === 2 && marker >= 6856 && marker < 7744;
+};
+export const nearBellevue = (route, s) => {
+  const at = route.geo.outbound(s);
+  return route.line === 2 && at > 6390 && at < 8180;
+};
+export const bellevueStop = (route, stop) => route.line === 2 && stop.code >= 57 && stop.code <= 59;
 export const inAirport = (route, s) => {
   const marker = route.geo.outbound(s + 24);
   return route.line === 1 && marker >= 8184 && marker < 9232;
@@ -139,8 +150,8 @@ export const stadiumDistrict = {
   ]
 };
 export const basemap = {
-  ...data, rooflines, surface, stadiumDistrict, airportDistrict,
-  attribution: `${data.attribution} Airport and stadium details: © OpenStreetMap contributors (ODbL 1.0). Roof statistics: Microsoft Global ML Building Footprints (https://cdla.dev/permissive-2-0/) and OpenStreetMap contributors. Surface profiles: OpenStreetMap contributors (ODbL), USDA FPAC-BC NAIP 2023, USGS 3DEP, © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (https://doi.org/10.5281/zenodo.7254221, https://creativecommons.org/licenses/by/4.0/).`
+  ...data, rooflines, surface, stadiumDistrict, airportDistrict, bellevueDistrict,
+  attribution: `${data.attribution} Bellevue, airport and stadium details: © OpenStreetMap contributors (ODbL 1.0). Roof statistics: Microsoft Global ML Building Footprints (https://cdla.dev/permissive-2-0/) and OpenStreetMap contributors. Surface profiles: OpenStreetMap contributors (ODbL), USDA FPAC-BC NAIP 2023, USGS 3DEP, © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (https://doi.org/10.5281/zenodo.7254221, https://creativecommons.org/licenses/by/4.0/).`
 };
 export const landmarks = [
   ['Space Needle', 47.620506, -122.349304, 'needle'],

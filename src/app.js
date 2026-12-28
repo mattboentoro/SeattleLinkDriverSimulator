@@ -4,7 +4,7 @@ import { makeRoute, lines, terrainAt } from './routes.js';
 import { RailMap } from './map.js';
 import { basemap, landmarks } from './geography.js';
 import { Sound } from './audio.js';
-import rainierUrl from './rainier.webp';
+import rainierUrl from './rainier.svg';
 
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);

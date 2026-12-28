@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { PI, TAU, Parts, faces, group, lit, panel, print, random } from './gfx.js';
+import { PI, TAU, Parts, faces, group, lit, panel, print, random, surface } from './gfx.js';
 import { airportDistrict } from './geography.js';
 import { Buildings, fir, parkedBus, tree } from './scenery.js';
 import { airportLayout, airportRoads, stationFrame } from './airport-roads.js';
@@ -8,14 +8,6 @@ import { roadSign } from './wayside.js';
 
 const white = 0xf1f3f2, gray = 0xb8bebd, steel = 0x586773, dark = 0x293b4a;
 const blue = 0x15547d, pavement = 0x747c7e, gold = 0xf0bd50;
-
-function surface(parent, points, height, color) {
-  const corners = points.map(p => new T.Vector2(...p));
-  const indices = T.ShapeUtils.triangulateShape(corners, []);
-  const vertices = [];
-  for (const tri of indices) for (const i of tri) vertices.push(corners[i].x, height, corners[i].y);
-  faces(parent, vertices, indices.map(() => color));
-}
 
 function sign(parent, text, x, y, z, w, h, angle = 0, bg = '#14466b') {
   const material = print(text, '#ffffff', bg, 768, Math.round(768 * h / w));
@@ -640,7 +632,7 @@ function streetDetails(root, { at, angle }) {
 export function buildAirport(parent, route) {
   const root = stationFrame(parent, route, route.stops.find(st => st.code === 64));
   root.name = 'SeaTac corridor';
-  const layout = airportLayout(route, root), { paths, bridges } = airportRoads(root, layout);
+  const layout = airportLayout(route, root), { paths, bridges, vehicles } = airportRoads(root, layout);
   const cutaways = [...bridges];
   const plot = name => {
     const part = group(root);
@@ -665,6 +657,5 @@ export function buildAirport(parent, route) {
   neighborhood(group(root),cutaways,layout);
   streetDetails(group(root),layout);
   root.updateMatrixWorld(true);
-  const count = paths.reduce((n,p) => n + p.cars, 0);
-  return { root, paths, cutaways, plane, vehicles: new Parts(root,lit,true,count * 8) };
+  return { root, paths, cutaways, plane, vehicles };
 }

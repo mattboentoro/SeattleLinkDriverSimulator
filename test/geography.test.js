@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
-import { airportAt, project, stadiumDistrict } from '../src/geography.js';
+import { airportAt, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import { expressway, frontage, intersections, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
-import { dispose, setTrack } from '../src/gfx.js';
+import { Parts, dispose, setTrack } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
 import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../src/airport-roads.js';
 import { airportPlatform, SEA_WALK } from '../src/airport-stations.js';
+import { bellevueFrame, bellevueRoads, bellevueStructures } from '../src/bellevue-roads.js';
+import { bellevuePlatform, bellevuePortal } from '../src/bellevue-stations.js';
 
 const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol Hill',
   'Westlake', 'Symphony', 'Pioneer Square', 'International District/Chinatown'];
@@ -209,6 +211,70 @@ test('both SeaTac pedestrian bridges meet the mezzanine below the tracks, with w
   }
 });
 
+test('Bellevue crosses below Main, then above 112th, the freeway, 116th and NE 8th in both directions', () => {
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), root = new Group(), frame = bellevueFrame(root, route);
+    bellevueRoads(frame, route);
+    const junctions = intersections(route);
+    const [start, end] = [platformAt(route, 7000), platformAt(route, 7600)].sort((a, b) => a - b);
+    roadSurface(root, route, start, end, junctions);
+    root.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0));
+    for (const [m, name] of [[7059,'Main St'], [7108,'NE 4th St'], [7185,'110th'], [7322,'112th Ave NE'],
+      [7360,'I-405 South'], [7375,'HOV ramps'], [7389,'I-405 North'], [7448,'116th Ave NE'], [7560,'NE 8th St']]) {
+      const s = platformAt(route, m), h = route.height(s);
+      const tunnel = terrainAt(route, s).area === 'tunnel';
+      for (const track of [0, OTHER]) {
+        ray.ray.origin.set(...route.geo.track.point(s, track, 24));
+        const hits = ray.intersectObject(root);
+        assert.ok(hits.some(hit => hit.object.parent.name === name), `Missing ${name} at ${m}`);
+        assert.ok(hits.every(hit => tunnel ? hit.point.y - h > 6.3 : h - hit.point.y > 6), name);
+      }
+    }
+    const hasBridge = x => {
+      ray.ray.origin.copy(frame.localToWorld(new Vector3(x,24,-19)));
+      return ray.intersectObject(frame).some(hit => hit.object.parent.name === 'NE 6th HOV bridge');
+    };
+    assert.ok(hasBridge(90));
+    assert.ok(!hasBridge(119), 'The road bridge stops at the median');
+    dispose(root);
+  }
+});
+
+test('Bellevue scenery clears the cars and contact wires, with Eastrail west of the guideway', () => {
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), root = new Group(), frame = bellevueFrame(root, route);
+    const { trail } = bellevueStructures(frame, route);
+    const name = new MeshBasicMaterial(), trim = new Parts(root);
+    setTrack(route);
+    for (const marker of [7016, 7224]) {
+      const s = Math.round(platformAt(route, marker) / 8) * 8;
+      const entering = terrainAt(route, s + 4).area === 'tunnel';
+      assert.notEqual(entering, terrainAt(route, s - 4).area === 'tunnel');
+      bellevuePortal(trim, { '-1': trim, 1: trim }, s, entering, route);
+    }
+    trim.finish();
+    for (const stop of route.stops.filter(st => st.code >= 57 && st.code <= 59))
+      bellevuePlatform(root, route, stop, name);
+    root.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0));
+    const crossing = platformAt(route, 7560), west = MID + (reverse ? 15 : -15);
+    ray.ray.origin.set(...route.geo.track.point(crossing, west, 20));
+    const [hit] = ray.intersectObject(trail);
+    assert.ok(hit && hit.point.y > 6, 'Separate Eastrail bridge over NE 8th');
+    for (let m = 6856; m < 7744; m += 2) {
+      const s = platformAt(route, m);
+      for (const x of [0, OTHER]) for (const edge of [-1.4, 0, 1.4]) {
+        const h = edge ? 4.15 : 6.25;
+        ray.ray.origin.set(...route.geo.track.point(s, x + edge, route.height(s) + h));
+        ray.far = h - .04;
+        assert.equal(ray.intersectObject(root).length, 0, `Obstruction at ${m}, track ${x}, offset ${edge}`);
+      }
+    }
+    dispose(root);
+  }
+});
+
 test('station names keep their codes while platform destinations change with direction', () => {
   const byName = (r, name) => r.stops.find(s => s.name === name);
   const one = makeRoute(1), two = makeRoute(2, true);
@@ -253,10 +319,10 @@ test('platforms and rail crossings stay level while the train climbs above the s
   }
 });
 
-test('both road lanes have continuous pavement at curves, grade changes and chunk seams', () => {
+test('both generic road lanes have continuous pavement at curves, grade changes and chunk seams', () => {
   const route = makeRoute(2), root = new Group(), junctions = intersections(route);
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
-  for (const start of [0, 96, 672, 5376, 5760, 6336, 7200]) {
+  for (const start of [0, 96, 672, 5376, 5760, 6336, 8256]) {
     const mesh = roadSurface(root, route, start, start + 96, junctions);
     for (const side of [-1, 1]) for (const lane of [-1.92, 1.92]) {
       for (const offset of [.001, 7.99, 8.01, 17.5, 31.8, 48, 62.5, 80.05, 95.999]) {

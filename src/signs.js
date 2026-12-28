@@ -186,7 +186,7 @@ function entrance(root, base, stop, name) {
   base.transform = null;
 }
 
-export function stationSigns(root, roof, base, canopy, stop, route, platforms, airportStation) {
+export function stationSigns(root, roof, base, canopy, stop, route, platforms, customStation) {
   const name = nameBoard(stop), exit = exitBoard();
   const directions = new Map();
   const steel = 0x89969f;
@@ -196,7 +196,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms, a
     return directions.get(key);
   }
 
-  if (stop.level === 'Elevated' && !airportStation) entrance(root, base, stop, name);
+  if (stop.level === 'Elevated' && !customStation) entrance(root, base, stop, name);
   if (stop.name === 'SeaTac/Airport') {
     const terminal = board((c, w, h) => {
       airplane(c, 66, h / 2, 86);
@@ -238,7 +238,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms, a
       const width = isExit ? 2.24 : 3.72, height = isExit ? .57 : .81;
       const frame = place(group(roof), s, x, 3.35);
       canopy.box(...point(s, x, 3.35), width + .065, height + .065, .174, steel, 0, yaw(s));
-      const drop = airportStation ? (stop.code === 63 ? 4.5 : 1.48) : .81;
+      const drop = customStation ? (stop.code === 63 ? 4.5 : stop.area === 'eastMain' ? .58 : 1.48) : .81;
       for (const k of [-1, 1]) canopy.cyl(...point(s, x + k * width * .33, 3.625 + drop / 2), .034, drop, steel);
       panel(frame, isExit ? exit : direction(north, -side), 0, 0, .092, width, height);
       panel(frame, isExit ? exit : direction(island ? !north : north, island ? -side : side),

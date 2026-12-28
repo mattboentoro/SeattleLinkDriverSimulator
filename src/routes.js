@@ -1,4 +1,4 @@
-import { airportAt, geography } from './geography.js';
+import { airportAt, geography, inBellevue } from './geography.js';
 
 // Station name, published two-digit stop code, scenery, platform level,
 // door side and inbound game leg. Codes 59 and 62 are skipped on the 1 Line.
@@ -181,11 +181,15 @@ export function terrainAt(route, s) {
   const leg = route.legs.find(l => s >= l.start && s < l.end);
   let area = station?.area ?? (leg ? (s < leg.start + leg.length * .5 ? leg.from : leg.to) :
     s < 0 ? route.stops[0].area : route.stops.at(-1).area);
-  let elevated = route.height(s) > 2;
+  const marker = route.geo.outbound(s + 24);
+  const flyover = route.line === 2 && marker >= 7270 && marker < 7664;
+  let elevated = flyover || route.height(s) > 2;
   const partial = station?.underground && station.level !== 'Underground';
   const cut = station?.level === 'Open cut' || partial;
-  const covered = partial ? s > station.s - 48 && s < station.s - 18 :
-    station ? station.underground : section?.kind === 'tunnel';
+  // The short open approach and the plaza lid have to meet the same
+  // physical ends of the platforms, not the two opposite stopping marks.
+  const tunnel = inBellevue(route, s) ? marker >= 7016 && marker < 7224 : section?.kind === 'tunnel';
+  const covered = partial ? s > station.s - 48 && s < station.s - 18 : station ? station.underground : tunnel;
   if (covered) {
     area = 'tunnel';
     elevated = false;
@@ -196,5 +200,5 @@ export function terrainAt(route, s) {
     area = 'street';
     elevated = false;
   }
-  return { area, station, elevated, cut, overpass: !station && section?.kind === 'underpass' };
+  return { area, station, elevated, flyover, cut, overpass: !station && section?.kind === 'underpass' };
 }

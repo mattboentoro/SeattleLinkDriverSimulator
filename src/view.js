@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { clamp } from './drive.js';
 import { DECK_HEIGHT, terrainAt } from './routes.js';
-import { landmarks } from './geography.js';
+import { inBellevue, landmarks, nearBellevue } from './geography.js';
 import { dispose, ease, group, pitch, point, setTrack, yaw } from './gfx.js';
 import { titleScene, sky } from './scenery.js';
 import { Train, LENGTH } from './train.js';
@@ -23,6 +23,7 @@ export class View {
     this.monitorBox = document.getElementById('door-monitor');
     this.sky = sky(this.scene, rainierImage);
     this.mountain = this.sky.getObjectByName('rainier');
+    this.ranges = this.sky.getObjectByName('cascades');
     this.rainier = landmarks.find(p => p.kind === 'mountain').xy;
     this.sun = new T.DirectionalLight(0xfff1da, 2.43);
     this.sun.castShadow = true;
@@ -83,6 +84,7 @@ export class View {
     this.train.move(0, 0, 1, true);
     this.sky.visible = true;
     this.sky.scale.y = 1;
+    this.ranges.visible = false;
     this.scene.fog = new T.Fog(0xc6e3f1, 65, 347);
     this.resize();
     this.renderMenu();
@@ -133,7 +135,10 @@ export class View {
     const cameraS = s - [1.76, LENGTH + 11, 6.85, 8.2][this.mode];
     const terrain = terrainAt(d.route, cameraS);
     const underground = terrain.area === 'tunnel';
-    const rise = underground ? 0 : ease(clamp(d.route.height(cameraS) / DECK_HEIGHT, 0, 1));
+    const marker = d.route.geo.outbound(cameraS + 24);
+    const bellevue = inBellevue(d.route, cameraS);
+    const deck = bellevue ? Math.min(marker - 7270, 7744 - marker) / 81 : 0;
+    const rise = underground ? 0 : ease(clamp(Math.max(deck, d.route.height(cameraS) / DECK_HEIGHT), 0, 1));
     c.up.set(0, 1, 0);
     const openPortal = underground && terrainAt(d.route, cameraS + 70).area !== 'tunnel' && this.mode < 3;
     const enclosed = underground && !openPortal;
@@ -141,10 +146,13 @@ export class View {
     this.scene.background.set(enclosed ? 0x112131 : 0xadddf5);
     this.scene.fog.color.set(enclosed ? 0x1b2c3d : 0xc6dfef);
     this.scene.fog.near = enclosed ? 49 : 81;
-    this.scene.fog.far = enclosed ? 175 : 427;
+    const city = nearBellevue(d.route, cameraS) ? ease(clamp(Math.min(marker - 6590, 7970 - marker) / 275, 0, 1)) : 0;
+    this.scene.fog.far = enclosed ? 175 : 427 + city * 338;
     const [east, south] = d.route.geo.locate(s);
     const mx = this.rainier[0] - east, mz = this.rainier[1] - south;
     this.sky.scale.y = .67;
+    this.ranges.visible = true;
+    this.ranges.position.set(-east, 0, -south).multiplyScalar(this.ranges.scale.x);
     this.mountain.rotation.y = Math.atan2(mx, mz);
     const scale = 43000 / Math.hypot(mx, mz);
     this.mountain.scale.set(scale * .83, scale, 1);
@@ -152,7 +160,7 @@ export class View {
     this.train.move(s, d.slide, d.stop.side);
     this.train.setDisplay(d.stop.name);
     const azimuth = this.pan + this.orbitSide * .718;
-    this.world.update(d, this.mode, enclosed, Math.sin(azimuth));
+    this.world.update(d, this.mode, enclosed, Math.sin(azimuth), underground);
     if (!d.training) this.riders.update(d);
     const vibration = Math.sin(s * 1.97) * d.v * .00039 + Math.sin(d.time * 76) * d.shake * .104;
     const wide = c.aspect > 2;
@@ -177,10 +185,13 @@ export class View {
       const open = d.route.line === 1 ? 5250 : 4950;
       let room = underground ? 0 : ease(clamp(Math.max(4830 - at, at - open) / 36, 0, 1));
       if (d.route.line === 1) {
-        const marker = d.route.geo.outbound(cameraS + 24);
         const airport = ease(clamp(Math.min(marker - 8130, 9260 - marker) / 42, 0, 1));
         const glass = ease(clamp((Math.abs(marker - 8270) - 54) / 30, 0, 1));
         room *= 1 - airport * (1 - glass * .49);
+      } else if (bellevue) {
+        const outside = ease(clamp(Math.max(6898 - marker, marker - 7316) / 36, 0, 1));
+        const island = ease(clamp((Math.abs(marker - 7615) - 58) / 34, 0, 1));
+        room *= outside * (.34 + .66 * island);
       }
       c.position.set(...point(rear - 10.85 - 5 * rise, 1.38 + room * (5.5 + 5.6 * rise),
         4.61 + room * (1.94 - 2.28 * rise) + vibration));
@@ -191,7 +202,8 @@ export class View {
       const angle = Math.max(underground ? .62 : .095 - .4 * rise, this.tilt + .275);
       const radius = this.zoom * (c.aspect < 1 ? 1.38 : 1) * (1 + .48 * rise), dist = radius * Math.cos(angle);
       const [x, y, z] = point(s - 8.2, 0, 1.64 - 3.86 * rise);
-      c.position.set(x + dist * Math.sin(a), Math.max(.79, y + radius * Math.sin(angle)), z - dist * Math.cos(a));
+      const plaza = bellevue ? ease(clamp(Math.min(marker - 7200, 7302 - marker) / 29, 0, 1)) : 0;
+      c.position.set(x + dist * Math.sin(a), Math.max(.79 + plaza*6, y + radius * Math.sin(angle)), z - dist * Math.cos(a));
       c.lookAt(x, y, z);
     }
     this.world.cameraView(c, d, this.mode);
