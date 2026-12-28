@@ -9,7 +9,7 @@ import { outdoorTime, reflectionLight, skyLight, sunDirection } from './daylight
 import { Occlusion } from './occlusion.js';
 import { cover, detail } from './surfaces.js';
 import { water } from './water.js';
-import { plateAtlas } from './vehicles.js';
+import { busAtlas, plateAtlas } from './vehicles.js';
 import { Train, LENGTH } from './train.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
@@ -43,6 +43,8 @@ export class View {
     leaves.needsUpdate = true;
     plateAtlas.image = assets.plates;
     plateAtlas.needsUpdate = true;
+    busAtlas.image = assets.bus;
+    busAtlas.needsUpdate = true;
     this.panorama = assets.panorama;
     this.marks = assets.marks;
     this.sky = sky(this.scene, assets);
@@ -80,6 +82,7 @@ export class View {
     detail.dispose();
     cover.dispose();
     plateAtlas.dispose();
+    busAtlas.dispose();
     water.uniforms.wind.value.dispose();
     this.panorama.dispose();
     this.renderer.dispose();

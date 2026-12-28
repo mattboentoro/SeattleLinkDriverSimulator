@@ -14,7 +14,14 @@ export const RAINIER_AVE = 5255;
 export const roadCenter = side => MID + side * (INNER + 5.5);
 export const LANE = 3.25;
 const OUTER = 82, RIM = 68;
+const CROSSING_Y = -.037, CROSSING_EDGE = 3;
 const asphalt = 0x525457, paint = 0xedeadf, gold = 0xf3b83f, sidewalk = 0xc7c7bc;
+
+// The crossing is flat between the tracks, with a ramp down to each curb.
+export function crossingHeight(x) {
+  const ramp = Math.max(0, x-CROSSING_EDGE, OTHER-CROSSING_EDGE-x);
+  return CROSSING_Y + (STREET_Y-CROSSING_Y)*Math.min(1, ramp/(MID+INNER-CROSSING_EDGE));
+}
 
 export function downtownFreeway(route) {
   // Different stop buffers on the two tracks shift the playable bend.
@@ -347,9 +354,9 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       across(OTHER - inner, inner);
     } else if (cross) {
       // Bring the pavement up to the rail heads only between the curbs.
-      band(OTHER - inner, OTHER - 3, asphalt, STREET_Y, -.037);
-      band(OTHER - 3, 3, asphalt, -.037);
-      band(3, inner, asphalt, -.037, STREET_Y);
+      band(OTHER - inner, OTHER - CROSSING_EDGE, asphalt, STREET_Y, CROSSING_Y);
+      band(OTHER - CROSSING_EDGE, CROSSING_EDGE, asphalt, CROSSING_Y);
+      band(CROSSING_EDGE, inner, asphalt, CROSSING_Y, STREET_Y);
     } else {
       const y1 = Math.min(STREET_Y, route.height(s) - .31), y2 = Math.min(STREET_Y, route.height(t) - .31);
       const enclosed = area === 'tunnel' && route.height(mid) < STREET_Y;

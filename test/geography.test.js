@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
+import { Box3, Group, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
 import { airportAt, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import { expressway, freewayDrop, frontage, intersections, LANE, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
@@ -15,8 +15,9 @@ import { MetroGround } from '../src/metro.js';
 import { StationBlocks } from '../src/blocks.js';
 import { overheadRoads, roadBridge } from '../src/overpasses.js';
 import { stationArchitecture } from '../src/station-architecture.js';
+import { railSignal } from '../src/rail-signal.js';
 import { guideLocations } from '../src/wayside.js';
-import { bus, vehicle } from '../src/vehicles.js';
+import { bus, crossingBus, vehicle } from '../src/vehicles.js';
 import { water } from '../src/water.js';
 import atlas from '../src/metro-atlas.json' with { type: 'json' };
 
@@ -190,6 +191,79 @@ test('same-color cars keep their registrations when moving and changing batch sl
   }
   assert.deepEqual(render([34, 12], 60), [b, a]);
   dispose(root);
+});
+
+test('the cab sees exactly one lit aspect under the visors before and after clearance', () => {
+  const ray = new Raycaster();
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse);
+    setTrack(route);
+    for (const leg of route.legs.filter(l => l.hazard)) {
+      const root = new Group(), lamps = [];
+      const setAspect = railSignal(root, leg.signal, new MeshBasicMaterial(), leg.hazard === 'switch');
+      root.updateMatrixWorld(true);
+      root.traverse(o => { if (o.material?.emissiveMap) lamps.push(o); });
+      for (const stop of [true, false]) {
+        setAspect(stop);
+        const active = lamps.filter(m => m.material.emissiveIntensity > 0);
+        assert.equal(active.length, 1);
+        const [lamp] = active, { r, g } = lamp.material.emissive;
+        assert.ok(stop ? r > g && lamp.position.y > 0 : g > r && lamp.position.y < 0);
+        // Sight through a gap in the wire guard rather than along its center bar.
+        for (const at of [leg.stopAt, leg.signal - 25]) {
+          const s = at - 1.76;
+          const eye = new Vector3(...route.geo.track.point(s, 0, route.height(s) + 2.07));
+          const target = lamp.localToWorld(new Vector3(.19, .18, .2));
+          ray.set(eye, target.sub(eye).normalize());
+          assert.ok(ray.intersectObject(root)[0]?.object === lamp, `Obscured lamp at ${leg.signal}`);
+        }
+      }
+      dispose(root);
+    }
+  }
+});
+
+test('the Metro coach rolls off the raised crossing on both axles and clears Link on green', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
+  const wheels = new Vector3(), matrix = new Matrix4();
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse), track = route.geo.track;
+    setTrack(route);
+    const pavement = new Group(), root = new Group(), traffic = new Parts(root, undefined, true, 1);
+    const s = route.legs.find(l => l.hazard === 'traffic').obstacle;
+    const start = Math.floor(s/2)*2 - 6;
+    roadSurface(pavement, route, start, start + 14, intersections(route));
+    const local = new Matrix4().makeRotationY(track.yaw(s)).setPosition(...track.point(s)).invert();
+    let identity;
+    for (const time of [0, 1.2, 1.7, 2.2]) {
+      traffic.begin();
+      crossingBus(traffic, s, time);
+      traffic.finish();
+      const [coach] = root.children;
+      coach.getMatrixAt(0, matrix);
+      const { geometry, instanceColor } = coach;
+      const numbers = instanceColor.array.slice(0, 3);
+      identity ??= numbers;
+      assert.deepEqual(numbers, identity);
+      const contacts = new Box3(), position = geometry.attributes.position;
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) > .001) continue;
+        wheels.fromBufferAttribute(position, i);
+        contacts.expandByPoint(wheels);
+        wheels.applyMatrix4(matrix);
+        ray.ray.origin.copy(wheels).y += .5;
+        const [hit] = ray.intersectObject(pavement);
+        assert.ok(hit && Math.abs(hit.point.y - wheels.y) < .01, `Wheel off pavement at ${s}`);
+      }
+      assert.ok(Math.abs(contacts.max.z - contacts.min.z - 7.2) < .02, 'XE40 wheelbase');
+      geometry.computeBoundingBox();
+      const bounds = geometry.boundingBox.clone().applyMatrix4(matrix.premultiply(local));
+      if (!time) assert.ok(bounds.min.x < -1.5 && bounds.max.x > 1.5);
+      if (time >= 1.7) assert.ok(bounds.min.x > 1.7, 'Rear bumper still fouls the train');
+    }
+    dispose(root);
+    dispose(pavement);
+  }
 });
 
 test('mid-leg scenery fills the outer Orbit view and unloads after a station jump', () => {

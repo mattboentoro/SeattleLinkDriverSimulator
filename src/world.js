@@ -8,11 +8,12 @@ import { bellevuePlatform, bellevuePortal } from './bellevue-stations.js';
 import { PI, Parts, dispose, glass, groundPoint, group, lit, panel, place, point, print, random, unlit, yaw } from './gfx.js';
 import { Buildings, lakeCrossing, mast } from './scenery.js';
 import { fir, shrub, stone, tree, verge } from './vegetation.js';
-import { bus, vehicle } from './vehicles.js';
+import { bus, crossingBus, vehicle } from './vehicles.js';
 import { Landscape } from './landscape.js';
 import { MetroGround } from './metro.js';
 import { ballast, bridge, masonry, railSteel, surfaceFinish } from './surfaces.js';
 import { entranceIcon, stationSigns } from './signs.js';
+import { railSignal } from './rail-signal.js';
 import { stationCover, stationFrame } from './district-roads.js';
 import { stationArchitecture } from './station-architecture.js';
 import { stationSite } from './station-sites.js';
@@ -160,7 +161,7 @@ function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, cros
   if (s % 32 === 0 && area !== 'tunnel' && !station && !crossing && !overpass) {
     body.transform = local(s);
     const turnout = route.legs.some(l => l.hazard === 'switch' && s >= l.signal && s < l.signal + 32);
-    if (!turnout) mast(body, 2.33, 0);
+    if (!turnout) mast(body, 2.33, route.legs.some(l => l.signal === s) ? -.67 : 0);
     mast(body, OTHER - 2.33, 0, -1);
     body.transform = null;
   }
@@ -559,53 +560,38 @@ function speedSign(root, b, s, limit) {
   panel(sign, print(limit, '#142638', '#fdf8e6', 150, 150), 0, 0, .059, .636, .705);
 }
 
-function switchIndicator(root, head, leg, route) {
-  const s = leg.signal, moving = group(root), blades = new Parts(moving);
+function switchBlades(root, s) {
+  const moving = group(root), blades = new Parts(moving);
   for (const x of [-.57, .57]) {
     blades.beam(point(s + 1, x, .017), point(s + 6, x + .13, .017), .09, .079, 0xcbd6da);
   }
   blades.beam(point(s + 2, -.91, -.028), point(s + 2, .91, -.028), .093, .077, yellow);
   blades.finish();
-  const stop = panel(head, print('STOP', '#fff', '#b52128', 480, 115), .91, 1.19, .15, 2.4, .58);
-  const branch = panel(head, print(`${route.line}  ${route.line === 1 ? 'Stadium' : 'Judkins Park'}`,
-    '#fff', route.color, 480, 115), .91, 1.19, .15, 2.4, .58);
   return (red, fraction) => {
-    stop.visible = red;
-    branch.visible = !red;
     const offset = .15 * (red ? 1 - 2 * fraction : -1);
     moving.position.set(Math.cos(yaw(s)) * offset, 0, -Math.sin(yaw(s)) * offset);
   };
 }
 
-function signals(root, leg, route) {
+function signals(root, leg, index) {
   const b = new Parts(root);
   speedSign(root, b, leg.start + 25, leg.limit);
   speedSign(root, b, leg.slowAt, 25);
   const s = leg.signal;
-  const head = place(group(root), s, 1.916, 2.93);
-  const indicator = leg.hazard === 'switch' ? switchIndicator(root, head, leg, route) : null;
-  b.cyl(...point(s, 1.916, 1.18), .084, 2.88, steel);
-  b.box(...point(s, 1.916, 2.93), .64, 1.49, .28, 0x12202a, 0, yaw(s));
-  const lamps = [];
-  for (let i = 0; i < 3; i++) {
-    const lens = new T.Mesh(new T.CircleGeometry(indicator ? .206 : .158, 16), new T.MeshBasicMaterial({ color: 0x29384b }));
-    lens.position.set(0, .46 - i * .46, .156);
-    head.add(lens);
-    lamps.push(lens);
-  }
-  if (indicator) {
-    b.box(...point(s, 2.826, 4.12), 2.47, .66, .25, night, 0, yaw(s));
-    b.box(...point(s + 2, 1.68, .087), .57, .38, 1.05, 0xe1a22b, 0, yaw(s));
-  }
+  const junction = leg.hazard === 'switch';
+  const id = `S${String(index + 1).padStart(2, '0')}`;
+  const plate = junction ? print(id, '#14191f', '#c8cbd0', 224, 96) : print(id, '#eeeeea', '#21272e', 224, 96);
+  const setAspect = railSignal(root, s, plate, junction);
+  const move = junction ? switchBlades(root, s) : null;
+  if (junction) b.box(...point(s + 2, 1.68, .087), .57, .38, 1.05, 0xe1a22b, 0, yaw(s));
   if (leg.hazard) {
-    const marker = indicator ? leg.stopAt : s;
+    const marker = junction ? leg.stopAt : s;
     b.box(...point(marker, 0, .063), 2.75, .033, .253, 0xffdb7b, 0, yaw(marker));
   }
   b.finish();
   return (red, fraction) => {
-    lamps[0].material.color.set(red ? 0xff251b : 0x461d29);
-    lamps[2].material.color.set(red ? 0x154832 : 0x4affaf);
-    if (indicator) indicator(red, fraction);
+    setAspect(red);
+    move?.(red, fraction);
   };
 }
 
@@ -620,8 +606,10 @@ function roadTraffic(b, d, junctions) {
     const lane = kind === 'median' ? (i % 8 < 4 ? 1 : -1) : dir;
     const lanePoint = groundPoint(s, roadCenter(side) + lane * 1.92, STREET_Y);
     const heading = yaw(s) + (dir > 0 ? 0 : PI);
-    if (kind === 'busway') bus(b, ...lanePoint, heading, i % 2, 1, i);
-    else vehicle(b, lanePoint, heading, i, i % 11 === 4);
+    if (kind === 'busway') {
+      const southbound = (dir > 0) !== d.route.reverse;
+      bus(b, ...lanePoint, heading, i % 2, 1, i, southbound ? 'kent' : 'downtown');
+    } else vehicle(b, lanePoint, heading, i, i % 11 === 4);
   }
   for (let i = 0; i < 80; i++) {
     const dir = i % 2 ? 1 : -1, lane = Math.floor(i / 2) % 4;
@@ -678,16 +666,7 @@ function obstacle(b, d) {
   if (!leg?.hazard || d.junction || d.s < leg.signal - 350) return;
   const t = d.clearTime === null ? Math.max(0, d.holdTime - 1.3) : 1.7 + d.time - d.clearTime;
   if (leg.hazard === 'traffic') {
-    const x = Math.min(t ** 2 * 3, 80), z = 0;
-    if (t > 5) return;
-    b.transform = local(leg.obstacle);
-    b.box(x, .92, z, 9.8, 1.42, 2.55, 0xd75036);
-    b.box(x, 2.06, z, 9.59, 1.02, 2.41, 0x203743);
-    b.box(x, 2.67, z, 9.86, .213, 2.54, 0xf9f2df);
-    b.box(x, 1.39, z, 9.827, .196, 2.572, 0xffe6cd);
-    for (let i = -4; i <= 4; i++) b.box(x + i * 1.07, 2.031, z, .105, 1.14, 2.444, 0xebddce);
-    for (const k of [-1, 1]) b.cyl(x + k * 3.2, .506, z, .515, 2.67, night, PI / 2);
-    b.transform = null;
+    crossingBus(b, leg.obstacle, t);
   } else {
     const s = leg.obstacle + t ** 2 * 1.96;
     if (s > leg.end - 21) return;
@@ -755,7 +734,7 @@ export class World {
       if (st.s-24+margin > start && st.s-24-margin < end) need(`stop${i}`, o => station(o, st, this.route, i));
     });
     this.route.legs.forEach((leg, i) => {
-      if (leg.end > start && leg.start < end) need(`signal${i}`, o => signals(o, leg, this.route));
+      if (leg.end > start && leg.start < end) need(`signal${i}`, o => signals(o, leg, i));
     });
     for (const [key, item] of this.items) if (!used.has(key)) {
       dispose(item.obj);

@@ -1,13 +1,19 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { keep, PI, random } from './gfx.js';
+import { groundPoint, keep, mix, PI, random, yaw } from './gfx.js';
 import { skySampling, skyTexture, reflectionLight } from './daylight.js';
+import { busAxles, metroBus } from './metro-bus.js';
+import { crossingHeight } from './roads.js';
 
 export const plateAtlas = keep(new T.Texture());
 plateAtlas.colorSpace = T.SRGBColorSpace;
 plateAtlas.anisotropy = 8;
+export const busAtlas = keep(new T.Texture());
+busAtlas.channel = 1;
+busAtlas.colorSpace = T.SRGBColorSpace;
+busAtlas.anisotropy = 8;
 const colors = [0xe1e3de,0x303940,0x832e29,0x7f8c96,0xe8ebef,0x1d3248,0x53675e,0x9b9386,0x20242e,0x345b83,0xc9c8c2];
-const paints = [...colors,0x246951,0x27548a].map(c => new T.Color(c));
+const paints = [...colors,0x086449,0x11297f].map(c => new T.Color(c));
 const fleet = Math.floor(Math.random()*0x100000000);
 
 // Three instance channels carry a paint index, three base-26 letters and
@@ -80,6 +86,26 @@ paint.onBeforeCompile = shader => {
       if (plate.x >= 0.) outgoingLight += diffuseColor.rgb * .19;`);
 };
 
+// Keep a coach and all of its lettering in one instance. UV1 addresses the
+// artwork; the ordinary vehicle UV still controls enamel, glass and plates.
+const busPaint = keep(paint.clone());
+busPaint.map = busAtlas;
+busPaint.alphaTest = .28;
+const displays = { parked: 0, kent: 1, downtown: 2, terminal: 3 };
+busPaint.onBeforeCompile = shader => {
+  paint.onBeforeCompile(shader);
+  shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+    #include <uv_vertex>
+    int service = int(fract(instanceColor.x) * 512.);
+    if (uv1.x < .61 && uv1.y > .91) vMapUv.y -= float(service / 128) * (96./1024.);
+    if (uv1.y <= .0625 && uv1.x > .09 && uv1.x < .57) {
+      int place = int((uv1.x*1024. - 96.)/48.);
+      int fleet = 1700 + service % 128;
+      int digit = (fleet / (place == 0 ? 1000 : place == 1 ? 100 : place == 2 ? 10 : 1)) % 10;
+      vMapUv.x += float(digit - place) * (48./1024.);
+    }`);
+};
+
 const rubber = 0x11151c, glass = 0x182631, chrome = 0xa4acb3, lamp = 0xfff7dc;
 const body = 0xffffff;
 
@@ -123,21 +149,32 @@ function vehicleModel(kind, parked = false, distant = false) {
     }
     g.setAttribute('color',colors);
     g.setAttribute('uv',finish);
+    if (kind === 'bus' && !g.attributes.uv1)
+      g.setAttribute('uv1', new T.BufferAttribute(new Float32Array(count*2),2));
     pieces.push(g);
   }
   const box = (x,y,z,w,h,d,c,gloss,angle = 0) =>
     part(new T.BoxGeometry(w,h,d).rotateX(angle).translate(x,y,z),c,gloss);
-  const bus = kind === 'bus', van = kind === 'van', suv = kind === 'suv', pickup = kind === 'pickup';
-  const front = bus ? -4.9 : van ? -2.82 : pickup ? -2.6 : -2.22, rear = -front;
-  const w = bus ? 1.24 : van ? 1 : pickup ? .99 : suv ? .95 : .9;
-  const belt = bus ? 1.21 : van ? 1.13 : pickup ? 1.15 : suv ? 1 : .87;
-  const roof = bus ? 3.02 : van ? 2.42 : pickup ? 1.82 : suv ? 1.7 : 1.435;
-  const wheel = bus ? .45 : pickup ? .395 : van || suv ? .355 : .315;
-  const base = wheel * .62, nose = front + (bus ? .09 : van ? .63 : 1.05);
-  const back = pickup ? .78 : rear - (bus ? .09 : van ? .05 : suv ? .21 : .42);
-  const top = roof - .073, edge = w - (bus || van ? .076 : .16);
-  const windscreen = nose + (bus ? .044 : van ? .73 : suv ? .65 : .78);
-  const tail = back - (van || bus ? .043 : pickup ? .095 : suv ? .27 : .86);
+  const registration = (k,y,z) => {
+    if (!distant) box(0,y,z,.32,.166,.023,rubber);
+    const plate = new T.PlaneGeometry(.305,.1525).rotateY(k < 0 ? PI : 0);
+    part(plate.translate(0,y,z+k*.0135),body,0,'plate');
+  };
+  if (kind === 'bus') {
+    metroBus({ part, box, shell, registration, body });
+    return keep(mergeGeometries(pieces));
+  }
+  const van = kind === 'van', suv = kind === 'suv', pickup = kind === 'pickup';
+  const front = van ? -2.82 : pickup ? -2.6 : -2.22, rear = -front;
+  const w = van ? 1 : pickup ? .99 : suv ? .95 : .9;
+  const belt = van ? 1.13 : pickup ? 1.15 : suv ? 1 : .87;
+  const roof = van ? 2.42 : pickup ? 1.82 : suv ? 1.7 : 1.435;
+  const wheel = pickup ? .395 : van || suv ? .355 : .315;
+  const base = wheel * .62, nose = front + (van ? .63 : 1.05);
+  const back = pickup ? .78 : rear - (van ? .05 : suv ? .21 : .42);
+  const top = roof - .073, edge = w - (van ? .076 : .16);
+  const windscreen = nose + (van ? .73 : suv ? .65 : .78);
+  const tail = back - (van ? .043 : pickup ? .095 : suv ? .27 : .86);
   if (distant) part(shell([[.14,w-.04,front,rear,.17],[belt,w-.06,nose-.46,back+.29,.15]]),body);
   else part(shell([[base,w-.092,front+.13,rear-.13,.19],
     [base+.137,w-.012,front+.021,rear-.03,.145],
@@ -147,8 +184,8 @@ function vehicleModel(kind, parked = false, distant = false) {
   part(shell([[belt-.015,w-.05,nose,back,.112],[top,edge, windscreen,tail,.084]]),glass,.345);
   part(shell([[top-.015,edge+.007,windscreen-.022,tail+.022,.1],
     [roof,edge-.045,windscreen+.064,tail-.064,.135],
-    [roof+.027,edge-.15,windscreen+.2,tail-.2,.15]]),bus ? 0xd6d8d4 : body);
-  const axle = front+(bus ? 1.96 : van ? .91 : .862), axleBack = rear-(bus ? 2.13 : van ? 1.18 : .876);
+    [roof+.027,edge-.15,windscreen+.2,tail-.2,.15]]),body);
+  const axle = front+(van ? .91 : .862), axleBack = rear-(van ? 1.18 : .876);
   if (!distant) box(0,belt-.266,front-.006,w*.98,.19,.034,rubber);
   if (!parked) {
     box(0,base+.02,0,w*1.84,.149,rear-front-.3,rubber);
@@ -157,10 +194,7 @@ function vehicleModel(kind, parked = false, distant = false) {
     box(0,base+.15,rear-.015,w*1.76,.067,.054,0x26292b);
   }
   for (const k of [-1,1]) {
-    const plateZ = k > 0 ? rear+.013 : front-.044;
-    if (!distant) box(0,base+.234,plateZ,.32,.166,.023,rubber);
-    const plate = new T.PlaneGeometry(.305,.1525).rotateY(k < 0 ? PI : 0);
-    part(plate.translate(0,base+.234,plateZ+k*.0135),body,0,'plate');
+    registration(k,base+.234,k > 0 ? rear+.013 : front-.044);
     if (distant) continue;
     const x = k*w;
     if (!parked) box(x*.723,belt-.206,front+.005,.39,.122,.09,0x27323d);
@@ -189,31 +223,24 @@ function vehicleModel(kind, parked = false, distant = false) {
     };
     pillar(nose+.127,windscreen+.086,.083,body);
     pillar(back-.13,tail-.085,.145,body);
-    if (bus) {
-      for (let z = -3.84; z < 4.5; z += 1.31) pillar(z,z,.077,rubber);
-      box(x,belt-.299,0,.049,.173,9.43,0xf0ac34);
-      box(x,belt-.61,0,.041,.434,9.32,0xd3d8d7);
-    } else {
-      const seam = nose + (van ? 1.32 : 1.38);
-      pillar(seam,seam-.051,.114,rubber);
-      if (suv) pillar(back-.78,tail-.53,.092,rubber);
-      if (van) {
-        box(k*(w-.059),belt+(top-belt)*.5,(back+seam)*.5,.092,top-belt,back-seam,body);
-        box(k*(w-.012),belt+.67,(back+seam)*.5,.016,.016,back-seam-.18,0x60676b);
-      }
-      if (!parked) for (const z of [seam,back-.32]) {
-        box(x,belt-.32,z,.012,.485,.011,0x30343a);
-        box(x,belt-.169,z-.158,.033,.041,.176,chrome,.12);
-      }
-      if (suv) box(k*.625,roof+.054,.49,.048,.052,1.95,0x414748);
-      if (pickup) box(k*.918,belt-.07,1.66,.136,.18,1.68,body);
+    const seam = nose + (van ? 1.32 : 1.38);
+    pillar(seam,seam-.051,.114,rubber);
+    if (suv) pillar(back-.78,tail-.53,.092,rubber);
+    if (van) {
+      box(k*(w-.059),belt+(top-belt)*.5,(back+seam)*.5,.092,top-belt,back-seam,body);
+      box(k*(w-.012),belt+.67,(back+seam)*.5,.016,.016,back-seam-.18,0x60676b);
     }
+    if (!parked) for (const z of [seam,back-.32]) {
+      box(x,belt-.32,z,.012,.485,.011,0x30343a);
+      box(x,belt-.169,z-.158,.033,.041,.176,chrome,.12);
+    }
+    if (suv) box(k*.625,roof+.054,.49,.048,.052,1.95,0x414748);
+    if (pickup) box(k*.918,belt-.07,1.66,.136,.18,1.68,body);
   }
   if (pickup) {
     box(0,belt+.003,1.65,1.75,.012,1.67,0x1a222a);
     box(0,belt-.093,2.52,1.86,.19,.115,body);
   }
-  if (bus) box(0,roof+.123,.9,1.94,.26,4.33,0xb0b6ba);
   return keep(mergeGeometries(pieces));
 }
 
@@ -232,6 +259,21 @@ export function vehicle(parts, [x,y,z], heading, id, large = false, grade = 0, s
   parts.layer(paint).add(shape,x,y,z,scale,scale,scale,appearance(parts,key,id%colors.length,x,z),grade,heading);
 }
 
-export function bus(parts, x, y, z, heading, hybrid, scale = 1, id = 0) {
-  parts.layer(paint).add(models[4],x,y,z,scale,scale,scale,appearance(parts,id,colors.length+(hybrid ? 0 : 1),x,z),0,heading);
+export function bus(parts, x, y, z, heading, green, scale = 1, id = 0, display = 'parked', grade = 0) {
+  const livery = appearance(parts,id,colors.length+(green ? 0 : 1),x,z);
+  // Two bits for the destination and seven for the fleet suffix, without
+  // changing the integer paint index or either half of the registration.
+  livery.r += (128*displays[display] + (id || livery.b)%100) / 512;
+  parts.layer(busPaint).add(models[4],x,y,z,scale,scale,scale,livery,grade,heading);
+}
+
+export function crossingBus(parts, s, time) {
+  if (time > 5) return;
+  // The nose points across the track toward +X. Pitch about the coach
+  // origin rather than lowering both axles when only one leaves the rails.
+  const x = 3*time*time, [front, rear] = busAxles;
+  const a = crossingHeight(x-front), b = crossingHeight(x-rear);
+  const y = mix(a,b,-front/(rear-front));
+  const grade = Math.atan2(a-b,rear-front);
+  bus(parts, ...groundPoint(s,x,y), yaw(s)-PI/2, false, 1, 1752, 'terminal', grade);
 }

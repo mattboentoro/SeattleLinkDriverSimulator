@@ -21,6 +21,14 @@ and 23rd Avenue crosses above it. At Spring District, the stairs lead up
 to the plaza on NE Spring Boulevard. The camera cuts away an obstructing
 span and its approaches together when they would hide the train.
 
+Trackside signals and buses
+For a close view, start the northbound 1 Line at SODO and approach
+S Holgate Street. Look for the blue and gold Metro coach at the crossing
+and the numbered signal beside the track. The curved visors shade each
+lens. Red at the top means stop; green at the bottom means proceed.
+The junction uses a two-lens LED signal. Its route appears in the cab
+guidance when the switch clears.
+
 Chinatown junction
 After International District/Chinatown, both outbound lines must stop at
 the junction. Aim for the yellow marker before the red signal with the
@@ -186,6 +194,15 @@ resized and recolored). The trademarks belong to Sound Transit.
 https://commons.wikimedia.org/wiki/File:Sound_Transit_Link_Light_Rail_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_vertical_logo.svg
+
+The station, busway and crossing coaches share a low-floor model based
+on the New Flyer XE40. The blue and gold crossing bus follows King County
+Metro 1752, including its stepped window line and recessed rear wheels.
+The lettering and details in src\metro-bus.svg are drawn for the simulator.
+King County Metro branding belongs to King County. Fleet assignments and
+destination displays are illustrative. No reference photos are bundled.
+https://commons.wikimedia.org/wiki/File:King_County_Metro_1752_XE40_IMG_1578.jpg
+https://www.newflyer.com/site-content/uploads/2025/12/New-Flyer-Xcelsior-Brochure.pdf
 
 Road lettering and references
 Highway legends and route shield numbers use Roadgeek 2014 Series EM,

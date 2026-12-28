@@ -243,7 +243,7 @@ export function stationSite(frame, route, stop) {
       for (let i = 0; i < n; i++) {
         const v = z+(i-(n-1)/2)*15;
         if (side === 1) shelter(b,x,v,side);
-        if (i%2 === 0 || side > 0) parkedBus(b,x+4.18*side,.08,v,side < 0 ? PI : 0,i%2);
+        if (i%2 === 0 || side > 0) parkedBus(b,x+4.18*side,.08,v,side < 0 ? 0 : PI,i%2);
         b.box(x+6.4*side,.074,v,.12,.029,7,pale);
       }
     }
@@ -393,7 +393,7 @@ export function stationSite(frame, route, stop) {
         b.cyl(31.5,2.54,z,.078,5.11,steel);
         b.box(30.85,5.01,z,1.43,.12,.34,pale);
       }
-      for (const z of [-27.5,-16.5]) parkedBus(b,28.37,.06,z,0,z===-16.5);
+      for (const z of [-28,-14.5]) parkedBus(b,28.37,.06,z,0,z===-14.5);
       break;
     case 'Judkins Park':
       district = rainierEntrance(frame,route,stop);
