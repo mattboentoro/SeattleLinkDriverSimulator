@@ -9,6 +9,7 @@ import { fir, shrub, stone, tree, woodland } from './vegetation.js';
 import { BANK_Y, MID, WATER_Y, expressway } from './roads.js';
 export { fir, tree } from './vegetation.js';
 export { depotBus as parkedBus } from './vehicles.js';
+const shade = new T.Color();
 
 // Small, north-aligned relief inside the sky dome. The two ridges move by
 // the same geographic offset as the observer, not by the compressed track.
@@ -250,6 +251,12 @@ function masonryFacade() {
       c.fillRect(x+6,y+23,36,2);
       c.fillStyle = '#faf8ed';
       c.fillRect(x+3,y+51,42,4);
+      // Rain carries grime from each sill down the brick below it.
+      const streak = c.createLinearGradient(0, y+55, 0, y+55+18+rng()*30);
+      streak.addColorStop(0, `rgba(40,44,42,${.12+rng()*.18})`);
+      streak.addColorStop(1, 'rgba(40,44,42,0)');
+      c.fillStyle = streak;
+      c.fillRect(x+6+rng()*8, y+55, 20+rng()*14, 48);
     }
     const gradient = c.createLinearGradient(0, 0, 0, h);
     gradient.addColorStop(0, '#c6e5ff69');
@@ -348,6 +355,21 @@ export class Buildings {
       b.box(width*k*.482,height+.5,0,.156,.37,length-.19,wall);
       b.box(0,height+.5,length*k*.485,width-.22,.37,.169,wall);
     }
+    // Rooftop clutter seen from the elevated guideway: a stair bulkhead,
+    // packaged HVAC units, vents and a conduit run, stained by the rain.
+    const r = random(Math.floor(seed * 1e5));
+    b.box(-width*.24,height+1.38,length*.24,2.6,2.1,3.1,wall);
+    b.box(-width*.24,height+2.48,length*.24,2.8,.12,3.3,frame);
+    for (let i = 0; i < 2 + Math.floor(r()*3); i++) {
+      const ux = (r()-.5)*width*.6, uz = (r()-.5)*length*.55;
+      b.box(ux,height+.78,uz,1.4+r()*.8,.85,2.1,[0xb7bcb8,0x9aa3a5,0xc5c3b9][i%3]);
+      b.cyl(ux,height+1.24,uz,.36,.06,0x2a3135);
+    }
+    for (let i = 0; i < 4; i++) b.cyl((r()-.5)*width*.7,height+.62,(r()-.5)*length*.7,.11,.48,0x6d7477);
+    b.box(width*.3,height+.48,0,.12,.1,length*.7,0x8a8f90);
+    for (let i = 0; i < 5; i++)
+      b.box((r()-.5)*(width-1.5),height+.405,(r()-.5)*(length-1.5),.6+r()*2.4,.012,.4+r()*1.6,
+        shade.set(roofColor).multiplyScalar(.78).getHex(),0,r()*PI);
     b.transform = null;
   }
   house(x, y, z, angle, roof, seed, roofColor = [0x484d50,0x625953,0x344354,0x564542][Math.floor(4*seed)], kind = 1) {
