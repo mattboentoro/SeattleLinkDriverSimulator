@@ -1,4 +1,4 @@
-"""Rebuild the offline skyline from a USGS 3DEP 1 arc-second n47w122 GeoTIFF.
+"""Render a reference for the hand-drawn Rainier SVG from a USGS 3DEP GeoTIFF.
 
 Optional only: pip install numpy rasterio scipy pillow
 python tools/render_rainier.py path/to/USGS_1_n47w122.tif
@@ -74,5 +74,6 @@ def render(path):
 
 
 if __name__ == '__main__':
-    output = Path(__file__).resolve().parents[1] / 'src' / 'rainier.webp'
+    output = Path(__file__).resolve().parents[1] / 'dist' / 'rainier-reference.webp'
+    output.parent.mkdir(exist_ok=True)
     render(sys.argv[1]).save(output, quality=94, method=6)

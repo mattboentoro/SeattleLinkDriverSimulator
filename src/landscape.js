@@ -1,11 +1,12 @@
 import { Raycaster } from 'three';
-import { PI, Parts, groundPoint, group, point, random } from './gfx.js';
-import { landmarks } from './geography.js';
+import { PI, Parts, group, point, random } from './gfx.js';
+import { landmarks, nearBellevue } from './geography.js';
 import { Buildings, fir, needle, tree, wheel } from './scenery.js';
 import { buildStadiumDistrict } from './stadiums.js';
 import { junction } from './junction.js';
 import { LENGTH } from './train.js';
 import { buildAirport } from './airport.js';
+import { buildBellevue } from './bellevue.js';
 
 const sightline = new Raycaster();
 
@@ -51,11 +52,9 @@ function model(parent, kind) {
     b.box(0, 9, 0, 43, 19, 95, 0xd8b697);
     b.box(0, 19, 0, 45, 6, 103, 0xaa5241);
   }
-  if (kind === 'cityHall') city.lowRise(0, 0, 0, 0, 49, 67, 6, true, .48, 24);
-  if (kind === 'park' || kind === 'bellevue') {
+  if (kind === 'park') {
     b.box(0, .1, 0, 266, 1, 218, 0x6c9048);
     for (let i = 0; i < 30; i++) (i % 2 ? fir : tree)(b, 247 * rng() - 120, 0, 193 * rng() - 95, 17 + rng() * 18, rng());
-    if (kind === 'bellevue') for (let i = 0; i < 17; i++) city.tower(110 + rng() * 446, 0, -110 - rng() * 619, 45, 69 + rng() * 76, 50, rng());
   }
   b.finish();
   city.finish();
@@ -71,20 +70,13 @@ export class Landscape {
       // distance-scaled copy would slide across SR 520 and the bridge.
       if (p.kind === 'mountain' || p.kind === 'campus') continue;
       if (p.kind === 'football' || p.kind === 'ballpark' || p.kind === 'airport') continue;
-      if (p.kind === 'cityHall') {
-        // This block adjoins the station. Keep it fixed on the far side of
-        // the road instead of compressing it into a lane on the tunnel curve.
-        const station = route.stops.find(st => st.name === 'Bellevue Downtown');
-        if (!station) continue;
-        const [x, , z] = groundPoint(station.s);
-        const obj = model(this.root, p.kind);
-        obj.scale.setScalar(.21);
-        obj.position.set(x + (p.xy[0] - station.xy[0]) * .4, -.23, z + (p.xy[1] - station.xy[1]) * .4);
-      } else this.items.push({ ...p, obj: model(this.root, p.kind) });
+      if (p.kind === 'cityHall' || p.kind === 'bellevue') continue;
+      this.items.push({ ...p, obj: model(this.root, p.kind) });
     }
   }
   cutaway(camera, s, items, mode) {
-    if (!this.root.visible || !(this.sodo?.visible || this.airport?.root.visible)) return;
+    const district = this.airport ?? this.bellevue;
+    if (!this.root.visible || !(this.sodo?.visible || district?.root.visible)) return;
     // The camera can pass inside a deck or garage. Cast from the train out
     // so we still hit front faces, and cut away just that obstruction.
     const { origin, direction } = sightline.ray;
@@ -94,18 +86,26 @@ export class Landscape {
       sightline.far = direction.length() + .45;
       direction.normalize();
     };
-    if (this.airport?.root.visible) {
-      const { cutaways } = this.airport;
+    if (district?.root.visible) {
+      const { cutaways } = district;
       // Cut away an overpass only while it screens the train. Traffic on
       // that deck uses the same visibility, as do the bridge piers.
-      const offsets = mode === 1 ? [LENGTH - 4] : [8.2, LENGTH - 7];
+      const offsets = mode === 1 ? [LENGTH - 4] : this.bellevue ? [1, 8.2, LENGTH - 7] : [8.2, LENGTH - 7];
       for (const offset of offsets) {
         aim(offset);
         for (const part of cutaways) {
           if (part.visible && sightline.intersectObject(part).length) part.visible = false;
         }
-        for (const { airportRoof } of items.values()) {
-          if (airportRoof?.visible && sightline.intersectObject(airportRoof).length) airportRoof.visible = false;
+        for (const { covers, ceiling, left, right } of items.values()) {
+          for (const cover of covers) {
+            if (cover.visible && sightline.intersectObject(cover).length) cover.visible = false;
+          }
+          // Orbit can pass through the portal before the train reaches it.
+          if (this.bellevue && mode === 3 && ceiling) {
+            for (const part of [ceiling,left,right]) {
+              if (part.visible && sightline.intersectObject(part).length) part.visible = false;
+            }
+          }
         }
       }
       return;
@@ -125,9 +125,12 @@ export class Landscape {
       }
     }
   }
-  update(d, underground) {
-    this.root.visible = !underground;
-    if (underground) return;
+  update(d, enclosed, underground) {
+    this.root.visible = !enclosed;
+    if (enclosed) {
+      if (this.bellevue) this.bellevue.skyline.visible = false;
+      return;
+    }
     const [east, south] = d.route.geo.locate(d.s);
     const [x, , z] = point(d.s);
     const at = d.route.geo.outbound(d.s);
@@ -140,6 +143,13 @@ export class Landscape {
     }
     if (this.sodo) this.sodo.visible = nearby;
     if (nearby) for (const part of this.cutaways) part.visible = true;
+    const eastside = nearBellevue(d.route, d.s);
+    if (eastside && !this.bellevue) this.bellevue = buildBellevue(this.root, d.route);
+    if (this.bellevue) this.bellevue.root.visible = eastside;
+    if (eastside) {
+      this.bellevue.skyline.visible = !underground;
+      for (const part of this.bellevue.cutaways) part.visible = true;
+    }
     const sea = d.route.line === 1 && at > 7720 && at < 9690;
     if (sea && !this.airport) this.airport = buildAirport(this.root, d.route);
     if (this.airport) this.airport.root.visible = sea;

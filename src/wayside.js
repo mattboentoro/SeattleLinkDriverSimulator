@@ -9,7 +9,8 @@ export function roadSign(number, inbound) {
   const key = `${number}:${inbound}`;
   if (signFaces.has(key)) return signFaces.get(key);
   const airport = number === 'SEA';
-  const direction = number === 5 ? (inbound ? 'NORTH' : 'SOUTH') : (inbound ? 'WEST' : 'EAST');
+  const interstate = number === 5 || number === 405 || number === 90;
+  const direction = number === 5 || number === 405 ? (inbound ? 'NORTH' : 'SOUTH') : (inbound ? 'WEST' : 'EAST');
   const map = keep(texture(640, 172, c => {
     c.fillStyle = airport ? '#14496c' : '#07574e';
     c.fillRect(0, 0, 640, 172);
@@ -20,7 +21,7 @@ export function roadSign(number, inbound) {
     c.stroke();
     c.textAlign = 'center';
     c.fillStyle = 'white';
-    if (number === 5 || number === 90) {
+    if (interstate) {
       const shield = new Path2D('M49 32 Q80 39 106 28 Q132 39 163 32 Q173 117 106 144 Q39 117 49 32Z');
       c.fillStyle = '#214c89';
       c.fill(shield);
@@ -38,7 +39,7 @@ export function roadSign(number, inbound) {
       c.fillStyle = '#1b3547';
     }
     c.font = `bold ${String(number).length > 2 ? 56 : 69}px Arial`;
-    c.fillText(number, 106, number === 5 || number === 90 ? 116 : 106);
+    c.fillText(number, 106, interstate ? 116 : 106);
     c.fillStyle = 'white';
     c.font = 'bold 62px Arial';
     c.fillText(airport ? (inbound ? 'Seattle' : 'Terminal') : direction, 362, 109, 302);

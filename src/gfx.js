@@ -178,6 +178,29 @@ export function print(text, fg = '#ffffff', bg = '#132b42', width = 640, height 
   return new T.MeshBasicMaterial({ map });
 }
 
+export function surface(parent, points, height, color) {
+  const corners = points.map(p => new T.Vector2(...p));
+  const indices = T.ShapeUtils.triangulateShape(corners, []);
+  const vertices = [];
+  for (const tri of indices) for (const i of tri) vertices.push(corners[i].x, height, corners[i].y);
+  faces(parent, vertices, indices.map(() => color));
+}
+
+export function stairs(b, x, z, height, width, direction, base = 0) {
+  const run = height * 1.63, steps = Math.round(height / .2), steel = 0x566972;
+  for (let i = 0; i < steps; i++) {
+    b.box(x, base + height * (1 - (i + .5) / steps), z + direction * run * (i + .5) / steps,
+      width, height / steps + .06, run / steps + .04, 0xbac1c3);
+  }
+  for (const k of [-1, 1]) {
+    const side = x + k * width / 2;
+    for (const y of [-.2, .95])
+      b.beam([side, base + height + y, z], [side, base + y, z + direction * run], .11, y < 0 ? .4 : .09, steel);
+    for (let i = 0; i <= 6; i++)
+      b.box(side, base + height * (1 - i / 6) + .4, z + direction * run * i / 6, .07, 1.1, .07, steel);
+  }
+}
+
 export function faces(parent, vertices, colors, basic = false) {
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));

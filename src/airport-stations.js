@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import { PI, Parts, glass, lit, panel, random } from './gfx.js';
+import { PI, Parts, glass, lit, panel, random, stairs } from './gfx.js';
 import { STREET_Y } from './roads.js';
 import { stationFrame } from './airport-roads.js';
 
@@ -25,21 +25,6 @@ function walkway(b, windows, x, z, endX, endZ) {
     }
   }
   b.transform = windows.transform = null;
-}
-
-function stairs(b, x, z, height, width, direction, base = 0) {
-  const run = height * 1.63, steps = Math.round(height / .2);
-  for (let i = 0; i < steps; i++) {
-    b.box(x, base + height * (1 - (i + .5) / steps), z + direction * run * (i + .5) / steps,
-      width, height / steps + .06, run / steps + .04, 0xbac1c3);
-  }
-  for (const k of [-1, 1]) {
-    const side = x + k * width / 2;
-    for (const y of [-.2, .95])
-      b.beam([side, base + height + y, z], [side, base + y, z + direction * run], .11, y < 0 ? .4 : .09, steel);
-    for (let i = 0; i <= 6; i++)
-      b.box(side, base + height * (1 - i / 6) + .4, z + direction * run * i / 6, .07, 1.1, .07, steel);
-  }
 }
 
 function mezzanine(frame, b, windows, h, width, deck, name) {

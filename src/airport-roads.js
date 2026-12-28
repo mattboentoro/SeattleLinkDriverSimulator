@@ -1,26 +1,13 @@
-import { CatmullRomCurve3, Vector3 } from 'three';
-import { PI, Parts, ease, faces, group, lit, point, yaw } from './gfx.js';
+import { Parts, ease, lit, point, yaw } from './gfx.js';
 import { airportAt } from './geography.js';
-import { MID, OTHER, STREET_Y } from './roads.js';
+import { MID, OTHER } from './roads.js';
+import { roadNetwork, trackCoordinates } from './district-roads.js';
+export { stationFrame } from './district-roads.js';
 
-const concrete = 0xb8bbb6, white = 0xf6f5ed, yellow = 0xefbc52;
-
-// Local +Z follows the train toward Federal Way, +X points to its left.
-// The frame is identical on departure and arrival, including on a return run.
-export function stationFrame(parent, route, stop) {
-  const frame = group(parent), s = stop.s - 24;
-  frame.position.set(...route.geo.track.point(s, MID, STREET_Y));
-  frame.rotation.y = route.geo.track.yaw(s) + (route.reverse ? 0 : PI);
-  frame.updateMatrix();
-  return frame;
-}
+const concrete = 0xb8bbb6, white = 0xf6f5ed;
 
 export function airportLayout(route, frame) {
-  const inverse = frame.matrix.clone().invert(), sign = route.reverse ? -1 : 1;
-  const at = (marker, right = 0, h = 0) => {
-    const p = route.geo.track.point(airportAt(route, marker), MID + sign * right, STREET_Y + h);
-    return new Vector3(...p).applyMatrix4(inverse).toArray();
-  };
+  const at = trackCoordinates(route, frame);
   const angle = marker => route.geo.track.yaw(airportAt(route, marker)) - route.geo.track.yaw(airportAt(route, 8745));
   return { at, angle };
 }
@@ -68,73 +55,9 @@ export function airportSwitches(parts, route, start, end) {
   }
 }
 
-// Pavement, lane markings and traffic share the same sampled normals; the
-// terminal loop stops following the train when it curves around the garage.
 export function airportRoads(parent, { at }) {
-  const paths = [], bridges = [];
+  const { road, paths, bridges, traffic } = roadNetwork(parent);
   const b = new Parts(parent, lit, true);
-  function road(name, points, lanes, { speed = 0, oneWay = false, divided = false, cover = false } = {}) {
-    const root = group(parent);
-    root.name = name;
-    if (cover) bridges.push(root);
-    const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
-    const length = curve.getLength(), count = Math.ceil(length / 3.5);
-    // A spline otherwise dips below grade at a merge and lifts the
-    // intersecting street where it should be flat.
-    const path = Array.from({ length: count + 1 }, (_, i) => {
-      const t = curve.getUtoTmapping(i / count);
-      const j = Math.min(points.length - 2, Math.floor(t * (points.length - 1)));
-      const a = points[j][1], b = points[j + 1][1], p = curve.getPoint(t);
-      p.y = Math.max(Math.min(a, b), Math.min(p.y, Math.max(a, b)));
-      return p;
-    });
-    const pitch = 3.16, half = lanes * pitch / 2 + .66;
-    const edges = path.map((p, i) => {
-      const a = path[Math.max(0, i - 1)], z = path[Math.min(count, i + 1)];
-      const angle = Math.atan2(z.x - a.x, z.z - a.z);
-      return (u, h = 0) => [p.x - Math.cos(angle) * u, p.y + h, p.z + Math.sin(angle) * u];
-    });
-    const vertices = [], colors = [];
-    const quad = (a, c, d, e, color) => {
-      vertices.push(...a, ...c, ...d, ...a, ...d, ...e);
-      colors.push(color, color);
-    };
-    for (let i = 1; i <= count; i++) {
-      const a = edges[i - 1], c = edges[i];
-      const strip = (left, right, h, color) => quad(a(left, h), a(right, h), c(right, h), c(left, h), color);
-      const raised = Math.max(path[i].y, path[i - 1].y) > .32;
-      strip(-half, half, 0, speed >= 15 ? 0x525e67 : 0x61696c);
-      for (let j = 0; j <= lanes; j++) {
-        const u = (j - lanes / 2) * pitch;
-        const center = !oneWay && u === 0;
-        if (!center && j && j < lanes && i % 3 !== 0) continue;
-        const gold = center || (oneWay && j === 0);
-        strip(u - .078, u + .078, .025, gold ? yellow : white);
-        if (center) strip(u + .21, u + .34, .025, yellow);
-      }
-      if (raised) strip(-half, half, -.94, 0x848a8f);
-      for (const k of [-1, 1]) {
-        const u = k * half;
-        if (raised) quad(a(u), c(u), c(u,-.94), a(u,-.94), concrete);
-        if (!raised && !divided) continue;
-        const edge = divided && !raised ? k * .22 : u;
-        quad(a(edge), c(edge), c(edge,.67), a(edge,.67), concrete);
-        strip(edge, edge - k * (raised ? .27 : .22), .67, white);
-      }
-    }
-    const surface = faces(root, vertices, colors);
-    surface.castShadow = points.some(p => p[1] > .32);
-    if (speed) {
-      for (let i = 0; i < lanes; i++) {
-        const offset = (i - lanes / 2 + .5) * pitch;
-        const dir = oneWay || offset > 0 ? 1 : -1;
-        const line = edges.map(e => e(offset));
-        if (dir < 0) line.reverse();
-        paths.push({ line, root, speed: speed - i % 3, length, cars: Math.max(1, Math.floor(length / 69)) });
-      }
-    }
-    return root;
-  }
 
   const p = (x, z, y = .08) => [x, y, z];
   const lane = (s, u, y = .08) => at(s, u, y);
@@ -214,5 +137,5 @@ export function airportRoads(parent, { at }) {
   for (const k of [-1,1]) b.box(-182, 2.43, 174 + k * 10.78, 17.8, 5.2, .83, concrete);
   road('Angle Lake access', [p(-7,345), p(-9,372), p(-8,435), p(-3,479)], 2);
   b.finish();
-  return { paths, bridges };
+  return { paths, bridges, vehicles: traffic() };
 }

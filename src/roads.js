@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import { faces } from './gfx.js';
 import { terrainAt } from './routes.js';
-import { inAirport } from './geography.js';
+import { inAirport, inBellevue } from './geography.js';
 
 export const OTHER = -6.9;
 export const STREET_Y = -.21;
@@ -65,7 +65,7 @@ export function frontage(route, s, side, hwy = expressway(route, s)) {
   if (hwy && (Math.abs(hwy.offset) < hwy.edge + INNER + 2 || side * hwy.offset > 0))
     return Math.abs(hwy.offset) - hwy.edge > INNER + 12 ? 'street' : 'freeway';
   if (riverAt(route, s)) return 'bank';
-  if (inAirport(route, s)) return 'bank';
+  if (inAirport(route, s) || inBellevue(route, s)) return 'bank';
   if (route.line === 1) {
     if (at >= 5020 && at < 5184) return 'bank';
     if (at >= 5184 && at < 5712) return out > 0 ? 'busway' : 'trail';
@@ -86,7 +86,7 @@ const sharedCrossings = [140, 250, 422, 596, 1054, 1384, 1676, 1916, 1965];
 const branchCrossings = [
   [5184, 5456, 5695, 5772, 5857, 6477, 6556, 6786, 7020, 7110, 7274, 7316, 7548,
     7754, 7821, 7889, 9635, 9997, 10176, 10236, 10475],
-  [5036, 5074, 7454, 7572, 8340, 8406, 8474, 8601, 8697, 9948]
+  [5036, 5074, 8340, 8406, 8474, 8601, 8697, 9948]
 ];
 
 export function intersections(route) {
@@ -149,6 +149,13 @@ export function roadSurface(root, route, start, end, junctions) {
   const sections = [-1, 1].map(side => bank(route, start, side));
   for (let s = start; s < end; s += 2) {
     const t = s + 2, mid = s + 1;
+    if (inBellevue(route, mid)) {
+      if (!inBellevue(route, t + 1)) {
+        sections[0] = bank(route, t, -1);
+        sections[1] = bank(route, t, 1);
+      }
+      continue;
+    }
     const sample = Math.floor(s / 8) * 8 + 4;
     const { area } = terrainAt(route, sample);
     const lake = area === 'lake';
@@ -316,5 +323,5 @@ export function roadSurface(root, route, start, end, junctions) {
       }
     }
   }
-  return faces(root, vertices, colors);
+  if (vertices.length) return faces(root, vertices, colors);
 }

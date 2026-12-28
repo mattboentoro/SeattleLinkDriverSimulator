@@ -38,6 +38,14 @@ choose Orbit (4), zoom out and drag right for the trusses and pedestrian
 bridges. Continue on the viaduct along 28th Avenue S to Angle Lake. On the
 northbound trip, start at Angle Lake and look left for the airport.
 
+Bellevue
+On the 2 Line from Lynnwood, choose East Main on the route map. Pass
+through the tunnel under Main Street and 110th, then look for City Hall
+on the right and Meydenbauer Center on the left. For the skyline view,
+start from Downtown Redmond and pick Wilburton. The Eastrail truss is on
+the right as the train crosses NE 8th. Look ahead as the tracks turn west
+over I-405. In Orbit (4), drag to face east for the Cascade Range.
+
 Training mode
 Turn on Training mode before starting to drive an empty train. Hold Power
 to depart immediately. Intermediate stops are optional. When stopped within
@@ -81,12 +89,13 @@ downloads are needed. For a manual deployment use the dist/site directory
 from a local build. The offline Link-Driver.html has identical content.
 
 Mount Rainier
-The northwest face is rendered from the USGS 3DEP 1 arc-second n47w122
-elevation tile (August 2025). Photographs found through Google Images
-informed the lighting and colors; no photographs are included. The normal
-build embeds src/rainier.webp. To regenerate that asset, install numpy,
-rasterio, scipy and pillow in a separate Python environment, download the
-tile below, and run python tools\render_rainier.py USGS_1_n47w122.tif.
+The title and driving views share the hand-drawn src\rainier.svg. Its
+silhouette follows the northwest face from the USGS 3DEP 1 arc-second
+n47w122 elevation tile (August 2025). To recreate the reference relief
+only, install numpy, rasterio, scipy and pillow in a separate Python
+environment, download the tile below and run
+python tools\render_rainier.py USGS_1_n47w122.tif. This writes
+dist\rainier-reference.webp, not the illustration used by the game.
 https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n47w122/USGS_1_n47w122.tif
 
 Geography and notices
@@ -135,10 +144,31 @@ buildings use generalized OpenStreetMap footprints and estimated heights.
 The playable alignment has wider tracks and tighter curves than the map,
 so some setbacks and ramp lengths differ. Google satellite and Street View
 were visual references only; no imagery is bundled or fetched. Mount Rainier
-is the only modeled mountain and follows its bearing from the route.
+follows its bearing from the route. During a drive, separate layers of
+Cascade peaks and wooded foothills follow the eastern horizon. The crests
+are illustrative, with exaggerated relief and approximate geographic anchors
+including Three Fingers, Mount Index, Mount Si and Tiger Mountain.
 https://www.mlb.com/mariners/ballpark/tours/faqs
 https://www.lumenfield.com/plan-your-visit/parking-transportation
 https://www.openstreetmap.org/#map=16/47.5925/-122.3318
+
+Bellevue corridor
+The station close-ups and scenery use selected, generalized OpenStreetMap
+ways and building parts (Overpass, December 2026). The map keeps full-size
+coordinates. Fixed models are fitted to the shorter, smoothed track, using
+the platform centers in either direction. The street falls away under the
+east end of Bellevue Downtown, so the train crosses 112th and the freeway
+without changing the stop height. NE 6th meets the HOV ramps in the median;
+the separate rail bridge continues east past 116th. Building heights,
+ramps, setbacks and station architecture are simplified. Google Maps
+satellite, Street View and project photos were visual references only.
+No photographs or Google map data are shipped or requested by the game.
+https://www.openstreetmap.org/#map=16/47.6146/-122.1905
+https://www.openstreetmap.org/relation/4547854
+https://aiawa.org/portfolio/bellevue-downtown-station-sound-transit/
+https://lmnarchitects.com/project/wilburton-station-sound-transit
+https://www.atkn.com/our-work/projects/i-405-ne4th-ne6th
+https://www.nwprogressive.org/weblog/2024/04/get-an-operators-view-of-every-new-east-link-line-2-light-rail-station.html
 
 Airport corridor
 The 1 Line scenery models the three station roofs, the terminal garage's
@@ -206,7 +236,8 @@ https://seattletransitblog.com/2025/03/07/redmond-link-stations-and-walkability/
 The data in src\map-data.json, src\rooflines.json, src\surface.json, the
 landmarks and district layouts in src\geography.js, and locations in
 src\roads.js, src\stadiums.js, src\junction.js, src\airport.js,
-src\airport-stations.js and src\airport-roads.js include data
+src\airport-stations.js, src\airport-roads.js, src\bellevue-data.js,
+src\bellevue.js, src\bellevue-stations.js and src\bellevue-roads.js include data
 (c) OpenStreetMap contributors, ODbL 1.0.
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
