@@ -267,6 +267,10 @@ export function bus(parts, x, y, z, heading, green, scale = 1, id = 0, display =
   parts.layer(busPaint).add(models[4],x,y,z,scale,scale,scale,livery,grade,heading);
 }
 
+export function depotBus(parts, x, y, z, heading, number) {
+  bus(parts,x,y,z,heading,false,1,number,'parked');
+}
+
 export function crossingBus(parts, s, time) {
   if (time > 5) return;
   // The nose points across the track toward +X. Pitch about the coach

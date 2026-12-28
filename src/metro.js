@@ -44,17 +44,20 @@ function metroProjection(route) {
   };
 }
 
+function groundGrid(span) {
+  return new T.PlaneGeometry(span,span,span/16,span/16).rotateX(-Math.PI/2).toNonIndexed();
+}
+
 export class MetroGround {
-  constructor(root, route, texture, overpasses) {
+  constructor(root, route, texture, overpasses, junctions) {
     this.texture = texture;
     this.project = metroProjection(route);
-    this.blocks = new StationBlocks(root, route, overpasses);
-    const grid = new T.PlaneGeometry(2304, 2304, 144, 144).rotateX(-Math.PI / 2);
-    this.mesh = new T.Mesh(grid.toNonIndexed(), new T.MeshLambertMaterial({ color: 0x768665 }));
+    this.blocks = new StationBlocks(root, route, overpasses, junctions);
+    this.mesh = new T.Mesh(groundGrid(2560), new T.MeshLambertMaterial({ color: 0x768665 }));
     this.mesh.receiveShadow = true;
     root.add(this.mesh);
   }
-  drape(mesh, frame, quads) {
+  drape(mesh, frame, quads, project = this.project) {
     const { position } = mesh.geometry.attributes;
     const uv = mesh.geometry.attributes.uv ?? new T.BufferAttribute(new Float32Array(position.count * 2), 2);
     // District vertices are relative to their own station, whereas the
@@ -75,7 +78,7 @@ export class MetroGround {
         if (!col.has(z)) {
           p.set(x, 0, z);
           if (frame) p.applyMatrix4(frame.matrix);
-          col.set(z, this.project(p.x, p.z));
+          col.set(z, project(p.x, p.z));
         }
         points[j] = col.get(z);
       }
@@ -100,8 +103,15 @@ export class MetroGround {
     // Recenter in whole grid cells only: shared vertices keep the same UVs.
     const u = Math.round(x / 256) * 256, v = Math.round(z / 256) * 256;
     const mesh = this.mesh;
-    const moved = u !== mesh.position.x || v !== mesh.position.z;
-    if (!mesh.material.map || moved) {
+    // A corner of an ultrawide Bellevue view reaches beyond the normal
+    // grid, especially just before the next 128 m recenter threshold.
+    const expand = !this.wide && range > 1280-128;
+    if (expand) {
+      mesh.geometry.dispose();
+      mesh.geometry = groundGrid(3328);
+      this.wide = true;
+    }
+    if (!mesh.material.map || expand || u !== mesh.position.x || v !== mesh.position.z) {
       mesh.position.set(u, 0, v);
       // The mesh passes below cuts, bridges and custom terrain, then meets
       // the outer streets. A 16 m cell fits inside the 25 m transition.

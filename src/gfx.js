@@ -207,7 +207,7 @@ export function surface(parent, points, height, color) {
   const indices = T.ShapeUtils.triangulateShape(corners, []);
   const vertices = [];
   for (const tri of indices) for (const i of tri) vertices.push(corners[i].x, height, corners[i].y);
-  faces(parent, vertices, indices.map(() => color));
+  return faces(parent, vertices, indices.map(() => color));
 }
 
 export function stairs(b, x, z, height, width, direction, base = 0) {

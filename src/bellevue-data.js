@@ -1,6 +1,13 @@
 // Generalized OpenStreetMap ways and building parts (Overpass, Dec 2026).
 // Full-size east/south meters, not the shortened distances used for driving.
 export const bellevueDistrict = {
+  // South Bellevue Garage, OSM way 739118317. Keep the bend between
+  // the two wings and the stair cores on the platform side.
+  southGarage: [[9762,1506],[9776,1533],[9770,1537],[9779,1553],[9785,1549],
+    [9823,1619],[9850,1603],[9847,1597],[9852,1595],[9797,1492],[9760,1382],
+    [9731,1392],[9732,1397],[9726,1399],[9731,1415],[9726,1417],[9731,1433],[9738,1432]],
+  garagePond: [[9800,1409],[9802,1399],[9805,1392],[9811,1388],[9816,1389],[9824,1394],
+    [9828,1402],[9828,1409],[9825,1415],[9814,1422],[9805,1420],[9801,1415]],
   // Center, plan dimensions, height (estimated from floors where absent),
   // facade family and map label. City Center Plaza is relation 4547854.
   towers: [

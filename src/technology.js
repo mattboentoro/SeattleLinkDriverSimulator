@@ -3,6 +3,7 @@ import { PI, Parts, faces, groundPoint, group, mix, point, random, stairs, yaw }
 import { MID, STREET_Y, roadCenter, trail520 } from './roads.js';
 import { fir, shrub, tree, verge } from './vegetation.js';
 import { bridge, glazing, surfaceFinish } from './surfaces.js';
+import { asphalt } from './pavement.js';
 import { bridgeCover, roadHalfWidth, roadNetwork, stationCover, trackCoordinates } from './district-roads.js';
 import { Buildings } from './scenery.js';
 import { walkway as trail } from './overpasses.js';
@@ -162,7 +163,7 @@ function campusStreets(ground,b,route) {
     const a = [edgeAt(z-4.5),.019,z-4.5], d = [edgeAt(z+4.5),.019,z+4.5];
     const x = Math.max(a[0],d[0])+2.1, p = [x,.14,z-w], q = [x,.14,z+w];
     const drive = road('Campus access',[[x,.14,z],[83,.14,z]],2);
-    const apron = faces(drive,[...a,...p,...q,...a,...q,...d],[0x61696c,0x61696c]);
+    const apron = faces(drive,[...a,...p,...q,...a,...q,...d],[asphalt,asphalt]);
     surfaceFinish(apron.material,'asphalt');
     b.box(82,-.31,z,5.1,.91,11.9,concrete);
     // Turn around the retaining walls to meet the foot of the east stairs.

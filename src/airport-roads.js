@@ -1,22 +1,23 @@
-import { Parts, ease, point, yaw } from './gfx.js';
+import { Parts, ease, group, point, yaw } from './gfx.js';
 import { bridge } from './surfaces.js';
 import { airportAt } from './geography.js';
-import { MID, OTHER } from './roads.js';
-import { roadNetwork, trackCoordinates } from './district-roads.js';
+import { MID, OTHER, sr599Edge } from './roads.js';
+import { roadHalfWidth, roadNetwork, trackCoordinates } from './district-roads.js';
 export { stationFrame } from './district-roads.js';
 
-const concrete = 0xb8bbb6, white = 0xf6f5ed;
+const concrete = 0xb8bbb6, white = 0xf6f5ed, steel = 0x586773;
 
 export function airportLayout(route, frame) {
   const at = trackCoordinates(route, frame);
   const angle = marker => route.geo.track.yaw(airportAt(route, marker)) - route.geo.track.yaw(airportAt(route, 8745));
-  return { at, angle };
+  return { at, angle, route };
 }
 
 export function airportPierGap(route, s) {
   if (route.line !== 1) return false;
   const m = route.geo.outbound(s + 24);
-  return (m >= 8314 && m < 8364) || Math.abs(m - 8633) < 12 || Math.abs(m - 8835) < 18 ||
+  return (m >= 7880 && m <= 7906) || (m >= 8092 && m <= 8122) || Math.abs(m-8170) < 9 ||
+    (m >= 8314 && m < 8364) || Math.abs(m - 8633) < 12 || Math.abs(m - 8835) < 18 ||
     Math.abs(m - 8880) < 4 || Math.abs(m - 8921) < 12 || Math.abs(m - 8979) < 9 || Math.abs(m - 9118) < 10 ||
     Math.abs(m - 8745) < 44 || Math.abs(m - 8270) < 37;
 }
@@ -56,18 +57,81 @@ export function airportSwitches(parts, route, start, end) {
   }
 }
 
-export function airportRoads(parent, { at }) {
+export function airportRoads(parent, { at, route }) {
   const { road, paths, bridges, traffic } = roadNetwork(parent);
   const b = new Parts(parent, bridge, true);
 
   const p = (x, z, y = .08) => [x, y, z];
   const lane = (s, u, y = .08) => at(s, u, y);
   const column = ([x, y, z], w = 1.3, parts = b) => parts.cyl(x, (y - 1) / 2, z, w / 2, y - .8, concrete);
+  road('I-5', [p(470,-520),p(451,-409),p(435,-318),p(424,-266),p(420,-248),
+    p(419,-232,7.15),p(421,-211,7.15),p(425,-181,7.15),p(431,-158,5.31),
+    p(444,-117),p(452,-52),p(463,26),p(496,123)],6,{ speed:21, divided:true });
+  for (const [x,z] of [[419,-232],[421,-209],[425,-181]]) {
+    b.box(x,5.66,z,20.72,1.14,2.17,0x939691,0,.13);
+    for (const k of [-1,1]) column(p(x+6.31*k,z-.82*k,6.04),1.67);
+  }
+  // The southbound ramp joins the west shoulder. Northbound traffic
+  // leaves the opposite shoulder and flies over both carriageways.
+  const merge = sr599Edge(route,at,'south',1,roadHalfWidth(2));
+  const split = sr599Edge(route,at,'south',-1,roadHalfWidth(2));
+  const [x,,z] = split(0);
+  road('SR 599 to I-5', [merge(0),p(390,-335,3.28),p(399,-322,1.15),p(408,-311,.09),
+    p(416,-298,.09),p(420,-287,.09),p(420,-276,.065)],2,{speed:17,oneWay:true,startEdge:merge});
+  road('I-5 to SR 599', [p(434,-278,.065),p(442,-292,.09),p(454,-310,3.92),
+    p(456,-324,7.14),p(448,-333,7.24),p(432,-336,7.24),p(413,-338,7.14),
+    p(x+5,z+7.5,6.46),split(0)],2,{speed:17,oneWay:true,endEdge:split});
+  for (const [x,z,h] of [[390,-335,3.28],[413,-338,7.14],[456,-324,7.14]]) column(p(x,z,h),1.84);
+  road('Southcenter exit', [p(385,-197,.12),p(404,-169,.12),p(434,-119,.12)],2);
   // SR 518 is beside the south side of Tukwila, then crosses below Link.
-  road('SR 518', [p(394,-197), lane(8184,-31), lane(8240,-30), lane(8300,-34), lane(8324,-27), lane(8347,0),
+  road('SR 518', [p(557,-190), p(451,-197), p(394,-197), lane(8184,-31), lane(8240,-30), lane(8300,-34), lane(8324,-27), lane(8347,0),
     lane(8364,35), lane(8380,79), lane(8392,190)], 6, { speed: 21, divided: true });
-  road('S 154th St', [p(364,-241), lane(8210,70), lane(8270,70), lane(8320,79), lane(8354,99),
+  // Both cross streets pass under Link but over the freeways. Their
+  // sidewalks, parapets and supports cut away with the whole bridge.
+  const streetBridge = (name,points,piers,angle) => {
+    const supports = new Parts(group(parent),bridge,true);
+    const flyover = road(name,points,2,{speed:10,cover:true,onSpan(a,c,w,raised) {
+      if (!raised) return;
+      for (const k of [-1,1]) {
+        const edge = k*(w+.71);
+        supports.beam(a(edge,-.41),c(edge,-.41),1.51,1.01,concrete);
+        supports.beam(a(edge,1.08),c(edge,1.08),.11,.12,steel);
+        const first = a(edge,.59), last = c(edge,.59);
+        for (let i=0; i<6; i++) {
+          const post = first.map((n,j) => n+(last[j]-n)*i/6);
+          supports.box(...post,.074,1.01,.074,steel);
+        }
+      }
+    }});
+    flyover.add(supports.parent);
+    for (const [x,,z] of piers) {
+      supports.box(x,5.76,z,10.42,.96,1.87,concrete,0,angle);
+      for (const k of [-3,3]) column(p(x+k*Math.cos(angle),z-k*Math.sin(angle),6.15),1.14,supports);
+    }
+    if (name === 'S 144th St') {
+      supports.box(424,8.23,-267.1,32,2.26,.18,0xa4a59f);
+      for (let x=408; x<=440; x+=4) supports.box(x,8.26,-267.1,.19,2.44,.34,concrete);
+      supports.cyl(424,7.92,-266.89,.097,32,0x946f52,0,0,Math.PI/2);
+    }
+    supports.finish();
+  };
+  const [east,,south] = at(8170);
+  const corner = (x,z,y=.12) => p(east+x,south+z,y);
+  road('S 154th St', [p(523,-228),p(457,-222),p(420,-221),p(387,-226),p(352,-245),corner(67,-9),corner(32,-28),corner(0,-29),
+    lane(8188,51),lane(8210,70), lane(8270,70), lane(8320,79), lane(8354,99),
     p(51,-415,5.7), p(1,-421,5.7), p(-40,-428), p(-140,-436)], 4, { speed: 12 });
+  streetBridge('S 144th St', [p(146,-396,.12),p(174,-377,.12),p(190,-365,.12),p(208,-346,.12),
+    corner(0,-99),corner(41,-99),lane(8080,16.45),lane(8100,0,.13),p(343,-262,.14),p(374,-262,.14),
+    p(405,-262,7.16),p(443,-262,7.16),p(476,-262,.14),p(502,-262,.14)],
+    [p(405,-262),p(443,-262)],Math.PI/2);
+  road('53rd Ave S', [p(513,-346),p(504,-306),p(502,-262),p(501,-226)],2);
+  road('Macadam Rd S', [lane(7966,64),p(257,-369),p(253,-358),corner(0,-99)],2);
+  road('S 133rd St', [lane(8002,64),p(253,-358)],2);
+  road('S 151st St', [corner(0,-63),corner(32,-63)],2);
+  road('52nd Ave S', [lane(8080,16.45,.025),corner(46,-59),corner(32,-63),corner(32,-28)],2);
+  streetBridge('51st Ave S', [corner(0,-99),corner(0,-63),corner(0,-29),corner(0,-17),
+    corner(0,18,7.16),corner(0,47,7.16),corner(0,83),p(east,-110)],
+    [corner(0,17),corner(0,48)],0);
   for (const x of [50,0]) column(p(x,-421 + x * .12,5.7),1.7);
   road('Tukwila bus loop', [lane(8210,70), lane(8206,26), lane(8217,15), lane(8296,15),
     lane(8307,22), lane(8308,77)], 2);

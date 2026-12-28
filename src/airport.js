@@ -4,6 +4,7 @@ import { airportDistrict } from './geography.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
 import { airportLayout, airportRoads, stationFrame } from './airport-roads.js';
 import { SEA_WALK } from './airport-stations.js';
+import { playfield } from './station-sites.js';
 import { gantry, streetBlade } from './wayside.js';
 import { lake } from './water.js';
 import { shrub } from './vegetation.js';
@@ -294,7 +295,19 @@ function tukwilaLots(root, { at, angle }) {
   b.box(-32, -.05, -12, 55, .12, 79, pavement);
   for (const x of [-31,-51]) {
     for (let z = -39; z < 26; z += 21) city.lot(x, .02, z, 0, rng);
-    tree(b, x, 0, -52, 6 + rng() * 3, rng());
+    tree(b, x+5, 0, -51, 6 + rng() * 3, rng());
+  }
+  // The public lot is broken up by narrow planted islands. Keep the
+  // cross aisles between rows and the bus loop east of the islands open.
+  for (let z=-45; z<=25; z+=10) {
+    b.box(-41,.11,z,1.71,.22,7.53,0xbfc2b8);
+    b.box(-41,.241,z,1.45,.096,7.15,0x6b7f51);
+    tree(b,-41,.29,z,6.26+rng()*3,rng());
+    for (const k of [-1,1]) shrub(b,-41,.6,z+k*2,1.08,.75,1.72,k>0);
+    if (z%20 === -5) {
+      b.cyl(-41,4.21,z+3,.081,8.38,steel);
+      b.box(-41,8.34,z+3,2.83,.18,.69,white);
+    }
   }
   for (let i = -5; i <= 3; i++) {
     shrub(b,-20,.54,i*8,1.12,.88,4.15);
@@ -304,8 +317,7 @@ function tukwilaLots(root, { at, angle }) {
     shrub(b,13,.61,z,1.77,1.37,2.86);
     if (z % 8 === 0) tree(b, 13, 0, z, 7.5 + rng() * 3.4, rng());
   }
-  for (const z of [-26,-4,18]) parkedBus(b,-12.8,.09,z,0,z > 0);
-  for (const z of [-39,-15,9]) city.lowRise(-90, 0, z, 0, 14, 18, z > 0 ? 3 : 1, false, rng());
+  for (const z of [-26,-4,18]) parkedBus(b,-12.8,.09,z,0);
   b.finish();
   city.finish();
 }
@@ -472,8 +484,19 @@ function neighborhood(root, cutaways, layout) {
   // development on the interchange itself or across the active runways.
   for (let i = 0; i < 290; i++) {
     const x = -112 + rng() * 389, z = -514 + rng() * 120;
-    if (z > -452 || (x > 133 && x < 170) || Math.abs(x - 7 - .65 * (z + 459)) < 20) continue;
+    if (z > -452 || x > 0 || Math.abs(x - 7 - .65 * (z + 459)) < 20) continue;
     fir(b,x,0,z,7 + 10 * rng(),rng());
+  }
+  // Wooded banks separate the I-5 through lanes from the entrance ramps
+  // and screen the backs of the warehouse lots on the east side.
+  for (const [x,z,dx,dz,n] of [[487,-508,-1.02,6,19],[477,-399,-.58,6,15],
+    [467,-310,-.97,6,6],[446,-251,1.03,6,3],[451,-178,1.12,6,28],[407,-131,1.51,6,19],
+    [366,-346,-.73,6,9],[380,-334,.97,6,9],[395,-314,.73,6,6]]) {
+    for (let i=0; i<n; i++) {
+      const u=x+i*dx+rng()*4, v=z+i*dz+rng()*2;
+      (i%4 ? fir : tree)(b,u,-.31,v,8.2+10*rng(),rng());
+      shrub(b,u,.43,v+1.85,4.11,2.08,4.73);
+    }
   }
   for (const z of [-273, -251, -229, -207, -185, -163, -141]) {
     const x = -115;
@@ -484,12 +507,81 @@ function neighborhood(root, cutaways, layout) {
     if (x < 32) lots.warehouse(x,0,z,0,1,6.7,rng);
     else lots.lot(x,0,z,0,rng);
   }
-  for (const [x,z] of [[235,-374],[260,-347],[225,-163],[235,-143],[262,-153]]) {
+  const [east,,south] = at(8170);
+  // The purple oval sits north of S 144th between the school buildings.
+  playfield(root,170,-402,0,'Foster High School').scale.setScalar(.39);
+  building(183,-389,7.2,12.8,2,6.2);
+  b.box(157.9,2.01,-403,6.1,4.12,14.8,0xe5e6de);
+  b.box(157.9,3.81,-403,6.32,.67,14.99,0x1f5182);
+  b.box(157.9,4.27,-403,6.61,.26,15.2,white);
+  for (const x of [158,164,172,179,186]) tree(b,x,0,-384+(x-174)*.64,6+rng()*3,rng());
+  building(233,-356,11.4,9.1,2,7.3,false);
+  building(east+29,south-82,10,14,1,4.76,false);
+  for (const [x,z] of [[223,-353],[243,-361],[244,-352],[east+30,south-71]]) {
+    tree(b,x,0,z,6.5+rng()*3.4,rng());
+    shrub(b,x,.53,z+1,3.2,1.19,2.1);
+  }
+  for (let z=-340; z<-232; z+=16) {
+    if (Math.abs(z+262)<13) continue;
+    const x = z < -300 ? 490 : 487;
+    lots.house(x,0,z,0,4.7+rng()*2.3,rng());
+    b.box(x+9,.016,z,11,.12,3.2,pavement);
+    tree(b,x+7,0,z+5,5+rng()*4,rng());
+    shrub(b,x-6,.62,z,2.41,1.51,10.3);
+  }
+  for (const [x,z] of [[225,-163],[235,-143],[262,-153]]) {
     for (let i = 0; i < 4; i++) {
       const dx = x + i * 14;
+      if (Math.abs(dx-east)<12) continue;
       lots.house(dx,0,z,0,4.36 + rng() * 2.5,rng());
       fir(b,dx + 6.4,0,z - 5,8 + 4 * rng(),rng());
     }
+  }
+  for (const z of [-87,-72,-51]) {
+    lots.house(east+15,0,south+z,0,4.71+2.14*rng(),rng());
+    b.box(east+7,.035,south+z,7.15,.09,3.27,pavement);
+    tree(b,east+10,0,south+z+5,6+rng()*4,rng());
+  }
+  for (let v=-94; v<=-68; v+=2) {
+    if (Math.abs(v+87)<3 || Math.abs(v+72)<3) continue;
+    b.box(east+5.7,.47,south+v,1,1.08,1.97,0x868582);
+    shrub(b,east+7,.83,south+v,2.13,2.01,1.97);
+  }
+  // The low clinic and motel sit on opposite sides of Southcenter.
+  // Keep the taller buildings outside the inside of the rail curve.
+  building(east+44,south-44,12,14,2,7.5);
+  building(east+51,south+13,32,14,3,10.6,false);
+  building(369,-280,13,14,2,7.5);
+  lots.lot(east+78,.04,south+18,0,rng);
+  lots.lot(351,.04,-280,0,rng);
+  b.box(351,.038,-266,6.4,.13,9,pavement);
+  for (const x of [east+44,east+56]) {
+    b.box(x,.048,south+3,11.93,.12,5.61,pavement);
+    parkingRow(b,x-5.6,.12,south+3,5,rng);
+  }
+  for (let v=-87; v<-13; v+=18) {
+    b.cyl(east+5.5,4.37,south+v,.16,8.88,0x655342);
+    b.box(east+5.5,8.69,south+v,2.82,.15,.17,steel);
+    if (v+18>=-13) continue;
+    for (const u of [4.3,5.5,6.7]) {
+      b.beam([east+u,8.8,south+v],[east+u,8.41,south+v+9],.034,.034,dark);
+      b.beam([east+u,8.41,south+v+9],[east+u,8.8,south+v+18],.034,.034,dark);
+    }
+  }
+  for (const side of [-1,1]) for (let v=-16; v<=9; v+=3.3) {
+    const x = east+side*(8+2*rng());
+    shrub(b,x,.61,south+v,2.24,1.44,3.8);
+    if (v<-9 || v>6) tree(b,x,.1,south+v,5.2+rng()*3,rng());
+  }
+  for (const x of [279,293,307,321,335,349]) {
+    tree(b,x,0,-174,7.4+4*rng(),rng());
+    for (const k of [-1,1]) shrub(b,x+3*k,.75,-173,4.73,1.75,3.52);
+  }
+  for (let i=0; i<90; i++) {
+    const x = east+8+rng()*119, z = south+4+rng()*72;
+    if (z > -230 && z < -182 || z > -173 && x < 318 || z < -225 && x > east+26) continue;
+    (i%3 ? fir : tree)(b,x,-.11,z,6+rng()*8,rng());
+    shrub(b,x,.47,z+1.74,2.61,1.47,2.94);
   }
   lots.finish();
   b.finish();
@@ -497,6 +589,13 @@ function neighborhood(root, cutaways, layout) {
 
 function streetDetails(root, { at }, paths) {
   const b = new Parts(root), rng = random(170);
+  const [east,,south] = at(8170);
+  for (const [v,street] of [[-99,'S 144th St'],[-63,'S 151st St'],[-29,'Southcenter Blvd']]) {
+    const x = east-5.3, z = south+v+(v===-29 ? 9 : 5.4);
+    b.cyl(x,2.18,z,.082,4.35,steel);
+    streetBlade(b,street,x,3.89,z+.11,0);
+    streetBlade(b,'51st Ave S',x+.13,3.19,z,PI/2);
+  }
   // Retaining curb, tall conifers and the pickup plaza at S 176th Street.
   b.box(0,.023,0,16.5,.073,86,0x969791);
   for (const k of [-1,1]) {
@@ -528,9 +627,9 @@ function streetDetails(root, { at }, paths) {
   b.box(29.33,.67,-9,.69,.18,6.45,steel);
   for (const z of [-13,-11,-9,-7,-5]) b.cyl(28.85,1.56,z,.074,2.89,steel);
   b.box(53, .065,-19,15,.18,36,0xbcbdb9);
-  b.box(48.4,1.72,-10,.27,3.33,7.4,0x66828b);
-  b.box(48.5,3.43,-10,2.6,.21,8.47,white);
-  parkedBus(b,46.15,.17,-10,0,true);
+  b.box(49.2,1.72,-10,.27,3.33,7.4,0x66828b);
+  b.box(49.3,3.43,-10,2.6,.21,8.47,white);
+  parkedBus(b,45.87,.17,-10,0);
   for (const [x,z,w,name] of [[37,3,14,'S 176th St'],[-28,174,19,'S 188th St'],[-32,233,14,'S 192nd St'],
     [-8,372,14,'S 200th St'],[26,372,14,'S 200th St'],[48,-110,14,'S 170th St']]) {
     for (const k of [-1,1]) {
@@ -568,15 +667,15 @@ function streetDetails(root, { at }, paths) {
     const [a,,c] = line[i-1], [x,,z] = line[i+1];
     gantry(b,line[i],Math.atan2(a-x,c-z),10.28,signs);
   };
-  over('SR 518',4,.305,[
+  over('SR 518',4,.465,[
     {shield:518,direction:'WEST',lines:['Burien']},
     {shield:'plane',lines:['Sea-Tac','Airport'],only:true,turn:1}
   ]);
-  over('SR 518',1,.32,[
+  over('SR 518',1,.247,[
     {shield:518,direction:'EAST',lines:['Renton']},
     {shield:99,lines:['International Blvd','S 154th St'],turn:1}
   ]);
-  over('SR 518',1,.69,[
+  over('SR 518',1,.532,[
     {shield:405,direction:'NORTH',lines:['Renton']},
     {shield:5,lines:['Seattle','Tacoma'],turn:1}
   ]);

@@ -1,12 +1,14 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { PI, Parts, faces, group, lit } from './gfx.js';
+import { PI, Parts, ease, faces, group, lit, mix } from './gfx.js';
 import { platformAt } from './geography.js';
 import { MID, STREET_Y } from './roads.js';
+import { CURB, LANE, WALK, asphalt, carriageway, gold as yellow, paint as white, street } from './pavement.js';
 import { surfaceFinish } from './surfaces.js';
 
-const concrete = 0xb8bbb6, white = 0xf6f5ed, yellow = 0xefbc52;
-const pitch = 3.16;
-export const roadHalfWidth = lanes => lanes * pitch / 2 + .66;
+const concrete = 0xb8bbb6;
+const streetLane = 3.16;
+export const roadHalfWidth = lanes => lanes * streetLane / 2 + .66;
+export const streetEdge = (at,marker,offset,lanes) => (u,h=0) => at(marker,offset+u*CURB/roadHalfWidth(lanes),h);
 
 // Local +Z follows outbound travel, +X points to its left. The frame is
 // identical on departure and arrival, including on a return run.
@@ -46,13 +48,17 @@ export function trackCoordinates(route, frame) {
 // The reference level for a bridge may be well below the station plaza.
 export function roadNetwork(parent) {
   const paths = [], bridges = [];
-  function road(name, points, lanes, { speed = 0, oneWay = false, divided = false, cover = false,
-    deck = p => p.y > .32, onSpan } = {}) {
+  function road(name, points, lanes, { speed = 0, oneWay = false, divided = false, cover = false, marked = true,
+    deck = p => p.y > .32, onSpan, startEdge, endEdge, frontage = false } = {}) {
     const root = group(parent);
     root.name = name;
     if (cover) bridges.push(root);
     const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
-    const length = curve.getLength(), count = Math.ceil(length / 3.5);
+    const joined = !!(startEdge || endEdge);
+    const through = (oneWay || divided) && joined;
+    const highway = (oneWay || divided) && (joined || speed>=14);
+    const step = through ? 2 : frontage || !marked || joined ? 1.5 : 3.5;
+    const length = curve.getLength(), count = Math.ceil(length/step);
     // A spline otherwise dips below grade at a merge and lifts the
     // intersecting street where it should be flat.
     const path = Array.from({ length: count + 1 }, (_, i) => {
@@ -62,11 +68,38 @@ export function roadNetwork(parent) {
       p.y = Math.max(Math.min(a, b), Math.min(p.y, Math.max(a, b)));
       return p;
     });
-    const half = roadHalfWidth(lanes);
+    const wide = frontage && lanes===4;
+    const pitch = wide ? 3.54 : frontage ? 3.84 : through ? LANE : streetLane;
+    const median = divided && through ? 1.5 : 0;
+    const half = frontage ? WALK+(wide ? LANE : 0) : median ? lanes*pitch/2+median+1.2 : roadHalfWidth(lanes);
     const edges = path.map((p, i) => {
+      // A join to the track-relative freeway has a fixed cross section,
+      // which is not necessarily normal to the last spline segment.
+      if (i === 0 && startEdge) return startEdge;
+      if (i === count && endEdge) return endEdge;
+      // On short, staggered blocks the inside radius can be smaller than
+      // the road width. Interpolate the two intersection faces instead.
+      if (wide && startEdge && endEdge) {
+        const t = ease(i/count);
+        return (u,h=0) => {
+          const a = startEdge(u), b = endEdge(u);
+          return [p.x+mix(a[0]-path[0].x,b[0]-path[count].x,t),p.y+h,
+            p.z+mix(a[2]-path[0].z,b[2]-path[count].z,t)];
+        };
+      }
       const a = path[Math.max(0, i - 1)], z = path[Math.min(count, i + 1)];
       const angle = Math.atan2(z.x - a.x, z.z - a.z);
-      return (u, h = 0) => [p.x - Math.cos(angle) * u, p.y + h, p.z + Math.sin(angle) * u];
+      const dx = -Math.cos(angle), dz = Math.sin(angle);
+      const blend = frontage ? 10 : 5;
+      const tie = i < blend && startEdge || count-i < blend && endEdge;
+      if (!tie) return (u, h = 0) => [p.x+dx*u,p.y+h,p.z+dz*u];
+      // Rotate the cross-section gradually. Changing its normal in a
+      // single step can fold the inside shoulder back over the next lane.
+      const [x,,v] = tie(0), t = ease((tie===startEdge ? i : count-i)/blend);
+      return (u,h=0) => {
+        const [tx,,tz] = tie(u);
+        return [p.x+mix(tx-x,dx*u,t),p.y+h,p.z+mix(tz-v,dz*u,t)];
+      };
     });
     const vertices = [], colors = [];
     const quad = (a, c, d, e, color) => {
@@ -78,8 +111,19 @@ export function roadNetwork(parent) {
       const strip = (left, right, h, color) => quad(a(left, h), a(right, h), c(right, h), c(left, h), color);
       const raised = deck(path[i]) || deck(path[i-1]);
       onSpan?.(a,c,half,raised);
-      strip(-half, half, 0, speed >= 15 ? 0x525e67 : 0x61696c);
-      for (let j = 0; j <= lanes; j++) {
+      if (frontage) street((l,r,tint) => strip(l,r,0,tint),yellow,wide,i%5<2);
+      else if (highway) {
+        const radius = lanes*pitch/2, shoulder = half-radius-median;
+        const dashed = through ? (startEdge ? i-1 : count-i)%4===1 : i%3===0;
+        if (oneWay) {
+          carriageway((l,r,tint) => strip(l-radius,r-radius,0,tint),lanes,dashed,pitch,shoulder,shoulder);
+        } else {
+          if (median) strip(-.5,.5,0,asphalt);
+          for (const k of [-1,1])
+            carriageway((l,r,tint) => strip(k*(median+l),k*(median+r),0,tint),lanes/2,dashed,pitch,median ? 1 : 0,shoulder);
+        }
+      } else strip(-half, half, 0, asphalt);
+      if (marked && !highway && !frontage) for (let j = 0; j <= lanes; j++) {
         const u = (j - lanes / 2) * pitch;
         const center = !oneWay && u === 0;
         if (!center && j && j < lanes && i % 3 !== 0) continue;
@@ -99,7 +143,7 @@ export function roadNetwork(parent) {
             quad(a(lip,-.77),a(lip,.56),joint(.56),joint(-.77),0x686f6d);
           }
         }
-        if (!raised && !divided) continue;
+        if (!raised && (!divided || median)) continue;
         const edge = divided && !raised ? k * .22 : u;
         quad(a(edge), c(edge), c(edge,.67), a(edge,.67), concrete);
         strip(edge, edge - k * (raised ? .27 : .22), .67, white);
@@ -112,7 +156,7 @@ export function roadNetwork(parent) {
       for (let i = 0; i < lanes; i++) {
         const offset = (i - lanes / 2 + .5) * pitch;
         const dir = oneWay || offset > 0 ? 1 : -1;
-        const line = edges.map(e => e(offset));
+        const line = edges.map(e => e(offset+dir*median));
         if (dir < 0) line.reverse();
         paths.push({ line, root, speed: speed - i % 3, length, cars: Math.max(1, Math.floor(length / 69)) });
       }

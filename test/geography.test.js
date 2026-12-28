@@ -1,23 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Group, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
+import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
-import { airportAt, platformAt, project, stadiumDistrict } from '../src/geography.js';
-import { expressway, freewayDrop, frontage, intersections, LANE, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
+import { airportAt, basemap, platformAt, project, stadiumDistrict } from '../src/geography.js';
+import { expressway, freewayDrop, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
+  roadCenter, roadSurface, STREET_Y, trail520 } from '../src/roads.js';
 import { Parts, dispose, setTrack } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
 import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../src/airport-roads.js';
 import { airportPlatform, SEA_WALK } from '../src/airport-stations.js';
-import { bellevueFrame, bellevueRoads, bellevueStructures } from '../src/bellevue-roads.js';
+import { bellevueFrame, bellevueRoads, bellevueStructures, southBellevueRoads } from '../src/bellevue-roads.js';
 import { bellevuePlatform, bellevuePortal } from '../src/bellevue-stations.js';
 import { cabPanels, doorCenters, sidePanel } from '../src/carbody.js';
 import { MetroGround } from '../src/metro.js';
-import { StationBlocks } from '../src/blocks.js';
+import { StationBlocks, frontagePlot, southBellevueBlocks } from '../src/blocks.js';
+import { asphalt, gold, paint } from '../src/pavement.js';
+import { buildBusBase, busBases } from '../src/bus-bases.js';
+import { riverBend } from '../src/scenery.js';
 import { overheadRoads, roadBridge } from '../src/overpasses.js';
 import { stationArchitecture } from '../src/station-architecture.js';
 import { railSignal } from '../src/rail-signal.js';
 import { guideLocations } from '../src/wayside.js';
-import { bus, crossingBus, vehicle } from '../src/vehicles.js';
+import { bus, busAtlas, crossingBus, vehicle } from '../src/vehicles.js';
 import { water } from '../src/water.js';
 import atlas from '../src/metro-atlas.json' with { type: 'json' };
 
@@ -131,6 +135,19 @@ test('the freeway crosses beneath the guideway, and the SODO busway and trail sw
     }
     assert.equal(frontage(r, at(5400), right), 'busway');
     assert.equal(frontage(r, at(5400), -right), 'trail');
+  }
+});
+
+test('a street keeps its mapped buildings and roof bearings on the return trip', () => {
+  for (const [line, marker] of [[1,7076],[2,8420]]) {
+    const out = makeRoute(line), back = makeRoute(line,true);
+    for (const side of [-1,1]) for (const distance of [110,226]) {
+      const a = frontagePlot(out,marker,side,distance);
+      const b = frontagePlot(back,back.geo.outbound(marker),-side,distance);
+      assert.ok(a && b);
+      assert.ok(Math.abs(a.turn-b.turn) < 1e-8);
+      assert.deepEqual({...a,turn:b.turn},b);
+    }
   }
 });
 
@@ -266,6 +283,44 @@ test('the Metro coach rolls off the raised crossing on both axles and clears Lin
   }
 });
 
+test('depot coaches use the Metro body and livery and fit their reserved stalls in both directions', () => {
+  const root = new Group(), reference = new Parts(root);
+  bus(reference,0,0,0,0,false,1,1752);
+  reference.finish();
+  const [coach] = root.children;
+  coach.geometry.computeBoundingBox();
+  const matrix = new Matrix4(), point = new Vector3();
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), sites = busBases(route);
+    assert.ok(sites.some(s => s.name === 'North Base'));
+    assert.ok(sites.some(s => s.name === (line === 1 ? 'South Base' : 'East Campus')));
+    for (const site of sites) {
+      const frame = buildBusBase(root,route,site);
+      frame.updateMatrixWorld(true);
+      const buses = frame.children.find(o => o.material?.map === busAtlas);
+      assert.ok(buses?.count > 1,site.name);
+      assert.equal(buses.geometry,coach.geometry);
+      const stalls = [], fleet = new Set();
+      for (let i=0; i<buses.count; i++) {
+        const paint = buses.instanceColor.getX(i);
+        assert.equal(Math.floor(paint),Math.floor(coach.instanceColor.getX(0)));
+        fleet.add(paint);
+        buses.getMatrixAt(i,matrix);
+        const box = coach.geometry.boundingBox.clone().applyMatrix4(matrix);
+        assert.ok(!stalls.some(other => box.intersectsBox(other)),site.name);
+        stalls.push(box);
+        for (const x of [box.min.x,box.max.x]) for (const z of [box.min.z,box.max.z]) {
+          point.set(x,0,z).applyMatrix4(frame.matrixWorld);
+          assert.ok(site.occupies(point.x,point.z,0),site.name);
+        }
+      }
+      assert.equal(fleet.size,buses.count,site.name);
+      dispose(frame);
+    }
+  }
+  dispose(root);
+});
+
 test('mid-leg scenery fills the outer Orbit view and unloads after a station jump', () => {
   for (const [line, marker] of [[1, 7060], [2, 8622.5]]) {
     const route = makeRoute(line), root = new Group();
@@ -287,6 +342,118 @@ test('mid-leg scenery fills the outer Orbit view and unloads after a station jum
     const [u, , v] = route.geo.track.point(-24, MID);
     blocks.update(u, v, 575);
     root.traverse(mesh => assert.ok(!before.has(mesh), 'Distant tile still attached'));
+    dispose(root);
+  }
+});
+
+test('cross streets reach the streamed pavement across the outer terrain seam', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
+  for (const [line,name] of [[1,'S 288th St'],[2,'NE 24th St']]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), root = new Group(), junctions = intersections(route);
+    const overpasses = overheadRoads(route), blocks = new StationBlocks(root,route,overpasses,junctions);
+    const {s} = junctions.find(j => j.name===name);
+    const link = blocks.links.find(l => l.s===s && l.side===(reverse ? -1 : 1));
+    assert.ok(link,name);
+    const {x,y,z,side} = link;
+    blocks.update(x,z,112);
+    root.updateMatrixWorld(true);
+    ray.ray.origin.set(x,2,z);
+    const [street] = ray.intersectObject(blocks.root);
+    assert.ok(street && Math.abs(street.point.y-y)<.04,`${name} misses its block`);
+    const mesh = roadSurface(root,route,s-12,s+12,junctions,null,[...overpasses,...blocks.links],blocks.links);
+    const from = new Vector3(...route.geo.track.point(s,MID+side*RIM,STREET_Y));
+    const to = new Vector3(x,y,z);
+    for (let i=0; i<24; i++) {
+      ray.ray.origin.lerpVectors(from,to,(i+.5)/24);
+      const height = ray.ray.origin.y;
+      ray.ray.origin.y = 2;
+      const [hit] = ray.intersectObject(mesh);
+      assert.ok(hit && Math.abs(hit.point.y-height)<.095,`${name} approach, step ${i}`);
+    }
+    dispose(root);
+  }
+});
+
+test('OSM simplification keeps the station drive, arterial and residential side streets connected', () => {
+  const {size,tiles} = basemap.stationBlocks;
+  // 112th Ave SE at the station, SE 30th and SE 31st. A near miss
+  // after rounding is not a join.
+  const edges = new Map([['9696,1552',[]],['9677,1842',[]],['9677,1938',[]]]);
+  for (const [i,j,ways] of tiles) {
+    for (const [kind,u,v,w,d] of ways) {
+      edges.get(`${i*size+u},${j*size+v}`)?.push(kind);
+      edges.get(`${i*size+w},${j*size+d}`)?.push(kind);
+    }
+  }
+  assert.deepEqual(edges.get('9696,1552').sort(),[1,3,3,5]);
+  for (const key of ['9677,1842','9677,1938']) assert.deepEqual(edges.get(key),[1,1,1]);
+});
+
+test('Pinehurst access streets turn onto mapped pavement instead of stopping at the station boundary', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.4), tint = new Color();
+  for (const reverse of [false,true]) {
+    const route = makeRoute(1,reverse), scene = new Group(), crossings = intersections(route);
+    const bridges = overheadRoads(route), blocks = new StationBlocks(scene,route,bridges,crossings);
+    const center = route.stops.find(st => st.name==='Pinehurst').s-24;
+    const turns = blocks.links.filter(l => l.turn && Math.abs(l.s-center)<100);
+    assert.equal(turns.length,2);
+    for (const {s,turn,side,x,y,z} of turns) {
+      const land = [], road = roadSurface(scene,route,s-24,s+24,crossings,land,
+        [...bridges,...blocks.links],blocks.links);
+      blocks.update(x,z,112);
+      scene.updateMatrixWorld(true);
+      ray.ray.origin.set(x,y+1,z);
+      const [street] = ray.intersectObject(blocks.root);
+      assert.ok(street && Math.abs(street.point.y-y)<.04);
+      for (const [along,across] of [[14.25,0],[7,2],[2,7],[0,14],[0,29],[0,51]]) {
+        ray.ray.origin.set(...route.geo.track.point(s-turn*along,roadCenter(side)+side*across,STREET_Y+1));
+        const [hit] = ray.intersectObject(road);
+        assert.ok(hit && !land.includes(Math.floor(hit.face.a/6)*6),`Missing turn at ${s}`);
+        const color = tint.fromBufferAttribute(road.geometry.attributes.color,hit.face.a).getHex();
+        assert.ok(color===asphalt || color===gold);
+      }
+    }
+    dispose(scene);
+  }
+});
+
+test('South Bellevue drives and through lanes meet across the signals without a curb or grass blocking them', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.2), color = new Color();
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), root = new Group();
+    const stop = route.stops.find(st => st.name==='South Bellevue');
+    const frame = stationFrame(root,route,stop), roads = southBellevueRoads(frame,route);
+    southBellevueBlocks(frame,route,stop);
+    const overpasses = overheadRoads(route);
+    roadBridge(root,route,overpasses.find(o => o.name==='I-90'));
+    const s = 2*Math.floor((stop.s-24)/2), land = [];
+    const ground = roadSurface(root,route,s-96,s+124,intersections(route),land,overpasses);
+    root.updateMatrixWorld(true);
+    const surfaces = [ground];
+    root.traverse(m => {
+      if (m.isMesh && !m.isInstancedMesh && m.material.customProgramCacheKey()==='asphalt') surfaces.push(m);
+    });
+    const check = (x,z) => {
+      ray.ray.origin.copy(frame.localToWorld(new Vector3(x,1,z)));
+      const [hit] = ray.intersectObjects(surfaces,false);
+      assert.ok(hit && (hit.object!==ground || !land.includes(Math.floor(hit.face.a/6)*6)),`Gap at ${x},${z}`);
+      const tint = color.fromBufferAttribute(hit.object.geometry.attributes.color,hit.face.a).getHex();
+      assert.ok(tint===asphalt || tint===paint,`Blocked lane at ${x},${z}`);
+    };
+    for (const [z,end] of [[-42,31],[-8,50],[54,29]]) for (const lane of [-1.92,1.92])
+      for (let x=-13; x<end; x+=.73) check(x,z+lane);
+    for (const {line} of roads.paths) for (let i=1; i<line.length; i++) {
+      const p = new Vector3(...line[i]).lerp(new Vector3(...line[i-1]),.5);
+      check(p.x,p.z);
+    }
+    // Follow the turn into the unmarked part of 112th, then the first
+    // full block to SE 30th, rather than stopping at the crosswalk.
+    for (let i=0; i<20; i++) check(50.05+6.15*i/20,-8-5.8*(i/20)**2);
+    for (let i=0; i<=48; i++) check(56.2+14.4*i/48,-13.8-31*i/48);
+    for (const lane of [-1,1]) for (let i=0; i<22; i++) {
+      const t = i/22;
+      check(33+11.9*t,-54.28-1.2*t+lane*(1-.6*t));
+    }
     dispose(root);
   }
 });
@@ -358,7 +525,13 @@ test('freeways cross on the correct level without a step in the road or rails', 
       assert.ok(freewayDrop(route, s) < -6 && route.height(s) > 6, street);
     }
     assert.ok(freewayDrop(route, at('NE 145th St')) > 6);
-    if (line === 2) {
+    if (line === 1) {
+      for (const name of ['42nd Ave S','S 133rd St']) {
+        const s = at(name);
+        assert.equal(expressway(route,s).number,599);
+        assert.ok(freewayDrop(route,s)<-6 && route.height(s)>6,name);
+      }
+    } else {
       assert.ok(freewayDrop(route, at('148th Ave NE')) > 6);
       assert.ok(freewayDrop(route, at('W Lake Sammamish Pkwy NE')) < -6);
     }
@@ -371,16 +544,76 @@ test('freeways cross on the correct level without a step in the road or rails', 
   }
 });
 
+test('SR 599 meets both sets of ramps without pavement gaps or exposed foundations', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.1);
+  for (const reverse of [false,true]) {
+    const route = makeRoute(1,reverse), scene = new Group();
+    const north = roadBridge(scene,route,overheadRoads(route).find(o => o.name==='E Marginal Way S'));
+    const frame = stationFrame(scene,route,route.stops.find(st => st.code===64));
+    const south = airportRoads(frame,airportLayout(route,frame));
+    scene.updateMatrixWorld(true);
+    for (const [end,root,paths] of [[-1,north.root,north.paths],[1,frame,south.paths]]) {
+      const direction = reverse ? -end : end;
+      let s = platformAt(route,7966);
+      while (expressway(route,s+direction)?.number===599) s += direction;
+      const hwy = expressway(route,s), land = [];
+      const road = roadSurface(scene,route,s-4,s+4,intersections(route),land);
+      const ends = paths.filter(p => p.root.name.includes('599')).flatMap(({line}) =>
+        [line[0],line.at(-1)].map(p => root.localToWorld(new Vector3(...p))));
+      for (const side of [-1,1]) for (let lane=0; lane<hwy.lanes; lane++) {
+        const center = MID+hwy.offset+side*(hwy.median+1+LANE*(lane+.5));
+        const tie = new Vector3(...route.geo.track.point(s,center,STREET_Y-freewayDrop(route,s)));
+        assert.ok(ends.some(p => p.distanceTo(tie)<.03),`Disconnected lane at ${s}`);
+        for (const dx of [-1,0,1]) {
+          ray.ray.origin.set(...route.geo.track.point(s-direction*.25,center+dx,tie.y+1));
+          const [hit] = ray.intersectObject(scene);
+          assert.equal(hit?.object,road,`Obstruction at ${s}`);
+          assert.ok(!land.includes(Math.floor(hit.face.a/6)*6),`Land over lane at ${s}`);
+        }
+      }
+    }
+    dispose(scene);
+  }
+});
+
 test('river crossings expose water below the rails without covering nearby pavement', () => {
   const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0));
   for (const [line, marker] of [[1,7860],[2,9545],[2,9851]]) for (const reverse of [false,true]) {
-    const route = makeRoute(line, reverse), s = route.geo.outbound(marker), root = new Group();
+    const route = makeRoute(line, reverse), s = platformAt(route,marker), root = new Group();
     const pavement = roadSurface(root,route,s-24,s+24,intersections(route));
     for (const dx of [-20,0,20]) {
       ray.ray.origin.set(...route.geo.track.point(s+dx,MID,20));
       const [hit] = ray.intersectObject(root);
       assert.equal(hit.object.material,dx ? pavement.material : water);
       if (!dx) assert.ok(route.height(s) - hit.point.y > 4);
+    }
+    const overpasses = overheadRoads(route);
+    for (const bend of riverBanks(route).filter(b => b.marker===marker)) riverBend(root,bend,overpasses);
+    root.updateMatrixWorld(true);
+    const surfaces = [];
+    root.traverse(o => { if (o.material === water) surfaces.push(o); });
+    for (const side of [-1,1]) for (let u=60; u<=93; u++) {
+      ray.ray.origin.set(...route.geo.track.point(s,MID+side*u,10));
+      assert.ok(ray.intersectObjects(surfaces).length,`River gap at ${marker}, offset ${side*u}`);
+    }
+    dispose(root);
+  }
+});
+
+test('the SR 520 trail clears both streets at North Creek and meets the parkway at grade', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), root = new Group(), junctions = intersections(route);
+    for (const [marker,rise] of [[8525,0],[8601,6.54],[8661,6.54],[8715,0],[9518,0]]) {
+      const s = platformAt(route,marker);
+      const path = trail520(route,s);
+      assert.notEqual(path,null);
+      const mesh = roadSurface(root,route,s-8,s+8,junctions);
+      for (const dx of [-1.1,0,1.1]) {
+        ray.ray.origin.set(...route.geo.track.point(s,MID+path+dx,12));
+        const [hit] = ray.intersectObject(mesh);
+        assert.ok(hit && Math.abs(hit.point.y-STREET_Y-rise-.095)<.04,`Trail at ${marker}`);
+      }
     }
     dispose(root);
   }
@@ -501,7 +734,8 @@ test('Link descends between the airport lanes, passes under S 160th and rises ab
     const route = makeRoute(1, reverse);
     const stop = route.stops.find(st => st.code === 64);
     const frame = stationFrame(new Group(), route, stop);
-    airportRoads(frame, airportLayout(route, frame));
+    const layout = airportLayout(route, frame);
+    airportRoads(frame, layout);
     frame.updateMatrixWorld(true);
     const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
     const roads = (m, x) => {
@@ -516,7 +750,17 @@ test('Link descends between the airport lanes, passes under S 160th and rises ab
     const garageRoads = roads(8745, MID + west * 15);
     assert.ok(garageRoads.some(hit => hit.object.parent.name === 'Garage entry'));
     assert.ok(garageRoads.every(hit => !hit.object.parent.name.startsWith('Airport Expressway')));
-    for (const [marker, name, above] of [[8347, 'SR 518', false], [8437, 'S 160th St', true],
+    const [avenue] = layout.at(8170);
+    for (const [x,z,upper,lower] of [[440,-335,'I-5 to SR 599','I-5'],[427,-262,'S 144th St','I-5'],
+      [avenue,-202,'51st Ave S','SR 518']]) {
+      ray.ray.origin.copy(frame.localToWorld(new Vector3(x,20,z)));
+      const hits = ray.intersectObject(frame);
+      const deck = hits.findLast(hit => hit.object.parent.name === upper);
+      const road = hits.find(hit => hit.object.parent.name === lower);
+      assert.ok(deck && road && deck.point.y-road.point.y>5.4,`${upper} over ${lower}`);
+    }
+    for (const [marker, name, above] of [[8100, 'S 144th St', false], [8170, '51st Ave S', false],
+      [8347, 'SR 518', false], [8437, 'S 160th St', true],
       [8453, 'Return to terminal', true], [8633, 'S 170th St', false], [8921, 'S 188th St', false],
       [8979, 'S 192nd St', false], [9118, 'S 200th St', false]]) {
       const rail = route.height(airportAt(route, marker));
@@ -526,7 +770,7 @@ test('Link descends between the airport lanes, passes under S 160th and rises ab
         assert.ok(hits.every(hit => above ? hit.point.y - rail > 6.3 : rail - hit.point.y > 6), name);
       }
     }
-    for (let marker = 8240; marker < 9170; marker++) {
+    for (let marker = 8080; marker < 9170; marker++) {
       const s = airportAt(route, marker);
       if (s % 24 || route.height(s) < 3.4 || airportPierGap(route, s)) continue;
       for (const x of [MID - 1.8, MID, MID + 1.8]) {

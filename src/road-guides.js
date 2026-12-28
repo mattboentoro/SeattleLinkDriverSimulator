@@ -19,6 +19,7 @@ const north = [
   [2072,'N','173','Northgate Way','1st Ave NE']
 ];
 const south = [
+  [7948,'S',null,'Tukwila','S 133rd St'],
   [9368,'N','151','S 200th St','Military Rd'],
   [9420,'S','149','Kent','Des Moines',516],
   [9520,'N','150','24th Ave S',null,509],
@@ -74,12 +75,16 @@ export const highwayLabels = [
   [520,13176,-3681,null,'148th Ave NE'],[520,13902,-5004,null,'NE 40th St'],
   [520,13748,-6211,null,'NE 51st St'],[520,14805,-7494,null,'W Lake Sammamish Pkwy'],
   [518,2604,15175,null,'Sea-Tac Airport'],[99,2111,16965,null,'International Blvd'],
+  [599,3329,12712,null,'S 133rd St'],
   [5,2126,21745,'150','SR 509'],[5,2102,22974,'149','SR 516'],
   [5,1821,26732,'147','S 272nd St'],[5,1876,30791,'143','S 320th St']
 ];
 
 // Fixed game markers, not the player's signal positions. Holgate, Dakota,
 // Rose and 127th are drawn at the simulated conflict for either direction.
+// The optional fourth value leaves room between a compressed street and
+// its riverbank without shifting the label on the full-size map. A null
+// marker means the airport district supplies the entire street.
 const commonStreets = [
   [68,'208th St SW'],[101,'52nd Ave W'],[140,'212th St SW'],[251,'220th St SW'],
   [596,'NE 205th St','Lake Ballinger Way'],[1054,'N 175th St','NE 175th St'],
@@ -91,15 +96,16 @@ const southStreets = [
   [6925,'S Edmunds St'],[6956,'S Dawson St'],[6988,'S Brandon St'],[7020,'S Orcas St'],
   [7110,'S Graham St'],[7166,'S Holly St'],[7196,'S Myrtle St'],
   [7334,'S Webster St','Renton Ave S'],[7370,'S Kenyon St'],[7466,'S Rose St'],[7548,'S Cloverdale St'],
-  [7786,'Boeing Access Rd'],[7821,'E Marginal Way S'],[7898,'S 116th St'],[7980,'42nd Ave S'],
-  [8100,'S 144th St'],[8148,'S 151st St'],[8178,'51st Ave S'],
+  [7786,'Boeing Access Rd'],[7821,'E Marginal Way S'],[7871,'S 116th St',null,7876],
+  [7966,'42nd Ave S'],[8002,'S 133rd St'],
+  [8098,'S 144th St',null,null],[8148,'S 151st St',null,null],[8170,'51st Ave S',null,null],
   [9211,'S 204th St'],[9634,'Kent Des Moines Rd'],[9747,'S 240th St'],[9997,'S 259th Pl'],
   [10246,'Military Rd S'],[10322,'S 288th St'],[10546,'S 317th St']
 ];
 const eastStreets = [
   [8220,'127th Ave NE'],[8340,'130th Ave NE'],[8482,'NE Spring Blvd'],
   [8568,'NE 20th St'],[8601,'140th Ave NE'],[8661,'NE 24th St'],[8749,'148th Ave NE'],
-  [9545,'W Lake Sammamish Pkwy NE'],[9948,'170th Ave NE']
+  [9540,'W Lake Sammamish Pkwy NE',null,9523],[9948,'170th Ave NE']
 ];
 
 export const crossStreets = commonStreets.concat(southStreets,eastStreets);

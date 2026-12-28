@@ -4,6 +4,7 @@ import { bellevueFrame, bellevueStructures } from './bellevue-roads.js';
 import { stationFrame, trackCoordinates } from './district-roads.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
 import { asphalt, glazing, masonry } from './surfaces.js';
+import { asphalt as roadColor } from './pavement.js';
 import { gantry, streetBlade } from './wayside.js';
 import { lake } from './water.js';
 import { shrub } from './vegetation.js';
@@ -205,7 +206,7 @@ function civicCenter(hall, convention, hub) {
         t.box(x+s*2.16,9.19,z,4.45,.17,3.66,0x9ecbd1,0,0,s*.13);
       }
     }
-    parkedBus(t,-124+13*k,4.72,-19+4.68*k,k*PI/2,k>0);
+    parkedBus(t,-124+13*k,4.72,-19+4.68*k,k*PI/2);
   }
   t.finish();
 }
@@ -243,18 +244,11 @@ function stationBlocks(root, sixth) {
   const b = new Parts(root), sidewalk = new Parts(sixth), rng = random(610);
   const lawn = x => 4.4-(x+48)*16.62/89;
   for (const side of [-1,1]) {
-    const z = -19 + side*8.09;
-    sidewalk.beam([-48,4.51,z],[41,-11.97,z],2.04,.26,concrete);
-    sidewalk.beam([-48,4.66,z],[41,-11.82,z],.19,.13,white);
     const retaining = side < 0 ? sidewalk : b;
     for (let x = -48; x < 36; x += 4) {
       const h = lawn(x);
       retaining.box(x+2,(h-12.22)/2,side*9.81,4.07,12.22+h,.58,0xb5ad97);
       retaining.box(x+2,h+.04,side*9.81,4.12,.21,.74,concrete);
-    }
-    for (let x = -46; x <= 32; x += 13) {
-      sidewalk.cyl(x,lawn(x)+3.22,z,.084,6.03,steel);
-      sidewalk.box(x,lawn(x)+6.24,z-side*.56,.35,.17,1.55,white);
     }
     for (let z = -66; z < 58; z += 8) {
       if (Math.abs(z+19) < 12 || Math.abs(z) < 11) continue;
@@ -298,16 +292,36 @@ function eastMain(parent, route, cutaways) {
     cutaways.push(part);
     return part;
   };
-  const west = block('East Main homes'), east = block('112th hotels');
-  const b = new Parts(frame), trees = new Parts(west), homes = new Buildings(west), city = new Buildings(east);
+  const b = new Parts(frame), city = new Buildings(block('112th hotels'));
+  const at = trackCoordinates(route,frame);
   const rng = random(112);
+  // Trees have their own per-instance cutaway. A single fir in front
+  // of the lens must not hide four streets of homes and yards.
   for (const [x,...row] of district.homes) {
     const u = (stop.xy[0]-x)*.55;
+    const homes = new Buildings(block('East Main homes'));
+    const street = u < 55 ? 33 : 76, side = Math.sign(street-u);
     for (const z of row) {
       const v = (stop.xy[1]-z)*.581;
-      if (Math.abs(v) > 98 || (u > 33 && Math.abs(v-11) < 9)) continue;
+      if (Math.abs(v) > 98 || u > 33 && [11,-38,-103].some(c => Math.abs(v-c)<10)) continue;
       homes.house(u,0,v,0,5+rng()*2.5,rng());
-      fir(trees,u+6,0,v+2,7+rng()*7,rng());
+      const entry = at(6960+v,-street+side*3.5,.031);
+      b.beam([u+side*4.2,.031,v],entry,2.91,.08,0xb9bab1);
+      fir(b,u+side*5.35,0,v+5.94,5.26+rng()*2.2,rng());
+      shrub(b,u+side*5.7,.61,v-3.4,1.39,1.21,2.46);
+    }
+    homes.finish();
+  }
+  const post = (v,h) => at(6960+v,-28.34,h);
+  const poles = [-91,-62,-34,-8,7,34];
+  for (const [i,z] of poles.entries()) {
+    b.cyl(...post(z,4.37),.127,8.86,0x705440);
+    b.box(...post(z,8.6),2.27,.13,.15,steel);
+    if (i) for (const k of [-1,1]) {
+      const wire = (v,h) => at(6960+v,-28.34+k*.9,h);
+      const mid = wire((z+poles[i-1])/2,8.21);
+      b.beam(wire(poles[i-1],8.68),mid,.029,.029,ink);
+      b.beam(mid,wire(z,8.68),.029,.029,ink);
     }
   }
   for (const [x,z,w,d,h] of district.eastMain.slice(0,7)) {
@@ -317,10 +331,10 @@ function eastMain(parent, route, cutaways) {
   for (const [x,z] of [[-40,2],[-40,-22],[-40,-45],[-40,-68],[-63,-13],[-66,-38],[-62,29]]) city.lot(x,.02,z,0,rng);
   b.box(-82,.03,-9,12,.13,21,0x5bafc6);
   b.box(-29,.03,-21,2.16,.12,169,0xb8bcac);
-  for (const x of [-12,12]) b.box(x,.055,-21,1.66,.17,166,concrete);
+  for (const x of [-12,12]) b.box(x,.055,-16,1.66,.17,156,concrete);
   for (let z = -98; z < 56; z += 7.5) {
-    if (Math.abs(Math.abs(z)-36) > 6) tree(b,-29,0,z,6+rng()*4,rng());
-    (rng() < .62 ? fir : tree)(trees,14+rng()*2,0,z,7+rng()*9,rng());
+    if (Math.abs(Math.abs(z)-36) > 6) tree(b,-29.5,0,z,5+rng()*2.1,rng());
+    (rng() < .62 ? fir : tree)(b,14+rng()*2,0,z,7+rng()*9,rng());
     shrub(b,10.35,.89,z,1.55,1.43,3.65,rng()>.5);
   }
   for (let z = -87; z < 52; z += 26) lamp(b,-27.45,0,z,1);
@@ -332,8 +346,6 @@ function eastMain(parent, route, cutaways) {
     b.box(-10.04,.76,z+1.44,.19,1.63,.15,ink);
   }
   b.finish();
-  trees.finish();
-  homes.finish();
   city.finish();
 
   // The park covers the two bores. The splayed retaining walls remain
@@ -395,7 +407,7 @@ function commercialFrontage(root, plot, x, z, cross) {
       parkingRow(cars,u-n*1.12,y+.012,v+9.5*(i-(rows-1)/2),n,rng);
     for (const k of [-1,1]) edges.box(u+k*w/2,y+.071,v,.22,.16,rows*9.5,concrete);
   };
-  const drive = (u,v,w,d) => pavement.box(u,-.048,v,w,.125,d,0x515b61);
+  const drive = (u,v,w,d) => pavement.box(u,-.048,v,w,.125,d,roadColor);
   // Service station with a striped canopy, shop and two dispenser islands.
   const fuel = (u,v,k) => {
     drive(u,v,12.8,13.7);
@@ -444,7 +456,7 @@ function commercialFrontage(root, plot, x, z, cross) {
   drive(x+8,44,92,5.75);
   for (const k of [-1,1]) {
     edges.box(x+58+k*3.41,.07,-8,.71,.27,101,concrete);
-    edges.box(x+108+k*4.57,.07,-42,.97,.27,184,concrete);
+    edges.box(x+108+k*4.57,.07,-36,.97,.27,172,concrete);
     for (let i = 0; i < 10; i++)
       pavement.box(x+108+k*.19,.032,-78+i*8,.105,.025,5.56,0xd2b962);
   }
@@ -461,6 +473,17 @@ function commercialFrontage(root, plot, x, z, cross) {
     [66,z+13,9,3],[92,z+20,10,3],[73,86,12,2],[-45,z-64,9,2]]) lot(x+dx,v,n,rows);
   lot(191,cross+36,5,1);
   lot(190,z,4,4);
+  // The service drives on the east side lead to the Lake Bellevue
+  // shops, with the access aisle between the two parking courts.
+  drive(x+39,z+17,5.8,62);
+  drive(x+28,z-14,28,5.3);
+  drive(x+65,z+2,49,5.3);
+  lot(x+25,z-25,8,1);
+  lot(x+76,z-12,15,2);
+  for (const v of [-31,-21,-9,9,21]) {
+    tree(edges,x+35,.01,z+v,5.45+rng()*1.9,rng());
+    shrub(edges,x+35,.52,z+v+2,1.11,1.2,2.72);
+  }
   for (const dx of [16,49,72,98]) {
     lamp(edges,x+dx,0,-48,1);
     for (const w of [-24,8,38]) tree(edges,x+dx,0,w,4+rng()*3,rng());
@@ -542,7 +565,7 @@ function wilburton(root, route, plot) {
   b.box(x+21.54,.069,z+38,16.4,.15,5.96,0x667575);
   for (let i = 0; i < 12; i++) b.box(x+18+i*.64,.16,z+38,.33,.06,3.12,white);
   b.box(x-28,-.05,z,29,.11,101,0x91968d);
-  b.box(x-26,.034,z,7,.11,101,0x616969);
+  b.layer(asphalt).box(x-26,.034,z,7,.11,101,roadColor);
   for (let i = -4; i <= 4; i++) b.box(x-26,.098,z+i*10,.12,.02,3.34,white);
   for (const v of [z-34,z+34]) {
     b.box(x-24,.1,v,32,.12,2.76,0xd4c8af);
@@ -559,6 +582,17 @@ function wilburton(root, route, plot) {
     shrub(b,u,.43,v,3.15,1.66,2.04);
     tree(b,u,0,v,5+rng()*5,rng());
   }
+  for (const [u,v] of [[32,-123],[22,-112],[48,-130],[61,-133],[82,-132],[97,-122],[108,-111],[122,-87],[124,-72]]) {
+    shrub(b,x+u,.61,z+v,2.32,1.55,3.83);
+    tree(b,x+u,.04,z+v,6.81+rng()*3.6,rng());
+  }
+  for (const u of [-31,-6,71]) {
+    const n = u===71 ? 11 : 7;
+    const lot = b.layer(asphalt), v = z-(u===71 ? 152 : 109.5);
+    lot.box(x+u,.013,v,n*2.24+1,.095,12,roadColor);
+    parkingRow(b,x+u-n*1.12,.071,v+(u===71 ? -2.71 : 2.71),n,rng);
+    lot.box(x+u,.025,v+(u===71 ? 7 : -7),6.1,.1,6.71,roadColor);
+  }
   for (let i = 0; i < 42; i++) {
     const v = -250 + i*10;
     if (Math.abs(v-cross) < 14 || Math.abs(v-63) < 12 || Math.abs(v-114) < 12 || Math.abs(v+12) < 13) continue;
@@ -567,7 +601,7 @@ function wilburton(root, route, plot) {
   }
   for (let i = 0; i < 75; i++) {
     const u = x+132+rng()*74, v = -275+rng()*395;
-    if ([cross,63,114].some(a => Math.abs(v-a) < 14) || (u < x+153 && v > -165 && v < 55)) continue;
+    if ([cross,63,114].some(a => Math.abs(v-a) < 14) || (u < x+153 && v < 55)) continue;
     (i%3 ? fir : tree)(b,u,0,v,8+rng()*13,rng());
   }
   for (const k of [-1,1]) {

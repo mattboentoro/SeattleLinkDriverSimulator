@@ -1,6 +1,6 @@
 import { PI, Parts, glass, lit, panel, stairs } from './gfx.js';
 import { bridgeCover, stationCover } from './district-roads.js';
-import { STREET_Y, stationCrossings } from './roads.js';
+import { SOUTH_BELLEVUE, STREET_Y, stationCrossings } from './roads.js';
 import { tree, shrub } from './vegetation.js';
 import { bridge, glazing, masonry, railSteel } from './surfaces.js';
 import { trailBridge, streetEntry } from './overpasses.js';
@@ -27,7 +27,7 @@ const platforms = {
   'Federal Way Downtown': ['clerestory',0x739497,0x41515a,[-25,21]],
   'Judkins Park': ['wing',0xb4ac7d,0x596b53],
   'Mercer Island': ['wing',0xb4c8cf,0x954e41],
-  'South Bellevue': ['fold',0x9fb748,0xbba249,[-22,22]],
+  'South Bellevue': ['fold',0x9fb748,0xbba249,[-20.5,21]],
   'Spring District': ['blade',0xd1dbda,0x46616c],
   BelRed: ['lattice',0x9baf51,0x768838],
   'Overlake Village': ['blade',0x718c94,0xdaca3c],
@@ -61,13 +61,18 @@ function gate(b,x,h,z,accent) {
 }
 
 function elevatedEntry(frame,b,h,stop,accent,ends,name,icon) {
-  const sidePlatforms = stop.side === 1;
-  const cross = stationCrossings[stop.name]?.[0];
+  const sidePlatforms = stop.side === 1, bellevue = stop.name === 'South Bellevue';
+  const cross = bellevue ? SOUTH_BELLEVUE.entries[1][1] : stationCrossings[stop.name]?.[0];
   const path = new Parts(stationCover(frame),lit,true);
   for (const k of [-1,1]) {
+    if (bellevue) {
+      b.box(k*8.04,.03,-25,5.74,.093,23,0xbdbdb4);
+      b.box(k*8.04,.03,17,5.74,.093,39,0xbdbdb4);
+    }
     for (let z = -39; z <= 39; z+=3) {
+      if (bellevue && Math.abs(z)>33) continue;
       if (cross !== undefined && Math.abs(z-cross) < 7.5 || ends.some(end => Math.abs(z-end) < 7.5)) continue;
-      b.box(k*8.04,.03,z,5.74,.093,2.97,0xbdbdb4);
+      if (!bellevue) b.box(k*8.04,.03,z,5.74,.093,2.97,0xbdbdb4);
       b.box(k*10.49,.095,z,.36,.17,3,0xe1decf);
       if (z%9 || stop.name === 'Mountlake Terrace' && z < -17) continue;
       b.box(k*9.28,.18,z,1.96,.36,3.74,0x909186);
@@ -75,11 +80,21 @@ function elevatedEntry(frame,b,h,stop,accent,ends,name,icon) {
       tree(path,k*9.28,.47,z,4.2+.02*Math.abs(z),.5+.009*z);
       shrub(path,k*9.28,.69,z,1.04,.56,1.96);
     }
-    if (stop.name === 'Downtown Redmond' || stop.name === 'South Bellevue') {
+    if (stop.name === 'Downtown Redmond' || bellevue) {
       for (let i = -6; i <= 6; i++) {
-        const color = stop.name === 'Downtown Redmond' ? 0x994e37 : i%2 ? 0x7f9935 : 0xb6653e;
-        b.box(5.85*k,h-.54,i*6,.12,.85,5.91,color);
-        if (stop.name === 'Downtown Redmond') {
+        if (bellevue) {
+          const x = 5.93*k, z = i*6;
+          b.box(x,h-.47,z,.14,.89,5.99,0xb3a680);
+          path.box(x,h+.49,z,.13,1.03,5.98,i%3 ? 0xd97127 : 0xd5992f);
+          for (let j=-2; j<=2; j++) {
+            const v = z+j*1.2;
+            path.box(x+k*.079,h+.49,v,.047,1.04,.074,steel);
+            path.beam([x+k*.099,h,v-.47],[x+k*.099,h+1,v+.47],.07,.138,
+              (i+j)%3 ? 0xa84421 : 0x759226);
+          }
+          path.box(x,h+1.04,z,.18,.084,6,steel);
+        } else {
+          b.box(5.85*k,h-.54,i*6,.12,.85,5.91,0x994e37);
           path.layer(glass).box(5.82*k,h+1.54,i*6,.087,2.71,5.87,0x83adcc);
           for (const y of [1.42,2.94]) path.box(5.82*k,h+y,i*6,.12,.09,6,steel);
           path.box(5.82*k,h+1.47,i*6-2.93,.096,2.96,.11,white);

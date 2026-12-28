@@ -23,7 +23,7 @@ export const nearBellevue = (route, s) => {
 export const bellevueStop = (route, stop) => route.line === 2 && stop.code >= 57 && stop.code <= 59;
 export const inAirport = (route, s) => {
   const marker = route.geo.outbound(s + 24);
-  return route.line === 1 && marker >= 8184 && marker < 9232;
+  return route.line === 1 && marker >= 8080 && marker < 9232;
 };
 
 // Simplified OpenStreetMap footprints and centerlines, in the same meters

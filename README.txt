@@ -21,6 +21,11 @@ and 23rd Avenue crosses above it. At Spring District, the stairs lead up
 to the plaza on NE Spring Boulevard. The camera cuts away an obstructing
 span and its approaches together when they would hide the train.
 
+For the school tracks, look west of Shoreline North/185th or east of
+Mount Baker. Follow the 2 Line from Redmond Technology past the Sammamish
+River and the Marymoor fields. Beyond Marymoor Village, the red trail
+bridge crosses Bear Creek next to the train.
+
 Trackside signals and buses
 For a close view, start the northbound 1 Line at SODO and approach
 S Holgate Street. Look for the blue and gold Metro coach at the crossing
@@ -28,6 +33,13 @@ and the numbered signal beside the track. The curved visors shade each
 lens. Red at the top means stop; green at the bottom means proceed.
 The junction uses a two-lens LED signal. Its route appears in the cab
 guidance when the switch clears.
+
+The parked coaches use the blue and gold King County Metro design. Look
+across I-5 between the Shoreline stops for North Base, on both sides of
+the busway at Stadium, and along Airport Way S beyond SODO. South Base is
+between Rainier Beach and Tukwila International Boulevard. On the 2 Line,
+the East and Bellevue yards are north of the Spring District tracks,
+on opposite sides of 124th Avenue NE.
 
 Chinatown junction
 After International District/Chinatown, both outbound lines must stop at
@@ -55,6 +67,12 @@ bridges. Continue on the viaduct along 28th Avenue S to Angle Lake. On the
 northbound trip, start at Angle Lake and look left for the airport.
 
 Bellevue
+Select South Bellevue on the 2 Line map to see Bellevue Way SE, the
+garage and the Enatai side streets. In Orbit (4), the bus bays and
+short-stay lot are west of the tracks. The station drives cross under
+Link to the garage on the east. Follow 112th Avenue SE from the center
+entrance to SE 30th and SE 31st streets.
+
 On the 2 Line from Lynnwood, choose East Main on the route map. Pass
 through the tunnel under Main Street and 110th, then look for City Hall
 on the right and Meydenbauer Center on the left. For the skyline view,
@@ -80,8 +98,8 @@ same registration front and rear as it moves or is streamed back into view.
 The overhead guides follow the direction of road traffic, not the train.
 Zoom the route map for shields, exit numbers and nearby street names.
 The game shows selected signs along the open-air stretches of I-5, I-90,
-I-405, SR 518, SR 520 and the Airport Expressway. It does not simulate every
-interchange or lane. Sign placement, spacing and panel groupings are
+I-405, SR 518, SR 520, SR 599 and the Airport Expressway. It does not
+simulate every interchange or lane. Sign placement and panel groupings are
 adapted to the shortened driving distances. Use the trackside signals
 and speed limits, not the road signs, to drive the train.
 
@@ -195,7 +213,7 @@ https://commons.wikimedia.org/wiki/File:Sound_Transit_Link_Light_Rail_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_vertical_logo.svg
 
-The station, busway and crossing coaches share a low-floor model based
+The depot, station, busway and crossing coaches share a low-floor model based
 on the New Flyer XE40. The blue and gold crossing bus follows King County
 Metro 1752, including its stepped window line and recessed rear wheels.
 The lettering and details in src\metro-bus.svg are drawn for the simulator.
@@ -258,17 +276,25 @@ some views predate station construction. No Google imagery is included.
 Roads, bridges and walking paths fit the shortened track. In particular,
 the approaches and the spacing of nearby exits are not to scale.
 
-src\station-blocks.json contains 384 m tiles of simplified street segments,
-oriented building footprints, approximate heights and a 24 m parking and
-vegetation grid. The scene loads the tiles around the camera out to the
-distance haze. The foreground streets and larger custom sites take priority
-over the background tiles. The track is much shorter than the real route,
-so the distant neighborhoods are sampled rather than continuous city maps.
+src\station-blocks.json contains 384 m tiles of simplified streets, service
+aisles, paths, bridge approaches, playing fields, building footprints and
+approximate heights, plus a 16 m parking and vegetation grid. The zoomed
+route map and the 3D neighborhoods use the same OpenStreetMap features.
+The generator keeps shared junctions when simplifying streets. Roof colors
+are estimates from the NAIP mosaic. Fixed samples at the open platforms
+and between them rotate with the alignment. The camera controls which
+tiles load, not their placement. The foreground lots use nearby building
+types and bearings, with space reserved for roads, bridges and larger sites.
+Where space permits, the cross streets taper into the mapped roads.
+The track is much shorter than the real route, so distant neighborhoods
+are sampled rather than continuous city maps.
 
 To regenerate those tiles, install osmium, shapely 2, numpy and pillow in a
 separate Python environment. Use OSM extracts with nodes before ways that
-cover both lines, including the corridor south to Federal Way. For example:
-python tools\render_blocks.py dist\Seattle.osm.pbf dist\south.osm.pbf
+cover both lines, including the corridor south to Federal Way and the
+outer neighborhoods. For example, with Geofabrik's Washington extract:
+python tools\render_blocks.py dist\washington-latest.osm.pbf
+https://download.geofabrik.de/north-america/us/washington.html
 The script reads the included NAIP mosaic. Neither playing nor building
 requires the extracts, Python, or a network connection.
 
@@ -301,8 +327,8 @@ https://www.openstreetmap.org/#map=16/47.5925/-122.3318
 
 Bellevue corridor
 The station close-ups and scenery use selected, generalized OpenStreetMap
-ways and building parts (Overpass, December 2026). The map keeps full-size
-coordinates. Fixed models are fitted to the shorter, smoothed track, using
+ways and building parts (Overpass and the Washington extract). The map
+keeps full-size coordinates. Models fit the shorter, smoothed track, using
 the platform centers in either direction. The street falls away under the
 east end of Bellevue Downtown, so the train crosses 112th and the freeway
 without changing the stop height. NE 6th meets the HOV ramps in the median;
@@ -310,6 +336,9 @@ the separate rail bridge continues east past 116th. Building heights,
 ramps, setbacks and station architecture are simplified. Google Maps
 satellite, Street View and project photos were visual references only.
 No Google imagery or Google map data are shipped or requested by the game.
+https://www.openstreetmap.org/way/739118317
+https://www.openstreetmap.org/way/753607623
+https://www.openstreetmap.org/way/788421947
 https://www.openstreetmap.org/#map=16/47.6146/-122.1905
 https://www.openstreetmap.org/relation/4547854
 https://aiawa.org/portfolio/bellevue-downtown-station-sound-transit/
@@ -318,6 +347,10 @@ https://www.atkn.com/our-work/projects/i-405-ne4th-ne6th
 https://www.nwprogressive.org/weblog/2024/04/get-an-operators-view-of-every-new-east-link-line-2-light-rail-station.html
 
 Airport corridor
+Coming from Rainier Beach, Link crosses the Duwamish and follows SR 599
+past the Metro shops and Interurban Avenue S. The northbound ramp from
+I-5 crosses the freeway. S 144th Street and 51st Avenue S run beneath
+Link and over I-5 and SR 518 respectively.
 The 1 Line scenery models the three station roofs, the terminal garage's
 Level 4 connection, the east bridge to International Boulevard, the
 arrivals and departures drives, cargo buildings, airfield and hotel strip.
@@ -335,9 +368,9 @@ https://www.portseattle.org/projects/international-arrivals-facility
 https://www.railworks.com/projects/sound-transit-south-200th-street-link-extension
 https://www.soundtransit.org/get-to-know-us/news-events/news-releases/angle-lake-light-rail-station-achieves-leed-gold
 
-Sources: OpenStreetMap (Seattle extract via BBBike and southern corridor
-via Overpass, December 2026); USDA FPAC-BC National Agriculture Imagery
-Program (Washington, 2023; vegetation and pavement estimates); USGS 3DEP
+Sources: OpenStreetMap (Washington extract via Geofabrik, Seattle extract
+via BBBike and southern corridor via Overpass, December 2026); USDA FPAC-BC
+National Agriculture Imagery Program (Washington, 2023); USGS 3DEP
 1 arc-second elevation; Zanaga et al. (2022), ESA WorldCover 10 m 2021 v200.
 Land cover (c) ESA WorldCover project 2021 / Contains modified Copernicus
 Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0.
@@ -384,9 +417,10 @@ https://seattletransitblog.com/2025/03/07/redmond-link-stations-and-walkability/
 
 The data in src\map-data.json, src\rooflines.json, src\surface.json and
 src\station-blocks.json, the district layouts and landmarks in
-src\geography.js, and locations in
+src\geography.js, and locations in src\blocks.js, src\map.js,
 src\roads.js, src\road-guides.js, src\overpasses.js, src\station-sites.js,
-src\technology.js, src\stadiums.js, src\junction.js, src\airport.js,
+src\technology.js, src\stadiums.js, src\junction.js, src\bus-bases.js,
+src\wayside.js, src\airport.js,
 src\airport-stations.js, src\airport-roads.js, src\bellevue-data.js,
 src\bellevue.js, src\bellevue-stations.js and src\bellevue-roads.js include data
 (c) OpenStreetMap contributors, ODbL 1.0.

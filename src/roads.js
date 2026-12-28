@@ -1,21 +1,31 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh } from 'three';
-import { ease, faces } from './gfx.js';
+import { ease, faces, mix } from './gfx.js';
 import { water } from './water.js';
 import { terrainAt } from './routes.js';
 import { inAirport, inBellevue, platformAt } from './geography.js';
 import { streetsFor } from './road-guides.js';
+import { CURB, LANE, WALK, asphalt, carriageway, gold, paint, sidewalk, street } from './pavement.js';
+export { LANE } from './pavement.js';
 
 export const OTHER = -6.9;
 export const STREET_Y = -.21;
 export const WATER_Y = -3.355;
 export const BLOCK_Y = STREET_Y - .31;
+export const BANK_Y = BLOCK_Y + .14;
 export const MID = OTHER / 2, INNER = 7.5 - MID;
 export const RAINIER_AVE = 5255;
-export const roadCenter = side => MID + side * (INNER + 5.5);
-export const LANE = 3.25;
-const OUTER = 82, RIM = 68;
+// South garage, 112th Ave SE and north garage, in outbound platform meters.
+export const SOUTH_BELLEVUE = { center:6595, entries:[[31,-42],[39.25,-8],[29,54]], end:6700 };
+export const SPRING = { start:7856, end:8140 };
+export const SURREY_TURN = 6840, LAKE_BELLEVUE = 7774;
+export const roadCenter = side => MID + side * (INNER + WALK);
+export const OUTER = 82, RIM = 68;
+export const FRONTAGE_HALF = 74, OUTLET_RADIUS = 14;
 const CROSSING_Y = -.037, CROSSING_EDGE = 3;
-const asphalt = 0x525457, paint = 0xedeadf, gold = 0xf3b83f, sidewalk = 0xc7c7bc;
+
+// Frontage changes at the boundary of the first two-meter cell whose
+// midpoint reaches the marker. Reversing the route can shift that by 1 m.
+export const streetSeam = (route, marker) => marker - platformAt(route,marker)%2;
 
 // The crossing is flat between the tracks, with a ramp down to each curb.
 export function crossingHeight(x) {
@@ -44,16 +54,22 @@ const i5South = [[9260,-66],[9300,-52],[9356,-37],[9576,-39],[9622,-48],[9650,-6
   [10532,-42],[10560,-42],[10626,-65],[11250,-66]];
 const sr520 = [[8504,-66],[8540,-54],[8580,-32],[8650,-28],[8768,-32],[8920,-27],
   [9090,-28],[9152,-34],[9220,-38],[9296,-28],[9364,-34],[9432,-29],[9654,-27],[9700,-42]];
+// The freeway has its own alignment under E Marginal Way and Link.
+// Only the section running alongside the guideway uses track offsets.
+const sr599 = [[7912,-23],[7922,-26],[7938,-27],[7954,-29],[7966,-32],[8002,-38],[8012,-42],[8024,-47]];
+// Snap both ties to the same eight-meter sections as the deck and barriers.
+// On the return trip the last stop is not a multiple of eight.
+const gridShift = route => route.geo.outbound(0) % 8;
 
 // A positive drop carries the street above the freeway. A negative one carries
 // both the freeway and Link over it, as at 175th and Northgate Way.
 const northGrades = [[9,1],[101,-1,140],[251,1],[431,1],[596,-1],[1054,-1],
   [1250,-1],[1388,1],[1689,1],[1916,-1],[2116,1]];
-const southGrades = [[9634,-1],[9997,-1],[10216,-1,10246],[10322,-1],[10694,1]];
-const eastGrades = [[8601,-1,8661],[8749,1],[9545,-1]];
+const southGrades = [[7966,-1,8002],[9634,-1],[9997,-1],[10216,-1,10246],[10322,-1],[10694,1]];
+const eastGrades = [[8601,-1,8661],[8749,1],[9523,-1,9545]];
 export function freewayDrop(route,s) {
   const m = route.geo.outbound(s+24);
-  if (m > 2170 && m < (route.line === 1 ? 9500 : 8550)) return 0;
+  if (m > 2170 && m < (route.line === 1 ? 7915 : 8550)) return 0;
   const grades = m < 2200 ? northGrades : route.line === 1 ? southGrades : eastGrades;
   let up = 0, down = 0;
   for (const [start,dir,end=start] of grades) {
@@ -73,6 +89,14 @@ export function freewayFrontage(hwy, drop) {
   return Math.sign(hwy.offset)*(drop > 0 ? shoulder+11.7 : Math.max(65,shoulder+3.95));
 }
 
+export function roadReservation(ax, az, bx, bz, half) {
+  const dx = bx-ax, dz = bz-az, length2 = dx*dx+dz*dz;
+  return (x,z,r) => {
+    const f = Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/length2));
+    return (x-ax-f*dx)**2+(z-az-f*dz)**2 < (half+r)**2;
+  };
+}
+
 function paired(path, at, reverse, number, lanes) {
   let i = 1;
   while (i < path.length - 1 && at > path[i][0]) i++;
@@ -85,6 +109,10 @@ function paired(path, at, reverse, number, lanes) {
 export function expressway(route, s) {
   const marker = route.geo.outbound(s + 24);
   if (marker <= 2250) return paired(i5North, marker, route.reverse, 5, 4);
+  if (route.line === 1) {
+    const m = marker - gridShift(route);
+    if (m >= sr599[0][0] && m <= sr599.at(-1)[0]) return paired(sr599,m,route.reverse,599,2);
+  }
   if (route.line === 1 && marker >= 9260) return paired(i5South, marker, route.reverse, 5, 4);
   if (route.line === 2 && marker >= 8504 && marker <= 9700) return paired(sr520, marker, route.reverse, 520, 3);
   const at = route.geo.outbound(s);
@@ -93,32 +121,104 @@ export function expressway(route, s) {
     median: INNER, edge: INNER + 4 * LANE + 2.2, split: true };
 }
 
+// The streamed road is sampled at the midpoint of each two-meter cell.
+// An odd endpoint belongs to the last whole cell in either direction.
+export function freewaySeam(route, s) {
+  return s % 2 ? s + (expressway(route,s-1) ? 1 : -1) : s;
+}
+
+export function freewayEdge(route, at, s, side, half) {
+  const { edge, median, lanes, offset } = expressway(route,s);
+  const tie = freewaySeam(route,s), marker = route.geo.outbound(tie+24);
+  const center = route.reverse ? -offset : offset;
+  const y = -freewayDrop(route,tie), radius = lanes*LANE/2;
+  return (u,h=0) => {
+    // Only stretch the unpainted shoulders. The tire tracks and both
+    // edges of every painted line stay at their through-lane offsets.
+    const limit = radius+.08, shoulder = (Math.abs(u)-limit)/(half-limit);
+    const first = median+1, last = first+lanes*LANE;
+    const across = u < -limit ? first-.08-.92*shoulder :
+      u > limit ? last+.08+(edge-last-.08)*shoulder : first+radius+u;
+    return at(marker,center+side*across,y+h);
+  };
+}
+
+export function sr599Edge(route, at, end, side, half) {
+  const [m,offset] = end === 'north' ? sr599[0] : sr599.at(-1);
+  const marker = m+gridShift(route);
+  if (end === 'north') return (u,h=0) => at(marker,offset+u,h);
+  return freewayEdge(route, at, platformAt(route,marker), side, half);
+}
+
 export function trail520(route,s,highway = expressway(route,s)) {
   const marker = route.geo.outbound(s+24);
-  if (highway?.number !== 520 || marker < 8749 || marker > 9500) return null;
+  if (highway?.number !== 520 || marker > 9519) return null;
   return highway.offset+Math.sign(highway.offset)*(highway.edge+2.55);
 }
 
+// The trail shares the raised NE 24th / 140th crossing, then stays
+// at grade to meet W Lake Sammamish Parkway below the freeway.
+export function trailHeight(route,s) {
+  const rise = route.geo.outbound(s+24)<8749 ? Math.max(0,-freewayDrop(route,s)) : 0;
+  return STREET_Y+.095+rise;
+}
+
+// Map intersections and generalized bends beyond the foreground bridges.
+// Each bank is in the fixed outbound frame: left, forward, half-width.
+const rivers = {
+  1: [
+    [7860,8, [[-66,0,13],[-82,0,14],[-118,-5,12],[-176,-9,11],[-214,-23,11],
+      [-247,-57,12],[-249,-103,11],[-225,-153,12],[-184,-203,13],[-188,-271,13],[-254,-352,14]],
+      [[66,0,2],[82,0,1],[100,3,6],[123,10,8],[132,33,8],[128,64,8],[112,97,7],[109,136,3]]]
+  ],
+  2: [
+    [9545,8, [[-66,0,4.6],[-82,0,4.3],[-113,-6,7],[-156,-21,7],[-201,-29,8],
+      [-244,-15,8],[-288,18,9],[-350,43,9],[-408,84,10]],
+      [[66,0,11],[82,0,11],[128,-1,8],[168,-6,8],[205,-30,8],[220,-81,8],[232,-159,8],
+        [272,-223,8],[346,-268,9]]],
+    [9851,6, [[-66,0,9],[-82,0,10],[-140,-17,6],[-172,-29,5],[-211,-25,5],
+      [-272,10,5],[-333,6,6],[-415,-45,6]],
+      [[66,0,1.5],[82,0,1],[125,3,5],[156,12,5],[192,19,5],[263,30,6],[375,79,5]]]
+  ]
+};
+
 export function riverAt(route, s) {
-  const at = route.geo.outbound(s);
-  return route.line === 1 ? Math.abs(at - 7860) < 11 :
-    Math.abs(at - 9545) < 8 || Math.abs(at - 9851) < 5;
+  const marker = route.geo.outbound(s+24);
+  return rivers[route.line].some(([m,half]) => Math.abs(marker-m)<half);
+}
+
+export function riverBanks(route) {
+  const { point, yaw } = route.geo.track;
+  return rivers[route.line].flatMap(([marker,,west,east]) => {
+    const s = platformAt(route,marker), [x,,z] = point(s,MID);
+    const a = yaw(s)+(route.reverse ? 0 : Math.PI), c = Math.cos(a), t = Math.sin(a);
+    return [west,east].map(path => ({ s, marker, path:path.map(([u,v,w]) => [x+c*u+t*v,z-t*u+c*v,w]) }));
+  });
 }
 
 export function frontage(route, s, side, hwy = expressway(route, s)) {
   const at = route.geo.outbound(s), out = route.reverse ? -side : side, marker = route.geo.outbound(s+24);
   if (hwy?.split) return 'freeway';
-  if (route.line === 2 && at >= 6468 && at < 6536) return 'bank';
+  if (route.line === 1 && out < 0 && marker >= 7882 && marker < 8080) return hwy ? 'freeway' : 'bank';
+  if (route.line === 1 && out > 0 && marker >= 7842 && marker < 7916) return 'bank';
+  if (route.line === 2 && at >= 6468 && marker < 6856) {
+    // The interchange supplies the Bellevue Way bend and the transit
+    // center loop. The adjacent wetland path is a separate right of way.
+    if (out < 0) return marker < SOUTH_BELLEVUE.end || marker >= SURREY_TURN ? 'bank' : 'street';
+    if (marker <= SOUTH_BELLEVUE.center+SOUTH_BELLEVUE.entries[2][1]) return 'bank';
+    return marker < 6782 ? 'trail' : 'street';
+  }
+  if (route.line === 2 && out > 0 && marker >= 9774 && marker <= 9948) return 'trail';
   if (hwy?.number === 520 && out < 0 && marker >= 9080) return 'freeway';
-  if (route.line === 1 && out < 0 && marker > 9860 && marker < 10540) return 'freeway';
+  if (route.line === 1 && out < 0 && marker > 9754 && marker < 10540) return 'freeway';
   if (hwy && (Math.abs(hwy.offset) < hwy.edge + INNER + 2 || side * hwy.offset > 0))
     return Math.abs(hwy.offset) - hwy.edge > INNER + 12 ? 'street' : 'freeway';
   if (inAirport(route, s) || inBellevue(route, s)) return 'bank';
-  if (route.line === 2 && marker > 7874 && marker < 8122) return 'bank';
-  const stop = route.stops.find(st => Math.abs(s - st.s + 24) < 74);
+  if (route.line === 2 && (marker>=7744 && marker<LAKE_BELLEVUE ||
+    marker >= SPRING.start && marker < SPRING.end)) return 'bank';
+  const stop = route.stops.find(st => Math.abs(s - st.s + 24) < FRONTAGE_HALF);
   if (stop) {
     if (stop.name === 'Downtown Redmond' && out < 0) return 'trail';
-    if (stop.name === 'South Bellevue' && out > 0) return 'street';
     if (stop.name === 'Marymoor Village' && out > 0) return 'street';
     if (stop.code <= 45 || (route.line === 1 && stop.code >= 66)) return 'street';
   }
@@ -128,8 +228,7 @@ export function frontage(route, s, side, hwy = expressway(route, s)) {
     if (at >= 6478 && at < 7746) return 'median';
   } else {
     if (at < 5144 && at >= (out > 0 ? 4870 : 5054)) return 'bank';
-    if (out > 0 && at >= 6468 && at <= 6782) return 'trail';
-    if (out > 0 && at >= 9424 && at < 9672) return 'trail';
+    if (out > 0 && marker >= 9424 && marker < 9672) return 'trail';
   }
   if (marker >= 100 && marker < 1900) return 'bank';
   if (route.line === 1 && marker >= 9290 && marker < 10540) return 'bank';
@@ -172,9 +271,9 @@ export function intersections(route) {
     roads.push({ s, under: stop.level === 'Elevated', name });
   }
   const special = route.line === 1 ? [[5184]] : [[5036],[5074]];
-  for (const [anchor,name,other] of [...special,...streets]) {
-    if (name && roads.some(j => j.name === name)) continue;
-    const at = name ? platformAt(route,anchor) : route.geo.outbound(anchor);
+  for (const [anchor,name,other,street = anchor] of [...special,...streets]) {
+    if (street === null || name && roads.some(j => j.name === name)) continue;
+    const at = name ? platformAt(route,street) : route.geo.outbound(anchor);
     const under = route.height(at) > 6;
     const s = under && !name ? Math.floor(at / 24) * 24 + 12 : 2 * Math.round(at / 2);
     if (roads.some(j => Math.abs(j.s - s) < 28) || riverAt(route, s)) continue;
@@ -185,6 +284,7 @@ export function intersections(route) {
     } else if ((t.station && s + 6 >= t.station.s - 64) ||
       Math.max(Math.abs(route.height(s - 6)), Math.abs(route.height(s + 6))) > .001) continue;
     const crossing = { s, under, name, other };
+    if (name === 'S 116th St') crossing.shortSide = route.reverse ? -1 : 1;
     if (route.line === 2 && anchor === 5074) {
       // The return alignment bends farther south. Fit the freeway between
       // the piers, running north-south instead of fanning out with the bend.
@@ -200,8 +300,9 @@ export function intersections(route) {
 }
 
 function tint([trees, hard, , use]) {
-  if (use === 'water') return new Color(0x467e93);
-  if (use === 'marsh') return new Color(0x5d8369);
+  // A sampled water cell can be a small pond or a river bend hundreds
+  // of real meters away. Only the modeled shorelines bound open water.
+  if (use === 'water' || use === 'marsh') return new Color(0x5d8369);
   if (use === 'pitch') return new Color(0x698f47);
   const lawn = new Color(0xa4a767).lerp(new Color(0x416a47), Math.min(1, trees / 76));
   const sealed = ['lot', 'works', 'apron', 'shops'].includes(use);
@@ -209,7 +310,7 @@ function tint([trees, hard, , use]) {
 }
 
 function bank(route, s, side, overpasses) {
-  const [near, block, far, height] = route.geo.surfaceAt(s, side);
+  const [near, block, far, height] = route.geo.surfaceAt(s+24, side);
   const at = route.geo.outbound(s);
   const yard = at >= 4870 && (route.line === 2 ? (route.reverse ? -side : side) > 0 && at < 5170 : at < 5456);
   // The outer terrain band can double back over the fixed I-5 lanes on
@@ -219,18 +320,42 @@ function bank(route, s, side, overpasses) {
   // The top of the outer bank must not poke through a bridge approach.
   const [x,,z] = route.geo.track.point(s,MID+side*(RIM+OUTER)/2);
   const campus = route.line === 2 && at > 8950 && at < 9280;
-  const rainier = route.line === 2 && Math.abs(route.geo.outbound(s+24)-RAINIER_AVE) < 16;
-  const landing = campus || rainier || overpasses.some(o => o.occupies(x,z,9));
+  const marker = route.geo.outbound(s+24);
+  const rainier = route.line === 2 && Math.abs(marker-RAINIER_AVE) < 16;
+  const right = (route.reverse ? -side : side) > 0;
+  const tukwila = route.line === 1 && marker > 8000 && marker < 8080;
+  const trail = route.line === 2 && marker > 8480 && marker < 8550 && !right;
+  const ninth = route.line === 2 && marker >= 6836 && marker <= 6856 && !right;
+  const southBellevue = route.line===2 && !right && marker>=6420 && marker<=SOUTH_BELLEVUE.end;
+  const lakeside = route.line===2 && marker>=7742 && marker<=LAKE_BELLEVUE+8;
+  const landing = campus || rainier || tukwila || trail || ninth || southBellevue || lakeside ||
+    overpasses.some(o => o.occupies(x,z,9));
+  // Recess the verge starting at the tie itself. Otherwise the first
+  // triangle on the returning alignment is coplanar with the ramp.
+  const ramp = (!expressway(route,s-1) || !expressway(route,s+1)) &&
+    (expressway(route,s-24) || expressway(route,s+24));
+  const approach = route.line===1 ? right && marker>=7840 && marker<=7916 :
+    !right && (Math.abs(marker-SOUTH_BELLEVUE.end)<8 || Math.abs(marker-SURREY_TURN)<8) ||
+      Math.abs(marker-SPRING.start)<10 || Math.abs(marker-SPRING.end)<10 || Math.abs(marker-LAKE_BELLEVUE)<10;
+  const roadbed = ramp || approach || overpasses.some(o => o.turn && o.side===side &&
+    (s-o.s)*o.turn>=-OUTLET_RADIUS && (s-o.s)*o.turn<=WALK+2);
   const rise = yard || crossing || landing || freewayDrop(route,s) || inAirport(route, s) ? 0 :
-    (route.geo.surfaceAt(s - 12, side)[3] + height * 2 + route.geo.surfaceAt(s + 12, side)[3]) / 4;
-  return { near: tint(near), block: tint(block), far: tint(far), rise: Math.max(-1, Math.min(4, rise * .21)) };
+    (route.geo.surfaceAt(s+24-12, side)[3] + height * 2 + route.geo.surfaceAt(s+24+12, side)[3]) / 4;
+  return { near: tint(near), block: tint(block), far: tint(far), roadbed, rise: Math.max(-1, Math.min(4, rise * .21)) };
 }
 
 // Adjacent triangles use exactly the same cross-section, even where a curve
 // or chunk ends. Paint is part of the surface, not a second plane above it.
-export function roadSurface(root, route, start, end, junctions, landQuads, overpasses = []) {
+export function roadSurface(root, route, start, end, junctions, landQuads, overpasses = [], links = []) {
   const ground = route.geo.track.point;
   const vertices = [], colors = [], streams = [];
+  // On steep approaches the terrain must also clear the straight
+  // eight-meter chord of the track bed, not just the elevation curve.
+  const floor = a => {
+    const lo = Math.floor(a/8)*8;
+    const bed = mix(route.height(lo),route.height(lo+8),(a-lo)/8);
+    return Math.min(STREET_Y,Math.min(route.height(a),bed)-.31);
+  };
   const quad = (a, b, c, d, color) => {
     if (color === water) {
       streams.push(...a,...b,...c,...a,...c,...d);
@@ -278,11 +403,21 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
     if (trail !== null) {
       // Use shared vertices across chunks, including the curves beneath
       // the campus bridges. The trail stays level when the highway dips.
-      const point = (at,dx) => ground(at,MID+(trail520(route,at) ?? trail)+dx,STREET_Y+.095);
+      const point = (at,dx,h=0) => ground(at,MID+(trail520(route,at) ?? trail)+dx,trailHeight(route,at)+h);
       const stripe = (a,b,color) => quad(point(s,a),point(s,b),point(t,b),point(t,a),color);
       stripe(-1.59,-.048,0x697174);
       stripe(-.048,.048,gold);
       stripe(.048,1.59,0x697174);
+      if (trailHeight(route,s)>STREET_Y+.1 || trailHeight(route,t)>STREET_Y+.1) {
+        // The soffit must follow the pavement at every grade break.
+        // A straight beam cuts through the surface on the downhill turn.
+        quad(point(s,-1.82,-.88),point(s,1.82,-.88),point(t,1.82,-.88),point(t,-1.82,-.88),sidewalk);
+        for (const k of [-1,1]) {
+          const edge = k*1.82;
+          stripe(k*1.59,edge,sidewalk);
+          quad(point(s,edge),point(t,edge),point(t,edge,-.88),point(s,edge,-.88),sidewalk);
+        }
+      }
     }
     const crossing = hwy && !hwy.split && Math.min(Math.abs(left), Math.abs(right)) < hwy.edge + INNER;
     const underFreeway = cross?.under && freewayDrop(route,mid) < -6;
@@ -290,41 +425,34 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       const y = STREET_Y-freewayDrop(route,s), endY = STREET_Y-freewayDrop(route,t);
       const stripe = (a, b, color) => quad(ground(s, MID + left + a, y), ground(s, MID + left + b, y),
         ground(t, MID + right + b, endY), ground(t, MID + right + a, endY), color);
-      if (!hwy.split) stripe(-hwy.median, hwy.median, 0x757f88);
+      if (!hwy.split) stripe(-hwy.median, hwy.median, asphalt);
       if (y > STREET_Y || endY > STREET_Y) {
         const a = MID+left, b = MID+right, w = hwy.edge;
         quad(ground(s,a-w,y-1.16),ground(s,a+w,y-1.16),ground(t,b+w,endY-1.16),ground(t,b-w,endY-1.16),0x747b7f);
-        if (!underFreeway)
+        if (!underFreeway && !channel)
           quad(ground(s,a-w,STREET_Y),ground(s,a+w,STREET_Y),ground(t,b+w,STREET_Y),ground(t,b-w,STREET_Y),0x777a73);
       }
       for (const side of [-1, 1]) {
-        const mark = (a, b, c) => stripe(side * a, side * b, c);
-        const first = hwy.median + 1, last = first + hwy.lanes * LANE;
-        mark(hwy.median, first - .08, 0x606b74);
-        mark(first - .08, first + .08, gold);
-        for (let i = 0; i < hwy.lanes; i++) {
-          const edge = first + (i + 1) * LANE;
-          const road = hwy.split ? 0x82807c : i % 2 ? 0x606266 : 0x626468;
-          const wear = hwy.split ? 0x75736d : 0x565859;
-          const center = edge-LANE/2;
-          mark(edge-LANE+.08,center-1.08,road);
-          mark(center-1.08,center-.54,wear);
-          mark(center-.54,center+.54,road);
-          mark(center+.54,center+1.08,wear);
-          mark(center+1.08,edge-.08,road);
-          mark(edge - .08, edge + .08, i === hwy.lanes - 1 || s % 8 === 0 ? paint : road);
-        }
-        mark(last + .08, hwy.edge, 0x656d74);
+        const first = hwy.median+1;
+        carriageway((a,b,c) => stripe(side*(first+a),side*(first+b),c),hwy.lanes,s%8===0);
         if (y !== STREET_Y || endY !== STREET_Y) {
           const a = MID+left+side*hwy.edge, b = MID+right+side*hwy.edge;
-          quad(ground(s,a,y),ground(t,b,endY),ground(t,b,underFreeway ? endY-1.16 : STREET_Y),
-            ground(s,a,underFreeway ? y-1.16 : STREET_Y),0x91958f);
+          const span = underFreeway || channel;
+          quad(ground(s,a,y),ground(t,b,endY),ground(t,b,span ? endY-1.16 : STREET_Y),
+            ground(s,a,span ? y-1.16 : STREET_Y),0x91958f);
         }
       }
     }
     const inner = MID + INNER;
     if (channel) {
-      band(MID-OUTER,MID+OUTER,water,WATER_Y);
+      // Meet the higher background water plane before the edge of the
+      // terrain strip. The channel beneath the bridges stays recessed.
+      band(MID-50,MID+50,water,WATER_Y,WATER_Y,s-.025,t+.025);
+      for (const k of [-1,1]) {
+        const p = (at,u,y) => ground(at,MID+k*u,y);
+        quad(p(s-.025,50,WATER_Y),p(s-.025,RIM,BANK_Y),
+          p(t+.025,RIM,BANK_Y),p(t+.025,50,WATER_Y),water);
+      }
       // The three watercourses pass under the guideway, trail and
       // adjacent streets. Vary the shoreline, not the pavement height.
       for (const [at,dir] of [[s,-1],[t,1]]) {
@@ -358,7 +486,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       band(OTHER - CROSSING_EDGE, CROSSING_EDGE, asphalt, CROSSING_Y);
       band(CROSSING_EDGE, inner, asphalt, CROSSING_Y, STREET_Y);
     } else {
-      const y1 = Math.min(STREET_Y, route.height(s) - .31), y2 = Math.min(STREET_Y, route.height(t) - .31);
+      const y1 = floor(s), y2 = floor(t);
       const enclosed = area === 'tunnel' && route.height(mid) < STREET_Y;
       if (!enclosed) landQuads?.push(vertices.length / 3);
       quad(ground(s, OTHER - inner, y1), ground(s, inner, y1), ground(t, inner, y2),
@@ -370,7 +498,10 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
     for (const [i, side] of [-1, 1].entries()) {
       const a = sections[i], b = sections[i] = bank(route, t, side, overpasses);
       if (lake) continue;
-      const at = (along, u, rise = 0) => ground(along, MID + side * u, STREET_Y + rise);
+      const at = (along, u, rise = 0) => {
+        const bed = (along===s ? a : b).roadbed && u > INNER && u < RIM;
+        return ground(along, MID + side * u, STREET_Y + rise - (bed ? .12 : 0));
+      };
       const land = (u, v, toU, toV, from, to, h1 = 0, h2 = 0, y1 = 0, y2 = 0) => {
         if (channel) return;
         quad(at(s, u, y1), at(s, toU, h1), at(t, toV, h2), at(t, v, y2), grass);
@@ -386,12 +517,28 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
         land(x, y, p, q, 'far', 'far', h1, h2);
         land(p, q, OUTER, OUTER, 'far', 'far', BLOCK_Y-STREET_Y, BLOCK_Y-STREET_Y, h1, h2);
       };
+      if (cross?.shortSide === side) {
+        beyond(INNER,INNER);
+        continue;
+      }
       if (rainier) {
         beyond(64,64);
         continue;
       }
       if (crossing || hwy?.split) {
-        beyond(side * left + hwy.edge, side * right + hwy.edge);
+        let u = side*left+hwy.edge, v = side*right+hwy.edge;
+        if (crossing) {
+          // Preserve the adjoining street's vertices where a freeway
+          // crosses diagonally under the tracks. A single wide quad
+          // leaves T-junction cracks at the change of cross-section.
+          for (const edge of [-INNER,INNER,INNER+11]) {
+            const p = Math.max(u,edge), q = Math.max(v,edge);
+            if (p !== u || q !== v) land(u,v,p,q,'near','block');
+            u = p;
+            v = q;
+          }
+        }
+        beyond(u,v);
         continue;
       }
       const adjacent = hwy && side * hwy.offset > 0;
@@ -411,14 +558,17 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
         continue;
       }
       if (kind === 'bank' && !cross) {
-        land(INNER, INNER, INNER + 11, INNER + 11, 'near', 'block');
+        const lip = a.roadbed || b.roadbed ? INNER+.45 : INNER;
+        if (lip > INNER) land(INNER,INNER,lip,lip,'near','near');
+        land(lip,lip,INNER + 11,INNER + 11,'near','block');
       } else if (kind === 'trail' && !cross) {
         land(INNER, INNER, INNER + 2, INNER + 2, 'near', 'near');
         lane(-3.5, -1.88, 0x7e8587);
         lane(-1.88, -1.78, s % 6 === 0 ? gold : 0x7e8587);
         lane(-1.78, -.16, 0x7e8587);
         land(INNER + 5.34, INNER + 5.34, INNER + 11, INNER + 11, 'near', 'block');
-      } else if (cross) lane(-5.5, 5.5, asphalt);
+      } else if (cross && kind === 'bank') across(x-WALK*side,x+WALK*side);
+      else if (cross) lane(-WALK, WALK, asphalt);
       else if (stopBar) {
         lane(-5.5, -4, sidewalk);
         lane(4, 5.5, sidewalk);
@@ -426,18 +576,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
           lane(i, i + .5, paint);
           lane(i + .5, i + 1, asphalt);
         }
-      } else {
-        lane(-5.5, -4.25, sidewalk);
-        lane(-4.25, -3.86, asphalt);
-        lane(-3.86, -3.71, gold);
-        const pavement = kind === 'busway' ? 0x555c60 : asphalt;
-        lane(-3.71, -.083, pavement);
-        lane(-.083, .083, kind === 'median' ? (s % 8 === 0 ? paint : asphalt) : gold);
-        lane(.083, 3.71, pavement);
-        lane(3.71, 3.86, paint);
-        lane(3.86, 4.25, asphalt);
-        lane(4.25, 5.5, sidewalk);
-      }
+      } else street(lane,kind === 'median' ? (s % 8 === 0 ? paint : asphalt) : gold);
       if (adjacent) {
         const a = side * left - hwy.edge, b = side * right - hwy.edge;
         if (cross?.name && freewayDrop(route,mid) > 6) across(x + 5.5 * side, MID + Math.min(a,b) * side);
@@ -450,6 +589,41 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       }
     }
   }
+  // The foreground has a wider street grid than the compressed blocks.
+  // Continue its sidewalks over the bank, tapering to the mapped street.
+  for (const {s,side,x,z,width,y,turn} of links) {
+    if (s < start || s >= end) continue;
+    const angle = route.geo.track.yaw(s);
+    if (turn) {
+      const mid = roadCenter(side)+side*OUTLET_RADIUS;
+      const section = (u,i) => {
+        if (i===14) {
+          const v = -turn*u*width/CURB;
+          return [x-v*Math.sin(angle),y,z-v*Math.cos(angle)];
+        }
+        if (i===13) return ground(s-turn*u,MID+side*(RIM+6),STREET_Y+.04);
+        const a = Math.PI*i/24, radius = OUTLET_RADIUS-u;
+        return ground(s+turn*(radius*Math.sin(a)-OUTLET_RADIUS),
+          mid-side*radius*Math.cos(a),STREET_Y+.04*Math.min(1,i/3));
+      };
+      for (let i=0; i<14; i++) street((l,r,tint) => {
+        quad(section(l,i),section(r,i),section(r,i+1),section(l,i+1),tint);
+      });
+      continue;
+    }
+    const edge = u => {
+      const v = u*width/4;
+      return [ground(s+u, MID+side*(RIM-.25), STREET_Y+.012),
+        ground(s+u, MID+side*(RIM+6), STREET_Y+.012),
+        [x-v*Math.sin(angle), y, z-v*Math.cos(angle)]];
+    };
+    let a = edge(-6);
+    for (const [offset,color] of [[-4,sidewalk],[-.08,asphalt],[.08,gold],[4,asphalt],[6,sidewalk]]) {
+      const b = edge(offset);
+      for (let i=0; i<2; i++) quad(a[i],b[i],b[i+1],a[i+1],color);
+      a = b;
+    }
+  }
   for (const j of junctions) {
     if (!j.freeway || j.s < start || j.s >= end) continue;
     const [x, , z] = j.freeway;
@@ -460,13 +634,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
     for (const side of [-1, 1]) {
       for (let a = -104; a < 208; a += 4) {
         strip(0, side * .44, sidewalk, a, a + 4);
-        strip(side * .44, side * .61, gold, a, a + 4);
-        for (let i = 0; i < 3; i++) {
-          const edge = .61 + 3.6 * (i + 1);
-          strip(side * (edge - 3.6), side * (edge - .14), asphalt, a, a + 4);
-          strip(side * (edge - .14), side * edge, i === 2 || a % 12 === 0 ? paint : asphalt, a, a + 4);
-        }
-        strip(side * 11.41, side * 12.1, 0x636b71, a, a + 4);
+        carriageway((l,r,c) => strip(side*(.52+l),side*(.52+r),c,a,a+4),3,a%12===0,3.6,.08,.78);
       }
     }
   }

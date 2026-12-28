@@ -1,9 +1,10 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { PI, Parts, faces, stairs } from './gfx.js';
 import { platformAt } from './geography.js';
-import { MID, STREET_Y } from './roads.js';
-import { bridgeCover, roadHalfWidth, roadNetwork, trackFrame } from './district-roads.js';
-import { bridge, glazing, railSteel, surfaceFinish } from './surfaces.js';
+import { MID, SOUTH_BELLEVUE, STREET_Y, freewayEdge, roadCenter, roadReservation, sr599Edge, streetSeam } from './roads.js';
+import { bridgeCover, roadHalfWidth, roadNetwork, trackCoordinates, trackFrame } from './district-roads.js';
+import { asphalt, bridge, glazing, railSteel, surfaceFinish } from './surfaces.js';
+import { CURB, LANE, MOUTH, asphalt as roadColor, carriageway, flared } from './pavement.js';
 import { gantry, streetBlade } from './wayside.js';
 import { shrub, tree } from './vegetation.js';
 
@@ -20,6 +21,7 @@ const common = [
 const south = [
   [9371,'S 216th St',2,23,58]
 ];
+const interurban = [[7876,-42],[7904,-43],[7928,-45],[7942,-51],[7954,-61],[7966,-65],[8002,-65]];
 const east = [
   [5322,'23rd Ave S',2,31,31],
   [5959,'77th Ave SE',2,32,32], [6031,'80th Ave SE',4,32,32],
@@ -56,7 +58,20 @@ export function overheadRoads(route) {
     };
     return { name, s, marker, lanes, half, right, left, deck, run, occupies, plaza, bend };
   });
-  if (route.line === 2) {
+  if (route.line === 1) {
+    const s = platformAt(route,7860), [x,,z] = route.geo.track.point(s,MID);
+    const angle = route.geo.track.yaw(s)+(route.reverse ? 0 : PI);
+    const c = Math.cos(angle), t = Math.sin(angle);
+    const street = interurban.map(([m,u]) => route.geo.track.point(platformAt(route,m),MID+(route.reverse ? -u : u)));
+    const verge = street.slice(1).map(([x,,z],i) => roadReservation(street[i][0],street[i][2],x,z,6));
+    roads.push({ name:'E Marginal Way S', marker:7860, s, half:8, extent:306, occupies:(u,v,r) => {
+      const a = (u-x)*c-(v-z)*t, b = (u-x)*t+(v-z)*c;
+      return a > -300-r && a < 44+r &&
+        Math.abs(b-(a < -185 ? 22+(a+185)*.56 : a < -60 ? 22 : 31+a*.18)) < 16+r ||
+        a > -26-r && a < 9+r && b > -24-r && b < 62+r ||
+        a > 32-r && a < 115+r && verge.some(occupied => occupied(u,v,r));
+    }});
+  } else {
     const s = platformAt(route,9700), [x,,z] = route.geo.track.point(s,MID);
     const angle = route.geo.track.yaw(s)+(route.reverse ? 0 : PI);
     const c = Math.cos(angle), t = Math.sin(angle);
@@ -70,43 +85,149 @@ export function overheadRoads(route) {
     const exit = route.geo.outbound(6468), [east,,south] = route.geo.track.point(exit,MID);
     const heading = route.geo.track.yaw(exit)+(route.reverse ? 0 : PI);
     const ux = Math.cos(heading), uz = Math.sin(heading);
-    roads.push({ name:'I-90', marker:6468, s:exit, half:8, extent:216, occupies:(x,z,r) => {
+    const {center,entries} = SOUTH_BELLEVUE;
+    const approach = route.geo.track.point(platformAt(route,center+entries[0][1]-16),MID);
+    const reserved = roadReservation(east-25*ux+82*uz,south+25*uz+82*ux,approach[0],approach[2],12);
+    const at = platformAt(route,center), [sx,,sz] = route.geo.track.point(at,MID);
+    const stationYaw = route.geo.track.yaw(at)+(route.reverse ? 0 : PI);
+    const west = Math.cos(stationYaw), north = Math.sin(stationYaw);
+    roads.push({ name:'I-90', marker:6468, s:exit, half:8, extent:246, occupies:(x,z,r) => {
       const u = (x-east)*ux-(z-south)*uz, v = (x-east)*uz+(z-south)*ux;
+      const left = (x-sx)*west-(z-sz)*north, along = (x-sx)*north+(z-sz)*west;
+      if (left>23-r && left<137+r && along>-96-r && along<109+r) return true;
       return u > -184-r && u < 28+r && v > -4-r && v < 67-Math.min(0,u)*.15+r ||
-        Math.abs(u+52) < 13+r && v > 63-r && v < 148+r ||
-        Math.abs(v-143) < 7+r && u > -90-r && u < -23+r;
+        u > -68-r && u < -19+r && v > 60-r && v < 96+r || reserved(x,z,r);
     }});
   }
   return roads;
 }
 
+// SR 599 stays on the south bank of the Duwamish. Projecting it as an
+// offset of the sharply curving track squeezed the lanes together and
+// put the highway in the river. Both overpasses span the full roadway.
+function southBank(root,route,frame,marker) {
+  const at = trackCoordinates(route,frame), { road, paths, traffic } = roadNetwork(root);
+  const b = new Parts(root,bridge,true);
+  const join = sr599Edge(route,at,'north'), [x,,z] = join(0);
+  road('SR 599',[[-259,.065,-20],[-234,.065,-5],[-186,.065,18],[-130,.065,22],
+    [-72,.065,22],[-32,.065,23],[-12,.065,26],[4,.065,28],[20,.065,29.5],[x-2,.052,z-4],join(0)],
+    4,{speed:19,divided:true,endEdge:join,onSpan(a,c,w) {
+      b.beam(a(0,-.49),c(0,-.49),w*2+.14,.77,0x848883);
+      b.beam(a(0,.44),c(0,.44),.53,.9,concrete);
+      for (const k of [-1,1]) {
+        const edge = k*(w-.19);
+        b.beam(a(edge,.33),c(edge,.33),.33,.68,concrete);
+        b.beam(a(edge,.7),c(edge,.7),.22,.079,white);
+      }
+    }});
+  // The two-lane riverside road is fenced off from SR 599, not another
+  // motorway lane. It connects the three streets below the guideway.
+  road('Interurban Ave S',interurban.map(([m,u]) => at(m,u,.112)),2,{speed:11,onSpan(a,c,w) {
+    const z = a(0)[2];
+    if (z < 18 || z > 65) return;
+    b.beam(a(w+1.08,1.23),c(w+1.08,1.23),.064,.071,steel);
+    b.box(...a(w+1.08,.56),.089,1.43,.093,steel);
+    shrub(b,...a(-w-2.13,.63),3.14,1.71,4.31);
+    tree(b,...a(-w-5.92,-.13),7.92+Math.sin(z)*2.1,.5+.4*Math.cos(z));
+  }});
+  const curb = roadCenter(1)-MID;
+  const tie = m => (u,h=0) => at(streetSeam(route,m),curb+u,h);
+  const startEdge = tie(7842), endEdge = tie(7916);
+  road('E Marginal Way S',[startEdge(0),at(7845,curb,.09),at(7852,curb,1.52),
+    at(7873,curb,6.84),at(7897,curb,6.84),at(7913,curb,.31),endEdge(0)],2,
+    {speed:9,frontage:true,startEdge,endEdge,onSpan(a,c,w,raised) {
+      if (!raised) return;
+      for (const z of [-11,14,43]) {
+        if (a(0)[2]>z || c(0)[2]<=z) continue;
+        const pier = z===43 ? c : a;
+        b.beam(pier(-5.2,-1.33),pier(5.2,-1.33),1.17,.87,concrete);
+        for (const k of [-1,1]) {
+          const [x,h,v] = pier(k*2.57,-1.31);
+          b.cyl(x,(h-1)/2,v,.61,h+1,concrete);
+        }
+      }
+      for (const k of [-1,1]) {
+        b.beam(a(k*(w-.12),1.07),c(k*(w-.12),1.07),.081,.088,steel);
+        b.box(...a(k*(w-.12),.55),.098,1.12,.098,steel);
+      }
+    }});
+  b.finish();
+  return { root, paths, vehicles:traffic(), marker };
+}
+
 // Keep the interstate running beneath the Link curve at the east end
 // of the channel. The Bellevue Way connector crosses both carriageways.
-function eastChannel(root,marker) {
+function eastChannel(root,route,frame,marker) {
   const {road,paths,traffic} = roadNetwork(root);
+  const at = trackCoordinates(route,frame);
+  const join = side => freewayEdge(route,at,route.geo.outbound(marker),side,roadHalfWidth(4));
+  const east = join(1), west = join(-1);
   const b = new Parts(root,bridge,true);
+  const fork = [];
   const pavement = (a,c,w) => {
-    b.beam(a(0,-.48),c(0,-.48),2*w+.23,.91,0x828888);
+    b.beam(a(0,-.55),c(0,-.55),2*w+.23,.91,0x828888);
     for (const k of [-1,1]) {
       const [x,,z] = a(k*w);
-      if (x < -24 && z < 11) continue;
+      if (k>0 && x < -24 && z < 11) {
+        if (!fork.length) fork.push(a(w));
+        fork.push(c(w));
+        continue;
+      }
       b.beam(a(k*w,.23),c(k*w,.23),.26,.52,concrete);
       b.beam(a(k*w,.53),c(k*w,.53),.25,.087,white);
     }
   };
-  road('I-90 West', [[-181,.06,86],[-96,.06,66],[-55,.06,62],[-18,.06,59],[5,.06,50],
-    [15,.06,37],[18.55,.05,23],[18.55,.018,0],[18.55,.01,-2]],4,{oneWay:true,speed:23,onSpan:pavement});
-  road('I-90 East',[[-18.55,.01,-2],[-18.55,.018,0],[-18.55,.05,13],[-23,.06,25],[-38,.06,37],
-    [-68,.06,46],[-98,.06,49],[-181,.06,69]],4,{oneWay:true,speed:23,onSpan:pavement});
-  road('Bellevue Way SE',[[-25.71,.07,3.7],[-30,.41,9],[-43,4.13,19],[-54,7.67,32],
-    [-56,7.77,52],[-54,7.55,75],[-49,3.18,91],[-47,.11,108],[-51,.11,145]],2,
-    {oneWay:true,speed:13,onSpan(a,c,w,raised) {
-      if (!raised) b.beam(a(0,-.49),c(0,-.49),w*2+.1,.94,concrete);
+  // The outbound rail bend is closer to the station. Keep the westbound
+  // lanes beside the eastbound ones, clear of the street under the viaduct.
+  const curve = route.reverse ? [[-18,.06,59],[5,.06,50],[15,.06,37],[18.55,.05,23]] :
+    [[-38,.06,55],[-18,.06,44.5],[2,.06,31.3],[13.5,.06,20],[17.9,.05,10]];
+  road('I-90 West', [[-181,.06,86],[-96,.06,66],[-55,.06,62],...curve,west(0)],
+    4,{oneWay:true,speed:23,onSpan:pavement,endEdge:west});
+  road('I-90 East',[east(0),[-18.55,.05,13],[-23,.06,25],[-38,.06,37],
+    [-68,.06,46],[-98,.06,49],[-181,.06,69]],4,{oneWay:true,speed:23,onSpan:pavement,startEdge:east});
+  // Grow the exit out of I-90's sampled shoulder. A separate rectangular
+  // start left a triangular hole and a barrier across the first lane.
+  const vertices = [], colors = [], half = roadHalfWidth(2);
+  const wing = fork.map(([x,y,z],i) => (u,h=0) => {
+    const d = (u+half)*i/(fork.length-1);
+    return [x-d*.8,y+h,z-d*.6];
+  });
+  for (let i=1; i<wing.length; i++) {
+    const a = wing[i-1], c = wing[i];
+    carriageway((l,r,tint) => {
+      const p = a(l-LANE), q = a(r-LANE), u = c(r-LANE), v = c(l-LANE);
+      vertices.push(...p,...q,...u,...p,...u,...v);
+      colors.push(tint,tint);
+    },2,false,LANE,half-LANE,half-LANE);
+    b.beam(a(half,.28),c(half,.28),.26,.56,concrete);
+    b.beam(a(half,.58),c(half,.58),.25,.087,white);
+  }
+  surfaceFinish(faces(root,vertices,colors).material,'asphalt');
+  // Bellevue Way passes under Link *before* reaching the station entrance.
+  // Use the straight street's tangent, not the turning rail alignment.
+  const [curb,offset] = SOUTH_BELLEVUE.entries[0], south = SOUTH_BELLEVUE.center+offset;
+  const [x,,z] = at(south), [u,,v] = at(south+1);
+  const approach = (left,along,h=0) => [x+(v-z)*left+(u-x)*along,.086+h,z-(u-x)*left+(v-z)*along];
+  const endEdge = (offset,h) => approach(curb-flared(offset),-MOUTH,h);
+  const bend = route.reverse ? [approach(-20,-62),approach(-22,-39),approach(-19,-24)] :
+    [approach(-37,-11.5),approach(-22,-14)];
+  const start = wing.at(-1), foot = [-30,.118,85];
+  const angle = Math.atan2(bend[0][0]-foot[0],bend[0][2]-foot[2]);
+  const landing = (u,h=0) => [-25-u*Math.cos(angle),.093+h,82+u*Math.sin(angle)];
+  road('Bellevue Way SE ramp',[start(0),[-36,.93,16],[-44,4.13,21],[-54,7.67,32],
+    [-56,7.77,52],[-54,7.55,75],[-48,5.09,86],[-39,2.33,88],foot,landing(0)],2,
+    {oneWay:true,speed:13,startEdge:start,endEdge:(u,h) => landing(u*CURB/half,h),onSpan(a,c,w,raised) {
+      if (raised || a(0)[2]>20) return;
+      b.beam(a(w,.28),c(w,.28),.26,.56,concrete);
+      b.beam(a(w,.58),c(w,.58),.25,.087,white);
     }});
-  road('SE 34th St',[[-89,.13,141],[-51,.13,143],[-24,.13,143]],2);
-  for (const [x,h,z] of [[-37,2.49,14],[-53,7.34,30],[-56,7.77,52],[-54,7.55,75],[-49,3.18,91]]) {
+  road('Bellevue Way SE',[landing(0),...bend,approach(-4,-15.8),approach(7,-15.8),
+    approach(17,-16.9),approach(24,-15.4),approach(29,-11.5),endEdge(0)],2,
+    {speed:10,frontage:true,startEdge:landing,endEdge});
+  for (const [x,h,z,angle] of [[-44,4.13,21,-.94],[-54,7.67,32,-.43],[-56,7.77,52,0],
+    [-54,7.55,75,.25],[-39,2.33,88,PI/2]]) {
     b.cyl(x,(h-1.78)/2,z,.75,h-.93,concrete);
-    b.box(x,h-1.27,z,6.84,.88,1.57,0x959999);
+    b.box(x,h-1.49,z,6.84,.88,1.57,0x959999,0,angle);
   }
   for (let i=0; i<11; i++) {
     const x = -68-i*10, z = 73+i*2.37;
@@ -114,6 +235,7 @@ function eastChannel(root,marker) {
     shrub(b,x,.42,z+1.83,4.56,1.49,3.67);
   }
   for (const [x,z] of [[-8,16],[-9,22],[-12,29],[-14,35],[-21,40],[-26,46],[-32,50]]) {
+    if (!route.reverse && z>=35) break;
     shrub(b,x,.52,z,2.68,1.01,2.74);
     if (z >= 29) tree(b,x,0,z,5.21+.047*z,.4);
   }
@@ -129,16 +251,20 @@ function eastChannel(root,marker) {
 // As Link turns back toward Redmond, the freeway leaves its side and
 // continues over Bear Creek and the railway. Both directions meet the
 // last tangent of the streamed 520 pavement beside Marymoor Village.
-function bearCreek(root, marker) {
+function bearCreek(root, route, frame, marker) {
   const {road,paths,traffic} = roadNetwork(root);
+  const at = trackCoordinates(route,frame);
   const b = new Parts(root,bridge,true);
-  const center = [[41,.009,-3],[42,.019,0],[49,1.18,22],[56,6.91,49],[57,12.22,73],
+  const center = [[42,0,0],[45,.12,9],[49,1.18,22],[56,6.91,49],[57,12.22,73],
     [57,16.75,93],[57,17.8,119],[57,17.8,150],[57,14.23,176],[57,9.23,203],
     [57,7.57,232],[57,7.38,247],[57,7.38,274],[57,4.68,294],[57,.16,326],[57,.1,341]];
   for (const side of [-1,1]) {
+    const join = freewayEdge(route,at,platformAt(route,marker),-side,roadHalfWidth(3));
     const points = center.map(([x,y,z]) => [x+side*6.05,y,z]);
+    points[0] = join(0);
     if (side > 0) points.reverse();
-    road('SR 520 '+(side > 0 ? 'West' : 'East'),points,3,{speed:21,oneWay:true});
+    road('SR 520 '+(side > 0 ? 'West' : 'East'),points,3,
+      {speed:21,oneWay:true,startEdge:side<0 && join,endEdge:side>0 && join});
     for (const [x,y,z] of center.slice(3,-2)) {
       if (z === 119 || z === 150) continue;
       const u = x+side*6.05;
@@ -171,7 +297,9 @@ function bearCreek(root, marker) {
 
 export function bridgeSigns(crossing,district) {
   const b = new Parts(district.root,railSteel,true);
-  if (crossing.marker === 6468) {
+  if (crossing.marker === 7860) {
+    gantry(b,[-104,.05,26.68],-PI/2,7.5,[{shield:599,direction:'SOUTH',lines:['Tukwila']}]);
+  } else if (crossing.marker === 6468) {
     gantry(b,[-116,.06,53.05],1.806,13.79,[
       {shield:90,direction:'EAST',lines:['Spokane']},
       {exit:'10B',lines:['Richards Rd','Factoria Blvd']}
@@ -294,8 +422,9 @@ function trail195(root,{deck,right,left,half}) {
 export function roadBridge(parent, route, crossing) {
   const { s, name, lanes, half, right, left, deck, run, marker, bend } = crossing;
   const frame = trackFrame(parent,route,s), root = bridgeCover(frame);
-  if (marker === 6468) return eastChannel(root,marker);
-  if (marker === 9700) return bearCreek(root,marker);
+  if (marker === 7860) return southBank(root,route,frame,marker);
+  if (marker === 6468) return eastChannel(root,route,frame,marker);
+  if (marker === 9700) return bearCreek(root,route,frame,marker);
   if (marker === 1832) return ne117th(root,crossing);
   if (marker === 785) return trail195(root,crossing);
   if (crossing.plaza) return springStreet(root,crossing);
@@ -358,7 +487,7 @@ export function roadBridge(parent, route, crossing) {
     } else if (marker === 5959 || marker === 6031) {
       // The station district owns N Mercer Way and the SE 27th St
       // frontage, including the roundabout at the north end of 77th.
-      b.box(corner-1.64*k,.03,0,5.7,.106,half*2+.63,paving);
+      b.layer(asphalt).box(corner-1.64*k,.03,0,5.7,.106,half*2+.63,roadColor);
       for (let i=-half+1; i<half; i+=1.17)
         b.box(foot+1.16*k,.157,i,1.91,.023,.54,white);
     } else {

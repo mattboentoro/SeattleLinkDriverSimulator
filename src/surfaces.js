@@ -45,7 +45,9 @@ export function surfaceFinish(material, kind) {
     land: `
       if (vMapUv.x > 0.) {
         vec3 photo = texture2D(map, vMapUv).rgb;
-        float amount = mix(.15, .85, smoothstep(20., 148., vViewPosition.z));
+        // At street scale the aerial is coarser than the road and lot
+        // meshes. Let the surface scans carry the foreground detail.
+        float amount = mix(.09, .85, smoothstep(69., 206., vViewPosition.z));
         float grass = smoothstep(.005,.07, diffuseColor.g - diffuseColor.b);
         float mask = texture2D(detail, sampleAt*.21).g;
         vec4 grassland = sampleCover(vec2(0.,.5), world.xz*.22);
@@ -58,7 +60,7 @@ export function surfaceFinish(material, kind) {
         relief = mix(.007*grain.r,.043*pasture.a+.012*grain.g,grass);
       } else {
         diffuseColor.rgb *= asphaltGrain;
-        relief = grain.r * .005;
+        relief = grain.r * .006;
       }`
   }[kind];
   material.onBeforeCompile = shader => {

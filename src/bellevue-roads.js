@@ -1,11 +1,110 @@
-import { PI, Parts, faces, group, mix } from './gfx.js';
+import { PI, Parts, ease, faces, group, mix } from './gfx.js';
 import { platformAt } from './geography.js';
-import { STREET_Y } from './roads.js';
-import { roadNetwork, stationFrame, trackCoordinates } from './district-roads.js';
-import { bridge, railSteel } from './surfaces.js';
+import { LAKE_BELLEVUE, MID, SOUTH_BELLEVUE, STREET_Y, SURREY_TURN, roadCenter, streetSeam } from './roads.js';
+import { roadHalfWidth, roadNetwork, stationFrame, streetEdge, trackCoordinates } from './district-roads.js';
+import { CURB, LANE, MOUTH, WALK, asphalt, flared, paint, sidewalk } from './pavement.js';
+import { bridge, railSteel, surfaceFinish } from './surfaces.js';
+import { shrub, tree } from './vegetation.js';
 
 const concrete = 0xc3c5be, white = 0xf4f1e8, steel = 0x344e5d;
 const p = (x, z, y = .06) => [x, y, z];
+
+// Each street stops at the outside of the crosswalk. A single paved
+// intersection owns the turns, so no sidewalk or centerline spans a lane.
+function stationJunction(frame, x, y, z, west) {
+  const vertices = [], colors = [];
+  const quad = (a,b,c,d,color) => {
+    vertices.push(...a,...b,...c,...a,...c,...d);
+    colors.push(color,color);
+  };
+  const radius = MOUTH-CURB, width = CURB+LANE;
+  quad([x-width,y,z-CURB],[x-width,y,z+CURB],[x+width,y,z+CURB],[x+width,y,z-CURB],asphalt);
+  const arms = [[1,0,west],[0,1,true],[-1,0,true],[0,-1,true]];
+  for (const [i,[dx,dz,open]] of arms.entries()) {
+    const w = dx ? CURB : width, start = dx ? width : CURB;
+    const at = (u,v) => [x+dx*v-dz*u,y,z+dz*v+dx*u];
+    const rect = (a,b,c,d,color) => quad(at(a,start+c),at(b,start+c),at(b,start+d),at(a,start+d),color);
+    if (!open) {
+      rect(-w-radius,w+radius,0,WALK-CURB,sidewalk);
+      continue;
+    }
+    rect(-w,w,0,.6,asphalt);
+    const stripes = 2*Math.round(w*2);
+    for (let j=0; j<stripes; j++)
+      rect(-w+2*w*j/stripes,-w+2*w*(j+1)/stripes,.6,2.41,j%2 ? paint : asphalt);
+    rect(-w,w,2.41,2.78,asphalt);
+    rect(-w,.42-w,2.78,3.07,asphalt);
+    rect(.42-w,-.17,2.78,3.07,paint);
+    rect(-.17,w,2.78,3.07,asphalt);
+    rect(-w,w,3.07,radius,asphalt);
+    if (!arms[(i+1)%4][2]) continue;
+    const arc = (j,r) => at(w+radius-r*Math.cos(j*PI/16),start+radius-r*Math.sin(j*PI/16));
+    for (let j=0; j<8; j++) {
+      const a = arc(j,radius), c = arc(j+1,radius);
+      vertices.push(...at(w,start),...c,...a);
+      colors.push(asphalt);
+      quad(a,c,arc(j+1,MOUTH-WALK),arc(j,MOUTH-WALK),sidewalk);
+    }
+  }
+  surfaceFinish(faces(frame,vertices,colors).material,'asphalt');
+}
+
+export function southBellevueRoads(frame,route) {
+  const {road,paths,traffic} = roadNetwork(frame), at = trackCoordinates(route,frame);
+  const {center,entries,end} = SOUTH_BELLEVUE;
+  const [[sx,south],[mx,middle],[nx,north]] = entries;
+  const trim = new Parts(frame,bridge,true);
+  const h = .086, street = (u,v) => [u,h,v];
+  for (const [x,z] of entries) stationJunction(frame,x,h,z,z===middle);
+  for (let i=1; i<entries.length; i++) {
+    const [a,b] = entries[i-1], [x,z] = entries[i];
+    const startEdge = u => street(a-u,b+MOUTH), endEdge = u => street(x-u,z-MOUTH);
+    const span = z-b-2*MOUTH;
+    const sweep = Array.from({length:7},(_,j) => street(mix(a,x,ease(j/6)),b+MOUTH+span*j/6));
+    road('Bellevue Way SE',sweep,4,{frontage:true,speed:11,startEdge,endEdge,onSpan(a,c,w) {
+      if (a(0)[2]<b+MOUTH+1 || c(0)[2]>z-MOUTH-1) return;
+      trim.beam(a(0,.056),c(0,.056),.56,.117,0xb4aa91);
+      if (z!==north || Math.abs(a(0)[2]-23.2)<2.5) return;
+      // Pedestrian rail on the bus side of the raised sidewalk.
+      for (const rise of [.48,1.01]) trim.beam(a(w,rise),c(w,rise),.052,.052,0x99a5aa);
+      trim.cyl(...a(w,.51),.046,1.03,steel);
+    }});
+  }
+  // Join the lane samples across the crosswalks. Cars must pass through
+  // the 112th signal rather than respawning on the previous block.
+  for (const [lane,next] of paths.splice(4).entries()) {
+    const first = paths[lane];
+    const [a,b] = lane<2 ? [next.line,first.line] : [first.line,next.line];
+    const start = a.at(-1);
+    const gap = Array.from({length:9},(_,j) => start.map((v,i) => mix(v,b[0][i],(j+1)/10)));
+    first.line = a.concat(gap,b);
+    first.length += 2*MOUTH+next.length;
+  }
+  const entry = x => x-MOUTH-LANE;
+  road('South garage entrance',[street(entry(sx),south),street(-20,south)],2,{frontage:true});
+  road('South Bellevue Station',[street(entry(mx),middle),street(-16,middle)],2,{frontage:true});
+  road('North garage entrance',[street(entry(nx),north),street(-14,north),street(-34,north),
+    street(-44,51),street(-51,43),street(-51,36),street(-47,30.5),street(-40,29)],2,
+    {frontage:true,startEdge:u => street(entry(nx),north-u)});
+
+  // The bus island lies between the arterial and Link. Both halves feed
+  // the transit drive, separate from the south short-stay parking court.
+  road('South Bellevue bus loop',[[14.1,.127,middle+3.65],street(14.1,2),street(14.1,28),
+    street(12.7,36),street(6,42),street(-4,43),street(-9,45),[-10,.127,north-3.65]],1,{marked:false});
+  road('South Bellevue bus bays',[[22.4,.127,middle+3.65],street(22.4,3),street(22.4,21),
+    street(20.6,30),street(15,37),street(6,42)],1,{marked:false});
+  road('Short-term parking',[[14.35,.127,south+3.65],street(14.35,-25),[14.35,.127,middle-3.65]],
+    1,{marked:false});
+
+  // Meet the first complete two-meter cell, including the odd return grid.
+  const marker = streetSeam(route,end);
+  const curb = roadCenter(1)-MID, tie = (u,rise=0) => at(marker,-curb+u,rise);
+  road('Bellevue Way SE north',[street(nx,north+MOUTH),street(nx-1,70),street(20,88),
+    at(6691,-curb,.052),tie(0)],2,{speed:11,frontage:true,
+      startEdge:u => street(nx-flared(u),north+MOUTH),endEdge:tie});
+  trim.finish();
+  return {root:frame,paths,vehicles:traffic(),marker:center};
+}
 
 // East/south frame at the center of Downtown. Only the two outer stations
 // need to follow the slightly different playable curves on a return trip.
@@ -65,19 +164,37 @@ function terrain(root, cutaways, sixth, ground) {
   flush('110th plaza lid');
   for (const [from, to] of [[-286,-9.5],[9.5,67]]) {
     strip([-53,4.4], [-48,4.4], from, to, city);
-    strip([-48,4.4], [41,-12.22], from, to, bank);
-    if (from < 0) flush(null, sixth);
-    else flush('City Hall bank');
+    if (from < 0) {
+      strip([-48,4.4], [41,-12.22], from, -55, bank);
+      strip([-48,4.4], [41,-12.22], -55, to, city);
+      flush(null, sixth);
+    } else {
+      strip([-48,4.4], [41,-12.22], from, to, bank);
+      flush('City Hall bank');
+    }
   }
 }
 
-function eastMainRoads(road, at) {
+function eastMainRoads(road, at, route) {
   const side = (m, x = 20, h = .06) => at(m, x, h);
-  road('112th Ave SE', [side(6852),side(6900),side(6960),side(7004),side(7026,21,1.1),
-    side(7042,24,5.33),p(side(7042,27)[0],114,8.55)], 4, { speed: 11, cover: true });
-  road('111th Ave SE', [side(6856,-33),side(6950,-33),side(7002,-33)], 2);
-  road('110th Pl SE', [side(6856,-76),side(6930,-76),side(7003,-76)], 2);
-  road('SE 2nd St', [side(6971,-100),side(6971,-76),side(6971,-33)], 2);
+  const curb = roadCenter(1)-MID;
+  const arterial = streetEdge(at,streetSeam(route,6856),curb,4);
+  // Reach Main at its curb, not at its center after passing under the
+  // first two lanes. Stop the approach parapets before the intersection.
+  const main = side(7042,27)[0], corner = 114+roadHalfWidth(4);
+  const endEdge = (u,h=0) => p(main+u,corner,8.55+h);
+  road('112th Ave SE', [arterial(0),side(6867,18.2),side(6884),side(6960),side(7004),
+    side(7020,20,1.1),p(main-2,137,4.38),p(main,124.75,8.32),endEdge(0)], 4,
+    {speed:11,cover:true,startEdge:arterial,endEdge,deck:p => p.y>.32 && p.z>124});
+  const residential = { marked:false };
+  const turn = streetEdge(at,streetSeam(route,SURREY_TURN),-curb,2);
+  road('SE 9th St approach',[turn(0),side(6846,-17.7),side(6851,-22),side(6854,-29,.09),
+    side(6854,-33,.09)],2,{marked:false,startEdge:turn});
+  road('111th Ave SE', [side(6854,-33),side(6950,-33),side(7002,-33)], 2, residential);
+  road('110th Pl SE', [side(6854,-76),side(6930,-76),side(7003,-76)], 2, residential);
+  for (const [name,m] of [['SE 2nd St',6971],['SE 4th St',6922],['SE 9th St',6854]])
+    road(name,[side(m,-100,.09),side(m,-76,.09),side(m,-33,.09)],2,residential);
+  road('111th Pl SE',[side(6841,-58,.1),side(6844,-51,.1),side(6854,-33,.1)],2,residential);
   road('Main St', [p(-350,114,8.55),p(-140,114,8.55),p(-102,114,8.55),
     p(-52,114,8.55),p(26,114,2),p(95,114,.95),p(155,114,.16),p(321,114,.16)], 4,
     { speed: 11, deck: p => p.x > -51 && p.x < 157 });
@@ -92,9 +209,36 @@ function downtownRoads(road, b, cross) {
       { speed: 9, cover: name === '110th', deck: () => false });
   }
   road('Transit center', [p(-332,-19,4.72),p(-85,-19,4.72)], 4, { deck: () => false });
+  // Follow the eased street grade, not the straight slope behind the
+  // convention center. Otherwise the curb drops below the carriageway.
+  const walk = new Parts(group(b.parent),bridge,true);
+  let section = 0;
   const sixth = road('NE 6th St', [p(-85,-19,4.72),p(-48,-19,4.72),
     p(-13,-19,-1.46),p(27,-19,-8.9),p(42,-19,-11.64),p(52,-19,-11.64)], 4,
-    { speed: 9, cover: true, deck: () => false });
+    { speed: 9, cover: true, deck: () => false, onSpan(a,c,w) {
+      const x = a(0)[0];
+      if (x < -74 || x > 41) return;
+      for (const side of [-1,1]) {
+        const edge = side*(w+1.16);
+        walk.beam(a(edge,-.44),c(edge,-.44),2.36,1.14,concrete);
+        walk.beam(a(side*w,.128),c(side*w,.128),.21,.065,white);
+        if (section%4===0) {
+          walk.cyl(...a(edge,3.17),.084,6.09,steel);
+          walk.box(...a(edge-side*.56,6.24),.35,.17,1.55,white);
+        }
+      }
+      if (x>-42 && x<35 && section%2) {
+        walk.box(...a(-8.7,.14),1.61,.125,1.13,0x687951);
+        tree(walk,...a(-8.7,.16),4.1+section%3,.54);
+        shrub(walk,...a(-8.71,.43),1.43,.78,.84);
+      }
+      section++;
+    }});
+  sixth.add(walk.parent);
+  walk.finish();
+  // Keep the road and the sloping ground below it when only the end of
+  // a car is behind the retaining wall.
+  sixth.userData.bridge = true;
   road('I-405 South', [p(89,-338,floor),p(90,-112,floor),p(90,45,floor),p(94,174,floor),p(117,315,floor)], 4,
     { speed: 25, oneWay: true });
   road('I-405 North', [p(137,315,floor),p(122,174,floor),p(119,45,floor),p(119,-112,floor),p(118,-338,floor)], 4,
@@ -247,8 +391,19 @@ export function bellevueRoads(root, route) {
   const at = trackCoordinates(route, root);
   const { road, paths, bridges, traffic } = roadNetwork(root);
   const b = new Parts(root,bridge,true), cross = at(7560)[2];
-  eastMainRoads(road, at);
+  eastMainRoads(road, at, route);
   const sixth = downtownRoads(road, b, cross);
+  // The drives on the two sides of Eastrail are separate. One returns
+  // to 116th through the medical lots; the other skirts Lake Bellevue.
+  const [x,,z] = at(7615), curb = roadCenter(1)-MID;
+  const marker = streetSeam(route,LAKE_BELLEVUE);
+  const drive = side => (u,h=0) => at(marker,side*curb+u,h);
+  const west = drive(-1), east = drive(1), [u,,v] = east(0);
+  road('116th access',[p(181,z-121,.11),p(208,z-121,.11),p(x-15,z-121,.11),
+    p(x-6,z-125,.11),at(7750,-curb,.1),west(0)],2,{frontage:true,endEdge:west});
+  road('Lake Bellevue Dr',[p(x+108,-129,.076),p(x+128,z+7,.076),p(x+133,z-19,.076),
+    p(x+133,z-94,.076),p(x+120,z-125,.076),p(x+87,z-141,.076),
+    p(u+20,z-141,.076),p(u+6,v+4,.076),east(0)],2,{frontage:true,endEdge:east});
   b.finish();
   return { paths, bridges, vehicles: traffic(), sixth };
 }

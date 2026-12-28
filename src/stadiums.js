@@ -2,8 +2,10 @@ import * as T from 'three';
 import { PI, Parts, faces, group, panel, random, texture } from './gfx.js';
 import { landmarks, stadiumDistrict } from './geography.js';
 import { MID, STREET_Y, downtownFreeway } from './roads.js';
-import { Buildings, parkedBus, tree } from './scenery.js';
-import { bridge, glazing } from './surfaces.js';
+import { Buildings, tree } from './scenery.js';
+import { depotBus } from './vehicles.js';
+import { asphalt, bridge, glazing } from './surfaces.js';
+import { asphalt as roadColor } from './pavement.js';
 
 const white = 0xf5f7f6, navy = 0x123660, steel = 0x273b40, brick = 0xb7725d;
 const concrete = 0xbcb7ab, shadow = 0x1c2b32;
@@ -512,22 +514,23 @@ function stadiumFrontage(root, b, lots, route, rng) {
   }
   b.box(-619, -.4, 1032, 99, .92, 335, 0x848481);
   b.box(-497, -.4, 1114, 61, .92, 170, 0x828786);
-  b.box(-686, .02, 979.5, 21, .28, 1911, 0x49545e);
+  const roadway = b.layer(asphalt);
+  roadway.box(-686, .02, 979.5, 21, .28, 1911, roadColor);
   b.box(-686, .22, 979.5, .54, .13, 1911, 0xe0b355);
   for (const k of [-1, 1]) {
     b.box(-686 + k * 11.5, .23, 979.5, 1.9, .42, 1911, concrete);
     for (let z = 24; z < 1935; z += 24) b.box(-686 + k * 5.2, .22, z, .39, .12, 8, white);
   }
   const east = roadX - 53;
-  b.box((-686 + east) / 2, .31, 845, east + 686, .34, 16, 0x505d66);
+  roadway.box((-686 + east) / 2, .31, 845, east + 686, .34, 16, roadColor);
   b.box((-686 + east) / 2, .52, 845, east + 686, .15, .47, 0xe7bc65);
-  b.beam([-749, 4.23, 844], [-686, .3, 845], 16, .49, 0x6b7379);
+  roadway.beam([-749, 4.23, 844], [-686, .3, 845], 16, .49, roadColor);
   // The busway and the tracks jog west together around the Metro shops.
   const alignment = [[-540, 845], [-540, 1100], [-557, 1250], [-557, 1482]];
   for (let i = 1; i < alignment.length; i++) {
     const [x, z] = alignment[i - 1], [u, v] = alignment[i];
     const strip = (dx, y, w, h, color) => b.beam([x + dx, y, z], [u + dx, y, v], w, h, color);
-    strip(-17, .02, 11, .28, 0x49545e);
+    roadway.beam([x-17,.02,z],[u-17,.02,v],11,.28,roadColor);
     strip(-17, .22, .54, .13, 0xe0b355);
     for (const k of [-1, 1]) {
       strip(-17 + 6.5 * k, .23, 1.9, .42, concrete);
@@ -542,7 +545,10 @@ function stadiumFrontage(root, b, lots, route, rng) {
   b.box(-540, 5.6, 987, 5.55, .45, 114, 0xa44a43);
   for (let i = 0; i < 14; i++) {
     const x = -659 + 5.4 * i;
-    for (const z of [945, 972, 1136]) if (rng() > .19) parkedBus(b, x, .11, z, 0, i % 2);
+    for (const [row,z] of [945,972,1136].entries()) {
+      b.box(x-2.7,.074,z,.17,.02,14.1,white);
+      if (rng() > .19) depotBus(b,x,.064,z,row === 1 ? 0 : PI,1701+row*14+i);
+    }
   }
   for (let z = 580; z < 1430; z += 16) {
     if (Math.abs(z - 845) < 23 || Math.abs(z - 1080) < 17) continue;
@@ -555,7 +561,7 @@ function stadiumFrontage(root, b, lots, route, rng) {
   }
   for (let i = 0; i < 9; i++) {
     const z = 1068 + i * 14;
-    if (Math.abs(z - 1161) > 16) parkedBus(b, -503, .12, z, PI / 2, i % 3);
+    if (Math.abs(z - 1161) > 16) depotBus(b,-503,.064,z,PI/2,1760+i);
     b.box(-625, .21, z, 58, .19, .31, 0xfde3af);
   }
 }

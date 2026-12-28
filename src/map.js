@@ -20,6 +20,54 @@ const line = (ctx, pts) => {
   for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
 };
 
+// The close-up map and the 3D blocks use the same OSM features. Keep the
+// map in full-size meters, and only build paths for tiles in the viewport.
+const neighborhoodPaths = new WeakMap();
+const neighborhoodZoom = .15;
+function drawNeighborhoods(c, scale, [cx,cz], w, h) {
+  const { size, tiles } = basemap.stationBlocks;
+  const reachX = w/(2*scale)+size, reachZ = h/(2*scale)+size;
+  const visible = [];
+  for (const tile of tiles) {
+    const [col,row,roads,blocks,homes] = tile, x = col*size, z = row*size;
+    if (Math.abs(x+size/2-cx)>reachX || Math.abs(z+size/2-cz)>reachZ) continue;
+    let paths = neighborhoodPaths.get(tile);
+    if (!paths) {
+      paths = Array.from({length:8},() => new Path2D());
+      for (const [kind,u,v,a,b] of roads) {
+        paths[kind].moveTo(x+u,z+v);
+        paths[kind].lineTo(x+a,z+b);
+      }
+      const buildings = paths[0];
+      for (const lots of [blocks,homes]) for (const [u,v,width,depth,angle,,,,ring] of lots) {
+        if (ring) {
+          buildings.moveTo(x+u+ring[0],z+v+ring[1]);
+          for (let j=2; j<ring.length; j+=2) buildings.lineTo(x+u+ring[j],z+v+ring[j+1]);
+        } else {
+          const a = angle*Math.PI/180, cos = Math.cos(a), sin = Math.sin(a);
+          for (const [i,k] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+            const dx = i*width/2, dz = k*depth/2;
+            const px = x+u+dx*cos+dz*sin, pz = z+v-dx*sin+dz*cos;
+            if (i===-1 && k===-1) buildings.moveTo(px,pz);
+            else buildings.lineTo(px,pz);
+          }
+        }
+        buildings.closePath();
+      }
+      neighborhoodPaths.set(tile,paths);
+    }
+    visible.push(paths);
+  }
+  c.fillStyle = '#526e7b';
+  for (const paths of visible) c.fill(paths[0]);
+  for (const [kind,width,color] of [[6,1.8,'#6c9986'],[5,3.1,'#5b7479'],[1,6,'#637d84'],
+    [2,9,'#739198'],[3,12,'#7d979e'],[7,6,'#7d979e'],[4,15,'#91a3a3']]) {
+    c.strokeStyle = color;
+    c.lineWidth = Math.max(.7/scale,width);
+    for (const paths of visible) c.stroke(paths[kind]);
+  }
+}
+
 function drawBellevue(c, scale, stroke) {
   const d = basemap.bellevueDistrict;
   const shape = (points, fill) => {
@@ -47,12 +95,16 @@ function drawBellevue(c, scale, stroke) {
       c.fillRect(x - w / 2, z - h / 2, w, h);
     }
   }
-  c.fillStyle = '#51727b';
-  for (const [x, ...row] of d.homes) for (const z of row) c.fillRect(x - 7, z - 9, 14, 18);
+  if (scale <= neighborhoodZoom) {
+    c.fillStyle = '#51727b';
+    for (const [x, ...row] of d.homes) for (const z of row) c.fillRect(x - 7, z - 9, 14, 18);
+  }
   shape(d.cityHall, '#b47962');
   shape(d.meydenbauer, '#af9b7a');
   shape(d.plaza, '#9abbbe');
   if (scale > .17) {
+    shape(d.southGarage,'#89a6b7');
+    shape(d.garagePond,'#0b293e');
     for (const side of [-1, 1]) {
       stroke([[9685 + 8 * side,-883],[9679 + 8 * side,-991]], '#b7d9e0', 5 * scale);
       stroke([[9567,-1694 + 8 * side],[9683,-1694 + 8 * side]], '#b7d9e0', 5 * scale);
@@ -203,6 +255,7 @@ export class RailMap {
   }
   focusStop(stop) {
     if (stop.code === 53 || stop.code === 54) this.focusDistrict();
+    else if (stop.name === 'South Bellevue') this.focus(stop.xy, Math.min(this.w/1180,this.h/1060,.48));
     else if (bellevueStop(this.route, stop)) this.focusBellevue(stop.xy);
     else if (this.route.line === 1 && stop.code >= 63 && stop.code <= 65) {
       const [x, y] = stop.xy;
@@ -330,6 +383,7 @@ export class RailMap {
     c.strokeStyle = '#506b74';
     c.lineWidth = Math.min(4.2, 1 + 19 * scale) / scale;
     c.stroke(this.roads[2]);
+    if (scale > neighborhoodZoom) drawNeighborhoods(c,scale,this.center,w,h);
     const stroke = (pts, col, width) => {
       c.beginPath();
       line(c, pts);
@@ -437,6 +491,8 @@ export class RailMap {
     for (const dot of dots) if (!main.includes(dot)) stationLabel(dot);
     if (route.line === 2 && scale > .1) {
       for (const [name, x, z] of [['Lake Bellevue',10398,-2230],
+        ['Bellevue Way SE',9727,1650],['112th Ave SE',9678,1710],['SE 27th Pl',9548,1546],
+        ['South Bellevue Garage',9785,1500],['Mercer Slough Nature Park',10031,1440],
         ['Overlake',9995,-2210],['Isan Park',9618,-1072],['Eastrail',10220,-1820],
         ['Meydenbauer Center',9627,-1773],['Transit Center',9381,-1729],
         ['NE 8th St',10030,-1926],['Main St',9420,-1124],['112th Ave SE',9730,-773],
@@ -445,7 +501,7 @@ export class RailMap {
         ['Lincoln Center',9945,-1631],['Whole Foods',10179,-2027],
         ['NE 4th St',9320,-1530],['110th Ave NE',9496,-1270]]) {
         label(name, ...this.xy([x,z]), name === 'Eastrail' ? '#91e4b6' : '#bad8df', 10.4,
-          name === 'Meydenbauer Center' ? 1 : 0);
+          name === 'Meydenbauer Center' || name === 'South Bellevue Garage' ? 1 : 0);
       }
       if (scale > .23) for (const [x, z, , , , , name] of basemap.bellevueDistrict.towers) {
         if (name) label(name, ...this.xy([x,z]), '#daebf5', 10, name === 'The Bravern' ? 1 : -1);

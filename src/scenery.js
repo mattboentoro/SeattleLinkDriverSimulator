@@ -5,10 +5,10 @@ import { skyDome } from './daylight.js';
 import { masonry as concrete, ballast, glazing, railSteel, siding, surfaceFinish } from './surfaces.js';
 import { vehicle } from './vehicles.js';
 import { lake } from './water.js';
-import { fir, shrub, stone, tree } from './vegetation.js';
-import { MID, WATER_Y, expressway } from './roads.js';
+import { fir, shrub, stone, tree, woodland } from './vegetation.js';
+import { BANK_Y, MID, WATER_Y, expressway } from './roads.js';
 export { fir, tree } from './vegetation.js';
-export { bus as parkedBus } from './vehicles.js';
+export { depotBus as parkedBus } from './vehicles.js';
 
 // Small, north-aligned relief inside the sky dome. The two ridges move by
 // the same geographic offset as the observer, not by the compressed track.
@@ -204,6 +204,31 @@ export function lakeCrossing(parent, route, span, overpasses = []) {
   return {root,start,end};
 }
 
+export function riverBend(parent, {s,marker,path}, overpasses) {
+  const root = group(parent), b = new Parts(root,concrete);
+  const rng = random(marker);
+  const sides = [-1,1].map(k => path.map(([x,z,w],i) => {
+    const [ax,az] = path[Math.max(0,i-1)], [cx,cz] = path[Math.min(i+1,path.length-1)];
+    const r = k*w/Math.hypot(cx-ax,cz-az);
+    return [x+(cz-az)*r,z-(cx-ax)*r];
+  }));
+  lake(root,[...sides[0],...sides[1].slice().reverse()],BANK_Y);
+  for (const side of sides) for (let i=1; i<side.length; i++) {
+    const [a,c] = side[i-1], [u,v] = side[i];
+    const n = Math.ceil(Math.hypot(u-a,v-c)/4.6);
+    b.beam([a,BANK_Y,c],[u,BANK_Y,v],1.41,.4,0x798061);
+    for (let j=0; j<n; j++) {
+      const x = mix(a,u,j/n), z = mix(c,v,j/n);
+      if (overpasses.some(o => o.occupies(x,z,4))) continue;
+      stone(b,x,BANK_Y,z,.82+rng(),rng());
+      shrub(b,x,BANK_Y+.74,z,3.1,1.8+rng(),3.78,rng()<.21);
+      if (rng()<.73) woodland(b,x,BANK_Y,z,6+10*rng(),rng()<.31,rng());
+    }
+  }
+  b.finish();
+  return {root,start:s-400,end:s+400};
+}
+
 function masonryFacade() {
   const map = keep(texture(384, 768, (c, w, h) => {
     const rng = random(88);
@@ -236,7 +261,8 @@ function masonryFacade() {
   return keep(new T.MeshLambertMaterial({ map }));
 }
 let masonry;
-const gable = keep(new T.ExtrudeGeometry(new T.Shape([
+export const hip = keep(new T.ConeGeometry(Math.SQRT1_2,1,4).rotateY(PI/4));
+export const gable = keep(new T.ExtrudeGeometry(new T.Shape([
   new T.Vector2(-.5,0),new T.Vector2(.5,0),new T.Vector2(0,1)
 ]),{depth:1,bevelEnabled:false}).translate(0,0,-.5));
 
@@ -260,7 +286,7 @@ export class Buildings {
       this.trim.box(x,y+h*.85,z+k*d*.51,w*1.026,.4,d*.035,0x8a9699);
     }
   }
-  lowRise(x, y, z, angle, width, length, floors, office, seed, roof) {
+  lowRise(x, y, z, angle, width, length, floors, office, seed, roof, roofColor = 0xb4bdc0) {
     // Model each floor, rather than shrinking a high-rise texture with
     // dozens of rows of windows onto a neighborhood-scale building.
     const b = this.trim;
@@ -315,7 +341,7 @@ export class Buildings {
       }
     }
     b.box(0, height + .12, 0, width + .55, .34, length + .61, frame);
-    b.box(0, height + .33, 0, width - .56, .14, length - .56, 0xb4bdc0);
+    b.box(0, height + .33, 0, width - .56, .14, length - .56, roofColor);
     b.box(width * .18, height + .84, length * -.23, width * .24, .95, length * .23, 0x879798);
     for (const k of [-1,1]) {
       if (width>10) b.cyl(width*(.18+k*.061),height+1.34,length*-.23,.45,.079,0x333e45);
@@ -324,28 +350,32 @@ export class Buildings {
     }
     b.transform = null;
   }
-  house(x, y, z, angle, roof, seed) {
+  house(x, y, z, angle, roof, seed, roofColor = [0x484d50,0x625953,0x344354,0x564542][Math.floor(4*seed)], kind = 1) {
     const b = this.trim;
     const color = [0xc0c9bc, 0xe5d3af, 0x97b1bc, 0xc3b09d, 0x8199a2][Math.floor(seed * 5)];
     const width = 8.4 + seed * 2, length = 11.3;
-    const peak = Math.min(1.95, roof * .34), eaves = roof - peak;
+    const peak = kind ? Math.min(1.95, roof * .34) : 0, eaves = roof - peak;
     const levels = roof > 6.35 ? 2 : 1;
     const slope = Math.atan2(peak, width / 2);
     b.transform = new T.Matrix4().makeRotationY(angle).setPosition(x, y, z);
     const clapboard = b.layer(siding), windows = b.layer(glazing);
     clapboard.box(0, eaves / 2, 0, width, eaves, length, color);
-    clapboard.add(gable,0,eaves,0,width,peak,length,color);
     b.box(0,.146,0,width+.14,.31,length+.19,0x86847c);
-    b.box(0,roof+.11,0,.31,.14,length+.85,0x434748);
+    if (kind===1) {
+      clapboard.add(gable,0,eaves,0,width,peak,length,color);
+      b.box(0,roof+.11,0,.31,.14,length+.85,0x434748);
+    } else {
+      b.box(0,eaves,0,width+.54,.19,length+.8,kind ? 0xe2ddcd : roofColor);
+      if (kind) b.add(hip,0,eaves+peak/2,0,width+.6,peak,length+.84,roofColor);
+    }
     if (seed>.42) {
       b.box(1.54,roof-.22,2.48,.65,2.12,.75,0x905644);
       b.box(1.54,roof+.85,2.48,.77,.18,.87,0xb8b0a3);
     }
-    const roofColor = [0x484d50,0x625953,0x344354,0x564542][Math.floor(4*seed)];
     for (const side of [-1, 1]) {
       const eave = side*(width/2+.23);
-      b.box(side * width / 4, eaves + peak / 2, 0, Math.hypot(width / 2, peak) + .56, .26,
-        length + .78, roofColor, 0, 0, -side * slope);
+      if (kind===1) b.box(side * width / 4, eaves + peak / 2, 0, Math.hypot(width / 2, peak) + .56,
+        .26, length + .78, roofColor, 0, 0, -side * slope);
       b.box(eave,eaves-.15,0,.14,.205,length+.8,0xe2ddcd);
       b.box(side*(width/2+.052),eaves*.5,length*.47,.107,eaves,.11,0x747c7c);
       b.box(side * (width / 2 + .07), 1.05, 0, .19, 2.1, 1.04, 0x915a45);
@@ -378,7 +408,8 @@ export class Buildings {
       b.box(i * 4.88, height / 2, 0, .47, height, 21.56, 0x99a7af);
       b.box(0, height / 2, i * 5.29, 19.84, height, .44, 0xb9c4c4);
     }
-    b.box(6.9, height / 2, -9.27, 4.17, height + 2.16, 4.56, 0x688497);
+    // A separately fitted parking deck spans the top of this shaft.
+    b.box(6.9, height / 2, -9.27, 4.17, roofParking ? height + 2.16 : height, 4.56, 0x688497);
     b.layer(glazing).box(6.9,height*.5,-11.6,3.67,height+.89,.16,0x43657b);
     if (roofParking) for (const side of [-1,1]) for (let i=0;i<5;i++)
       vehicle(b,[side*5.81,height+.359,4*i-7],side*PI/2,i+6,false,0,.92);

@@ -7,6 +7,7 @@ import { junction } from './junction.js';
 import { LENGTH } from './train.js';
 import { buildAirport } from './airport.js';
 import { buildBellevue } from './bellevue.js';
+import { hasPlantCutaway } from './vegetation.js';
 
 const sightline = new Raycaster();
 
@@ -89,8 +90,11 @@ export class Landscape {
     };
     // Leave the far platform roof in place. An obstruction can be a single
     // lift shaft or apartment block as well as an entire road deck.
+    // The vegetation shader already clears individual plants. A hit on
+    // a transparent leaf card must not cut away the entire street.
+    const obstructs = part => sightline.intersectObject(part).some(hit => !hasPlantCutaway(hit.object));
     const hide = part => {
-      if (part.visible && sightline.intersectObject(part).length) part.visible = false;
+      if (part.visible && obstructs(part)) part.visible = false;
     };
     for (const offset of mode === 1 ? [LENGTH-4] : [1,8.2,LENGTH-7]) {
       aim(offset);
@@ -113,7 +117,7 @@ export class Landscape {
     }
     if (mode !== 3 || !this.sodo?.visible) return;
     aim(8.2);
-    for (const part of this.cutaways) part.visible = !sightline.intersectObject(part).length;
+    for (const part of this.cutaways) part.visible = !obstructs(part);
     // At either end of the garage the center ray can miss a wall that
     // still covers one of the two cars.
     if (this.garage?.visible) {
@@ -153,7 +157,7 @@ export class Landscape {
       this.bellevue.skyline.visible = !underground;
       for (const part of this.bellevue.cutaways) part.visible = true;
     }
-    const sea = southLine && at > Math.min(7720,8184-orbitRange) && at < Math.max(9690,9232+orbitRange);
+    const sea = southLine && at > Math.min(7420,7710-orbitRange) && at < Math.max(9690,9232+orbitRange);
     if (sea && !this.airport) this.airport = buildAirport(this.root, d.route, this.ground);
     if (this.airport) this.airport.root.visible = sea;
     if (sea) {

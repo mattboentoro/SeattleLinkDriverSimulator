@@ -86,6 +86,7 @@ export function woodland(b,x,y,z,h,conifer,seed) {
 }
 const wood = keep(new T.MeshLambertMaterial());
 wood.onBeforeCompile = cutaway;
+export const hasPlantCutaway = mesh => mesh.material === crown || mesh.material === wood;
 const trunk = keep(new T.CylinderGeometry(.008,.038,.53,7).translate(0,.26,0));
 const fork = keep(mergeGeometries([trunk,...[-1,1].map(k =>
   new T.CylinderGeometry(.008,.022,.33,6).rotateZ(k*.77).translate(-k*.113,.338,0))]));
