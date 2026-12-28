@@ -17,6 +17,45 @@ function serve(d) {
   assert.equal(d.doors, 'closed');
 }
 
+test('opposing Link trains serve every platform two minutes apart in either direction', () => {
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse), d = new Drive(route, 0, { training: reverse });
+    const arrivals = route.stops.map(() => []);
+    const openDoors = () => new Map(d.opposingTrains.filter(t => t.slide === 1).map(t => [t.s, t.side]));
+    let previous = openDoors();
+    for (let second = 1; second <= 240; second++) {
+      run(d, 1);
+      const open = openDoors();
+      for (const [i, stop] of route.stops.entries()) {
+        const mark = stop.s - 48;
+        if (!open.has(mark) || previous.has(mark)) continue;
+        assert.equal(open.get(mark), stop.side, stop.name);
+        arrivals[i].push(second);
+      }
+      previous = open;
+    }
+    for (const [i, times] of arrivals.entries()) {
+      assert.equal(times.length, 2, route.stops[i].name);
+      assert.equal(times[1] - times[0], 120, route.stops[i].name);
+    }
+  }
+});
+
+test('an opposing train approaches a mid-route start, dwells and leaves independently of the driver', () => {
+  const route = makeRoute(2, true), index = route.stops.findIndex(s => s.name === 'South Bellevue');
+  const waiting = new Drive(route, index), moving = new Drive(route, index, { training: true });
+  const near = () => waiting.opposingTrains.find(t => Math.abs(t.s - waiting.s) < 150);
+  assert.ok(near().s > waiting.s);
+  run(waiting, 18);
+  assert.deepEqual(near(), { s: waiting.s - 48, side: waiting.stop.side, slide: 1 });
+  run(waiting, 12);
+  assert.ok(near().s < waiting.s - 48);
+  assert.equal(near().slide, 0);
+  run(moving, 30, true);
+  assert.ok(moving.s > waiting.s + 100);
+  assert.deepEqual(moving.opposingTrains, waiting.opposingTrains);
+});
+
 test('interlocks hold the train and the service reward is paid once, after sealing', () => {
   const d = new Drive(makeRoute(1));
   d.toggleDoors();

@@ -275,7 +275,8 @@ export function crossingBus(parts, s, time) {
   if (time > 5) return;
   // The nose points across the track toward +X. Pitch about the coach
   // origin rather than lowering both axles when only one leaves the rails.
-  const x = 3*time*time, [front, rear] = busAxles;
+  // Block the driver's track without fouling the opposing train's path.
+  const x = 1.5 + 3*time*time, [front, rear] = busAxles;
   const a = crossingHeight(x-front), b = crossingHeight(x-rear);
   const y = mix(a,b,-front/(rear-front));
   const grade = Math.atan2(a-b,rear-front);

@@ -119,7 +119,7 @@ export class View {
     if (!this.hero) this.hero = titleScene(this.scene);
     this.changeTrain(route);
     this.train.dashboard.visible = false;
-    this.train.move(0, 0, 1, true);
+    this.train.straighten();
     this.sky.visible = true;
     this.ranges.visible = false;
     this.scene.fog = new T.Fog(0xc9d7df, 38, 342);
@@ -163,7 +163,7 @@ export class View {
     setTrack(route);
     this.changeTrain(route);
     this.playRoot = group(this.scene);
-    this.world = new World(this.playRoot, route, this.aerial);
+    this.world = new World(this.playRoot, route, this.aerial, this.marks);
     this.riders = new Riders(this.playRoot, this.train);
     this.scene.fog = new T.Fog(0xc6dfef, 81, 390);
     this.setCamera(0);

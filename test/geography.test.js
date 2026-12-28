@@ -11,7 +11,7 @@ import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../sr
 import { airportPlatform, SEA_WALK } from '../src/airport-stations.js';
 import { bellevueFrame, bellevueRoads, bellevueStructures, southBellevueRoads } from '../src/bellevue-roads.js';
 import { bellevuePlatform, bellevuePortal } from '../src/bellevue-stations.js';
-import { cabPanels, doorCenters, sidePanel } from '../src/carbody.js';
+import { HALF, cabPanels, doorCenters, opposingTrack, sidePanel } from '../src/carbody.js';
 import { MetroGround } from '../src/metro.js';
 import { StationBlocks, frontagePlot, southBellevueBlocks } from '../src/blocks.js';
 import { asphalt, gold, paint } from '../src/pavement.js';
@@ -61,6 +61,25 @@ test('the raked Link cab meets continuous painted headers without filling the sl
   }
   dispose(cab);
   brow.dispose();
+});
+
+test('opposing cars face back along the other rail and stay coupled through bends and grades', () => {
+  const front = new Group(), rear = new Group();
+  const facing = new Vector3(), along = new Vector3(), rail = new Vector3();
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse), place = opposingTrack(route);
+    for (let s = -48; s <= route.stops.at(-1).s; s += 17) {
+      place(front, s, 0, false);
+      place(rear, s, HALF, true);
+      rail.set(...route.geo.track.point(s, OTHER, route.height(s)));
+      assert.ok(front.position.distanceTo(rail) < .001);
+      along.subVectors(front.position, rear.position);
+      assert.ok(Math.abs(along.length() - HALF) < .05);
+      along.normalize();
+      assert.ok(facing.set(0, 0, -1).applyQuaternion(front.quaternion).dot(along) > .99);
+      assert.ok(facing.set(0, 0, -1).applyQuaternion(rear.quaternion).dot(along) < -.99);
+    }
+  }
 });
 
 test('station anchors survive distance compression and route reversal', () => {
@@ -275,6 +294,7 @@ test('the Metro coach rolls off the raised crossing on both axles and clears Lin
       assert.ok(Math.abs(contacts.max.z - contacts.min.z - 7.2) < .02, 'XE40 wheelbase');
       geometry.computeBoundingBox();
       const bounds = geometry.boundingBox.clone().applyMatrix4(matrix.premultiply(local));
+      assert.ok(bounds.min.x > OTHER + 1.5, 'Rear bumper fouls the opposing track');
       if (!time) assert.ok(bounds.min.x < -1.5 && bounds.max.x > 1.5);
       if (time >= 1.7) assert.ok(bounds.min.x > 1.7, 'Rear bumper still fouls the train');
     }

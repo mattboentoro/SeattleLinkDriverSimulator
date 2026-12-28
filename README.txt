@@ -13,6 +13,11 @@ Station nameboards display the serving lines and local stop number. Hanging
 signs point to destinations. The orange 2 marks the two-car stopping area,
 not the route number. Green dots beside the rails mark the stop zone.
 
+On both lines, a Link train arrives on the opposite track every two
+minutes of simulation time. The first arrival at your starting station
+is about 15 seconds into the run. Trains stop and open their platform-side
+doors in both passenger service and training. Pausing also stops their clock.
+
 Exploring the stations
 In Orbit (4), zoom out and drag around the train to follow a bridge to
 both landings. At Northgate, follow the John Lewis Memorial Bridge toward

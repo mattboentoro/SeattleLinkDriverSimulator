@@ -7,6 +7,22 @@ const POWER_SECONDS = 4, BRAKE_SECONDS = 6;
 const DRAG = .038, BRAKE_FORCE = 2.1, BRAKE_RATE = BRAKE_FORCE / BRAKE_SECONDS;
 export const JOLT_LEVEL = .8;
 const JOLT_SPEED = 2, RELEASE_CUE = .6;
+const HEADWAY = 120, DWELL = 10, FIRST_ARRIVAL = 15;
+const TERMINAL_SPEED = 25 / MPH;
+
+function opposingTimetable({ stops, legs }) {
+  const calls = [];
+  let arrival = 0;
+  for (let i = stops.length - 1; i >= 0; i--) {
+    const { s, side } = stops[i], leg = legs[i - 1];
+    // Accelerate and brake at 1 m/s^2, cruising only if the leg is long enough.
+    const speed = leg ? Math.min(leg.limit / MPH, Math.sqrt(leg.length)) : TERMINAL_SPEED;
+    // The two stopping marks are 24 m either side of the platform midpoint.
+    calls.push({ s: s - 48, side, arrival, departure: arrival + DWELL, speed });
+    if (leg) arrival += DWELL + leg.length / speed + speed;
+  }
+  return calls;
+}
 
 function risksJolt(v, level, goal = 0) {
   const seconds = (JOLT_LEVEL - level) * BRAKE_SECONDS;
@@ -53,6 +69,7 @@ export class Drive {
     this.route = route;
     this.training = training;
     this.origin = this.next = origin;
+    this.opposingStops = opposingTimetable(route);
     this.results = route.stops.map((_, i) => i < origin ? 'before' : 'next');
     this.state = 'driving';
     this.derailed = false;
@@ -76,6 +93,33 @@ export class Drive {
     this.red = !!this.leg?.hazard;
     this.approachCalled = this.next === this.origin;
     this.departureCalled = false;
+  }
+
+  get opposingTrains() {
+    // The first train is already approaching the chosen start. Thereafter
+    // only the simulation clock advances the service, not the player's speed.
+    const calls = this.opposingStops;
+    const first = calls.at(-1 - this.origin).arrival;
+    const phase = (this.time + first + HEADWAY - FIRST_ARRIVAL) % HEADWAY;
+    const trains = [];
+    let i = 0;
+    // Include the approach and run-out beyond the terminal platforms.
+    for (let t = phase - HEADWAY; t < calls.at(-1).arrival + HEADWAY; t += HEADWAY) {
+      while (i < calls.length && calls[i].arrival <= t) i++;
+      const from = calls[i - 1], to = calls[i];
+      const elapsed = from ? t - from.departure : Infinity;
+      if (elapsed < 0) {
+        const slide = Math.min(1, (t - from.arrival) / 1.1, -elapsed / 1.1);
+        trains.push({ s: from.s, side: from.side, slide });
+      } else {
+        const remaining = to ? to.arrival - t : Infinity;
+        const dt = Math.min(elapsed, remaining), speed = from?.speed ?? TERMINAL_SPEED;
+        const distance = dt < speed ? dt * dt / 2 : speed * (dt - speed / 2);
+        const s = elapsed < remaining ? from.s - distance : to.s + distance;
+        trains.push({ s, side: 0, slide: 0 });
+      }
+    }
+    return trains;
   }
 
   get stop() { return this.route.stops[this.next]; }

@@ -1,8 +1,38 @@
 import * as T from 'three';
 import { PI, ease } from './gfx.js';
+import { OTHER } from './roads.js';
 
 export const HALF = 12.6;
 export const doorCenters = [3.55, 10.44];
+
+// Use the rails in the active scene, not a separately smoothed reverse route.
+// The outer track is longer on a bend. Measure offsets along it so the
+// articulations and couplers stay together through curves and grades.
+export function opposingTrack(route) {
+  const { track } = route.geo, end = route.stops.at(-1).s;
+  const rail = s => track.point(s, OTHER, route.height(s));
+  const distance = new Float64Array(end + 1);
+  const a = new T.Vector3(...rail(0)), b = new T.Vector3();
+  for (let i = 1; i <= end; i++) {
+    b.set(...rail(i));
+    distance[i] = distance[i - 1] + a.distanceTo(b);
+    a.copy(b);
+  }
+  const index = s => T.MathUtils.clamp(Math.floor(s), 0, end - 1);
+  return (obj, s, offset, rear) => {
+    const start = index(s);
+    const target = distance[start] + (s - start) * (distance[start + 1] - distance[start]) + offset;
+    let i = index(s + offset);
+    while (i > 0 && distance[i] > target) i--;
+    while (i < end - 1 && distance[i + 1] < target) i++;
+    const at = i + (target - distance[i]) / (distance[i + 1] - distance[i]);
+    a.set(...rail(at - 6));
+    b.set(...rail(at + 6)).sub(a);
+    const pitch = Math.atan2(b.y, Math.hypot(b.x, b.z));
+    obj.position.set(...rail(at));
+    obj.rotation.set(rear ? pitch : -pitch, track.yaw(at) + (rear ? 0 : PI), 0, 'YXZ');
+  };
+}
 
 // The cab glass leans back from the belt line. Both sides meet the nose
 // along the same raked seam, even at the curved transition into the roof.

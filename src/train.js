@@ -2,7 +2,8 @@ import * as T from 'three';
 import { PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, random, texture, unlit, yaw } from './gfx.js';
 import { reflective } from './daylight.js';
 import { PassengerInfo, passengerCabin } from './interior.js';
-import { HALF, cabPanels, doorCenters, sidePanel } from './carbody.js';
+import { HALF, cabPanels, doorCenters, opposingTrack, sidePanel } from './carbody.js';
+import { makeRoute } from './routes.js';
 
 const CAR = 25.85, COUPLER = .68;
 const carDoors = [...doorCenters, ...doorCenters.map(z => CAR - z).reverse()];
@@ -295,7 +296,8 @@ function equipment(b) {
   b.box(0, 5.5, 11.3, 1.85, .082, .17, rubber);
 }
 
-function buildHalf(route, info, sideDisplay, marks) {
+function buildHalf(route, info, marks) {
+  const sideDisplay = new T.MeshBasicMaterial({ map: texture(768, 112, c => led(c, route, 0, 0, 768, 112)) });
   const body = new T.Group();
   const b = new Parts(body, lit, true), lights = new Parts(body, unlit);
   nose(body, route, marks);
@@ -392,13 +394,18 @@ function bellows(parent) {
   b.finish();
 }
 
+function runningPosition(obj, s, offset, rear) {
+  const at = s - offset;
+  obj.position.set(...point(at));
+  obj.rotation.set(pitch(at) * (rear ? -1 : 1), yaw(at) + (rear ? PI : 0), 0, 'YXZ');
+}
+
 export class Train {
-  constructor(parent, route, marks) {
+  constructor(parent, route, marks, source) {
     this.root = group(parent);
     this.route = route;
-    const side = new T.MeshBasicMaterial({ map: texture(768, 112, c => led(c, route, 0, 0, 768, 112)) });
-    this.info = new PassengerInfo(route);
-    const template = buildHalf(route, this.info, side, marks);
+    this.info = source?.info ?? new PassengerInfo(route);
+    const template = source ? source.cab.clone() : buildHalf(route, this.info, marks);
     this.segments = [];
     this.joints = [];
     for (let unit = 0; unit < 2; unit++) {
@@ -426,30 +433,45 @@ export class Train {
           this.cab = body;
           this.dashboard = dashboard;
         }
-        this.segments.push({ pivot, rear, leaves, offset: base + (rear ? CAR - HALF / 2 : HALF / 2) });
+        const cabin = body.getObjectByName('Passenger cabin');
+        this.segments.push({ pivot, rear, leaves, cabin, offset: base + (rear ? CAR - HALF / 2 : HALF / 2) });
       }
     }
-    this.move(0, 0, 1, true);
+    this.straighten();
   }
 
-  move(s, slide, platformSide, straight = false) {
-    const position = (obj, offset, rear = false) => {
-      const at = s - offset;
-      const direction = rear ? PI : 0;
-      if (straight) {
-        obj.rotation.set(0, direction, 0);
-        obj.position.set(0, 0, offset);
-      } else {
-        obj.position.set(...point(at));
-        obj.rotation.set(pitch(at) * (rear ? -1 : 1), yaw(at) + direction, 0, 'YXZ');
-      }
-    };
+  straighten() {
+    this.move(0, 0, 1, (obj, s, offset, rear) => {
+      obj.rotation.set(0, rear ? PI : 0, 0);
+      obj.position.set(0, 0, offset);
+    });
+  }
+
+  move(s, slide, platformSide, position = runningPosition) {
     for (const { pivot, rear, leaves, offset } of this.segments) {
-      position(pivot, offset, rear);
+      position(pivot, s, offset, rear);
       for (const { obj, dir, side } of leaves) {
         obj.position.z = platformSide === side ? dir * .734 * ease(slide) : 0;
       }
     }
-    for (const { obj, offset } of this.joints) position(obj, offset);
+    for (const { obj, offset } of this.joints) position(obj, s, offset, false);
   }
+}
+
+export function opposingTraffic(parent, route, marks) {
+  const service = makeRoute(route.line, !route.reverse);
+  const position = opposingTrack(route), pool = [];
+  return (d, start, end) => {
+    let count = 0;
+    for (const { s, side, slide } of d.opposingTrains) {
+      if (s < start || s + LENGTH > end) continue;
+      // Pool only trains on the streamed track and share their livery and signs.
+      const train = pool[count] ??= new Train(parent, service, marks, pool[0]);
+      count++;
+      train.root.visible = true;
+      train.move(s, slide, side, position);
+      for (const { cabin } of train.segments) cabin.visible = Math.abs(s - d.s) < 160;
+    }
+    for (; count < pool.length; count++) pool[count].root.visible = false;
+  };
 }

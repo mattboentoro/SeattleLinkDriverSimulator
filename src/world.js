@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { SIGNAL_HOLD, ZONE } from './drive.js';
 import { terrainAt } from './routes.js';
+import { opposingTraffic } from './train.js';
 import { bellevueStop, inAirport, inBellevue, nearBellevue } from './geography.js';
 import { airportPlatform } from './airport-stations.js';
 import { airportPierGap, airportSwitches } from './airport-roads.js';
@@ -743,7 +744,7 @@ function obstacle(b, d) {
 }
 
 export class World {
-  constructor(parent, route, aerial) {
+  constructor(parent, route, aerial, marks) {
     this.root = group(parent);
     this.items = new Map();
     this.route = route;
@@ -753,6 +754,7 @@ export class World {
     this.crossings = route.geo.sections.filter(s => s.kind === 'lake')
       .map(span => lakeCrossing(this.root,route,span,this.overpasses));
     this.traffic = new Parts(this.root, lit, true, 192);
+    this.moveTrains = opposingTraffic(this.root, route, marks);
     this.ground = new MetroGround(this.root, route, aerial, this.overpasses, this.junctions);
     for (const bank of this.ground.blocks.banks)
       this.crossings.push(riverBend(this.root,bank,this.overpasses));
@@ -781,6 +783,8 @@ export class World {
         left: obj.getObjectByName('wall-1'), right: obj.getObjectByName('wall1') });
     };
     const start = (block - Math.max(4,reach)) * CHUNK, end = (block + Math.max(6,reach+1)) * CHUNK;
+    this.trackStart = start;
+    this.trackEnd = end;
     for (let c = start; c < end; c += CHUNK)
       need(`world${c}`, o => neighborhood(o, this.route, c,
         this.junctions.filter(j => j.s > c - 36 && j.s < c + CHUNK + 36), this.ground, this.guides,
@@ -819,6 +823,7 @@ export class World {
     const orbit = mode === 3 && !enclosed;
     const offset = orbit ? camera.position.distanceTo(localCamera.set(...point(d.s))) : 0;
     this.stream(d.s, orbit ? Math.ceil((range+offset)/CHUNK) : 0);
+    this.moveTrains(d, this.trackStart, this.trackEnd);
     this.ground.update(camera.position,range);
     const shore = orbit ? range+offset : 240;
     for (const {start,end,root} of this.crossings)
