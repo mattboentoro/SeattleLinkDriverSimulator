@@ -57,8 +57,8 @@ function frontArt(route, marks) {
     const windowShape = new Path2D('M 101 258 H 923 L 911 798 Q 911 856 861 861 Q 512 903 163 861 Q 113 856 113 798 Z');
     c.clip(windowShape);
     c.fillStyle = gradient(c, 0, 264, 25, 839, [
-      [0, '#16394c'], [.11, '#4695ab'], [.262, '#cbe4e5'], [.265, '#465963'],
-      [.54, '#53646b'], [.75, '#455564'], [.76, '#263442'], [1, '#101b28']]);
+      [0, '#0d2739'], [.16, '#1e4550'], [.26, '#366070'], [.27, '#1b2931'],
+      [.54, '#2c3d46'], [.75, '#283747'], [.76, '#152235'], [1, '#0b1520']]);
     c.fillRect(0, 256, w, 646);
     const rng = random(117);
     for (let i = 0; i < w; i += 45) {
@@ -70,11 +70,8 @@ function frontArt(route, marks) {
     c.fillRect(507, 377, 7, 366);
     c.fillRect(168, 695, 258, 47);
     c.fillRect(658, 637, 106, 115);
-    c.fillStyle = '#e3f7ff15';
+    c.fillStyle = '#e3f7ff08';
     c.fill(new Path2D('M 111 830 L 341 250 L 496 250 L 249 858 Z M 359 852 L 595 250 L 642 250 L 405 866 Z'));
-    c.strokeStyle = '#e6f5ff54';
-    c.lineWidth = 2;
-    c.stroke(new Path2D('M 45 365 Q 451 328 992 354 M 670 200 L 289 727 M 546 223 L 914 596'));
     c.restore();
     led(c, route, 111, 162, 802, 89);
     c.strokeStyle = '#111923';
@@ -121,7 +118,7 @@ function nose(parent, route, marks) {
   const { front, brow, lamp } = cabPanels();
   const shell = new T.Mesh(front, reflective(new T.MeshPhongMaterial({
     map: frontArt(route,marks), shininess: 46, specular: 0x3d4752
-  }), .18, true));
+  }), .38, true));
   shell.name = 'Link cab shell';
   shell.castShadow = shell.receiveShadow = true;
   parent.add(shell);
@@ -154,7 +151,7 @@ const reflection = keep(reflective(new T.MeshPhongMaterial({
     c.fillStyle = '#c7f6ff11';
     c.fill(new Path2D('M 0 256 L 173 0 H 280 L 105 256 Z M 134 256 L 312 0 H 346 L 171 256 Z'));
   }))
-}), .25));
+}), .38));
 
 // One continuous paint job per side, sampled by both fixed panels and
 // sliding leaves. Coordinates here are meters along and down from the roof.
@@ -234,7 +231,7 @@ function sideFinish(sign, marks) {
   });
   return reflective(new T.MeshPhongMaterial({
     map, alphaTest: .5, specular: 0x414751, shininess: 43
-  }), .045);
+  }), .074);
 }
 
 function skin(parent, material, sign, dir = 0) {
@@ -321,7 +318,7 @@ function buildHalf(route, info, sideDisplay, marks) {
     b.box(x, .294, 6.49, .095, .205, 12.22, skirt);
     b.box(x, 2.017, 1.889, .096, 1.66, .154, enamel);
     b.box(x, 1.87, .872, .091, 1.29, .108, enamel);
-    b.box(x, 1.986, 1.394, .058, 1.103, .817, rubber);
+    for (const y of [1.477, 2.534]) b.box(x, y, 1.394, .058, .07, .817, rubber);
     for (const [a, end] of [[0, 2.8], [4.3, 9.69], [11.19, HALF]]) {
       const z = (a + end) * .5, d = end - a;
       const inset = a === 0 ? .82 : 0;

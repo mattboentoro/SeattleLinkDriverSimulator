@@ -4,20 +4,22 @@ import { join } from 'node:path';
 
 const output = process.argv[2] ?? 'dist';
 const read = file => readFile(file, 'utf8');
-const font = async file => (await readFile(`node_modules/${file}`)).toString('base64');
-const [html, css, code, ui, display, licenses] = await Promise.all([
+const font = async file => (await readFile(file)).toString('base64');
+const [html, css, code, ui, display, highway, highwayLicense, licenses] = await Promise.all([
   read('src/index.html'), read('src/style.css'),
   build({ entryPoints: ['src/app.js'], bundle: true, minify: true, write: false,
     loader: { '.svg': 'dataurl', '.webp': 'dataurl', '.hdr': 'dataurl' },
     format: 'iife', target: 'es2020', legalComments: 'none' }),
-  font('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
-  font('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2'),
+  font('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
+  font('node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2'),
+  font('src/RG2014EM.ttf'), read('src/Roadgeek-LICENSE.txt'),
   Promise.all(['three', '@fontsource-variable/inter', '@fontsource/barlow-condensed'].map(
     async name => `${name}\n${await read(`node_modules/${name}/LICENSE`)}`
   ))
 ]);
+licenses.push(`Roadgeek 2014 Series EM (Highway Gothic)\n${highwayLicense}`);
 const page = html.replace('<!-- style -->', () =>
-  `<style>${css.replace('INTER_DATA', ui).replace('BARLOW_DATA', display)}</style>`)
+  `<style>${css.replace('INTER_DATA', ui).replace('BARLOW_DATA', display).replace('HIGHWAY_DATA', highway)}</style>`)
   .replace('<!-- bundle -->', () => `<script>${code.outputFiles[0].text}</script>`)
   .replace('<!-- licenses -->', () => `<!--\n${licenses.join('\n\n').replaceAll('-->', '-- >')}\n-->`);
 const site = join(output, 'site');

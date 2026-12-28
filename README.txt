@@ -48,6 +48,22 @@ over I-405. In Orbit (4), drag to face east for the Cascade Range.
 Look for the service garages, car lots, planted median and fuel canopies
 along 116th and NE 8th. Zoom the map for buildings and access roads.
 
+Highway and street signs
+To see the eastbound I-90 signs, start the 2 Line from Mercer Island toward
+Redmond. As you cross the East Channel, look right for Exit 10A (I-405
+north to Everett or south to Renton) and Exit 9 (Bellevue Way). On the
+approach to Redmond Technology, look left for the paired NE 51st Street
+and NE 40th Street signs on SR 520. On the 1 Line from Lynnwood, watch
+for the I-5 signs to Edmonds and Shoreline.
+
+The overhead guides follow the direction of road traffic, not the train.
+Zoom the route map for shields, exit numbers and nearby street names.
+The game shows selected signs along the open-air stretches of I-5, I-90,
+I-405, SR 518, SR 520 and the Airport Expressway. It does not simulate every
+interchange or lane. Sign placement, spacing and panel groupings are
+adapted to the shortened driving distances. Use the trackside signals
+and speed limits, not the road signs, to drive the train.
+
 Passenger view
 Press 3 to look down the aisle. The near four-stop display shows the
 current or next stop and the exit side on approach. Blue door lights turn
@@ -120,14 +136,24 @@ https://planetarycomputer.microsoft.com/dataset/naip
 
 The HDR sky is Kloofendal 48d Partly Cloudy (Pure Sky), by Greg Zaal and
 Jarod Guest, oriented for Seattle at noon PDT in early September. The sky
-lights the scene and reflections. Filtered sunlight shadows and screen-space
-ambient occlusion add detail near the train. The panorama and the four
-grayscale channels of src\surface-detail.webp are from Poly Haven (CC0):
+lights the scene and reflections. Filtered shadows, contact shading, a
+highlight glow and distance haze are applied to the 3D view, not the HUD.
+The main camera uses a floating-point color buffer on compatible hardware.
+Lake Washington reflects the surroundings; smaller water surfaces reflect
+the sky. Wind and ripples follow the simulation clock, including pause.
+
+The panorama and four detail channels in src\surface-detail.webp are
+from Poly Haven (CC0). The 2x2 atlas in src\ground-cover.webp combines
+color and occlusion in RGB with surface relief in alpha: Leafy Grass,
+Forest Ground 04, Rock Face 04, and Gravel Stones, also from Poly Haven.
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 https://polyhaven.com/a/asphalt_02
 https://polyhaven.com/a/grass_path_3
 https://polyhaven.com/a/concrete_floor_02
 https://polyhaven.com/a/gravel_stones
+https://polyhaven.com/a/leafy_grass
+https://polyhaven.com/a/forest_ground_04
+https://polyhaven.com/a/rock_face_04
 https://polyhaven.com/license
 The foliage in src\canopies.webp combines CC0 photos from OpenGameArt:
 high-res tree textures by rubberduck and Leafy tree/plant branch by
@@ -147,6 +173,26 @@ resized and recolored). The trademarks belong to Sound Transit.
 https://commons.wikimedia.org/wiki/File:Sound_Transit_Link_Light_Rail_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_vertical_logo.svg
+
+Road lettering and references
+Highway legends and route shield numbers use Roadgeek 2014 Series EM,
+the FHWA Series E Modified (Highway Gothic) typeface. RG2014EM.ttf is
+from release 3.1. See src\Roadgeek-LICENSE.txt for the MIT license.
+https://github.com/sammdot/roadgeek-fonts/releases/tag/3.1
+https://github.com/sammdot/roadgeek-fonts/blob/master/LICENSE
+
+Ramp names, directions and street names use OpenStreetMap destination
+tags and junctions, checked against WSDOT exit information, Seattle's
+street-sign inventory and Sound Transit crossing information. Google Maps
+satellite and Street View were used for visual comparison only. The game
+draws its own panels, arrows, shields and structures. No Google images,
+map tiles or panorama data are included.
+https://data.wsdot.wa.gov/arcgis/rest/services/Shared/ExitNumbers/MapServer/0
+https://data.seattle.gov/dataset/SDOT-Street-Signs/8n3z-3cni
+https://www.soundtransit.org/ride-with-us/know-before-you-go/safety-security/at-grade-crossing-program
+https://bellevuepolicefoundation.org/officer-jackson-memorial/
+https://roadsign.pictures/place/washington_seattle/
+https://roadsign.pictures/place/washington_bellevue/
 
 Geography and notices
 This independent game is not affiliated with Sound Transit and is not for
@@ -285,7 +331,7 @@ https://seattletransitblog.com/2025/03/07/redmond-link-stations-and-walkability/
 
 The data in src\map-data.json, src\rooflines.json, src\surface.json, the
 landmarks and district layouts in src\geography.js, and locations in
-src\roads.js, src\stadiums.js, src\junction.js, src\airport.js,
+src\roads.js, src\road-guides.js, src\stadiums.js, src\junction.js, src\airport.js,
 src\airport-stations.js, src\airport-roads.js, src\bellevue-data.js,
 src\bellevue.js, src\bellevue-stations.js and src\bellevue-roads.js include data
 (c) OpenStreetMap contributors, ODbL 1.0.
@@ -296,6 +342,6 @@ provides a copy of the adapted data in How to play > Download map data.
 Roads and water: U.S. Census Bureau, 2025 TIGER/Line.
 https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
 
-Three.js, Inter, and Barlow Condensed are bundled with their license notices
+Three.js, Inter, Barlow Condensed and Roadgeek are bundled with license notices
 in the exported HTML. The models, textures, interface and sound effects
 run offline; no map server, external images or online accounts are needed.

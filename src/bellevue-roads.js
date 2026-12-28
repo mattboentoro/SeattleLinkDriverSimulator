@@ -1,7 +1,8 @@
-import { PI, Parts, faces, group, lit, mix } from './gfx.js';
+import { PI, Parts, faces, group, mix } from './gfx.js';
 import { platformAt } from './geography.js';
 import { STREET_Y } from './roads.js';
 import { roadNetwork, stationFrame, trackCoordinates } from './district-roads.js';
+import { bridge, railSteel } from './surfaces.js';
 
 const concrete = 0xc3c5be, white = 0xf4f1e8, steel = 0x344e5d;
 const p = (x, z, y = .06) => [x, y, z];
@@ -151,7 +152,8 @@ function downtownRoads(road, b, cross) {
 // Dedicated bents straddle the roads. The two dark teal girders go the
 // full width of the freeway rather than ending at the HOV T.
 function guideway(root, route, at) {
-  const b = new Parts(root, lit, true);
+  const b = new Parts(root, bridge, true);
+  const metal = b.layer(railSteel);
   const rail = m => route.height(platformAt(route,m)) - STREET_Y;
   for (const m of [7283,7303,7335,7369,7411,7431,7464,7486,7519,7535,7583,7615,7647]) {
     const y = rail(m) - 2.32, foot = m <= 7411 ? -12.37 : -.28;
@@ -159,25 +161,36 @@ function guideway(root, route, at) {
     b.cyl(...at(m,0,(foot+y)/2),1.15,y-foot,concrete);
     b.cyl(...at(m,0,foot+.4),1.47,.87,0x8c968e);
     b.beam(at(m,-w,y),at(m,w,y),2.17,.91,concrete);
+    b.beam(at(m,.24-w,y-.49),at(m,w-.24,y-.49),1.94,.12,0x8a9695);
+    for (let h = foot+2; h < y-1; h+=3.8)
+      b.cyl(...at(m,0,h),1.158,.056,0x818783);
     for (const k of [-1,1]) {
       b.beam(at(m,k*.85,y-2.86),at(m,k*(w-.9),y),1.62,.66,0xb1b8af);
-      b.box(...at(m,k*3.45,y+.56),1.69,.37,1.87,steel);
+      metal.box(...at(m,k*3.45,y+.56),1.69,.37,1.87,steel);
+      metal.beam(at(m-1.017,k*3.45,y+.59),at(m+1.017,k*3.45,y+.59),1.89,.094,0x98a6aa);
     }
   }
   for (let m = 7335; m < 7411; m += 4) {
     for (const k of [-1,1]) {
-      const run = (x,h,w,t,c) => b.beam(at(m,k*x,rail(m)+h),at(m+4,k*x,rail(m+4)+h),w,t,c);
+      const run = (x,h,w,t,c) => metal.beam(at(m,k*x,rail(m)+h),at(m+4,k*x,rail(m+4)+h),w,t,c);
       run(4.97,-1.86,.45,1.78,0x145567);
       run(4.97,-2.69,.77,.18,0x246e78);
       run(3.44,-2.45,3.28,.19,0x184655);
-      b.box(...at(m,5.22*k,rail(m)-1.86),.22,1.62,.16,0x3a8088);
+      run(4.97,-1.04,.76,.166,0x2b7377);
+      run(5.19,-2.47,.112,.082,0x082d37);
+      metal.box(...at(m,5.22*k,rail(m)-1.86),.22,1.62,.16,0x3a8088);
+      if ((m-7335)%12===0) {
+        metal.box(...at(m,5.225*k,rail(m)-1.84),.137,1.43,.67,0x225461);
+        for (let j=0; j<5; j++) for (const offset of [-.23,.23])
+          metal.box(...at(m+offset,k*5.314,rail(m)-2.36+j*.26),.108,.068,.068,0x719998);
+      }
     }
   }
   b.finish();
 }
 
 function eastrail(parent, x, z) {
-  const b = new Parts(parent, lit, true), color = 0x293c42;
+  const b = new Parts(parent, railSteel, true), color = 0x293c42;
   const pos = (u,v,h) => [x + u - v*.065,h,z + v];
   b.beam(pos(0,-24,6.49),pos(0,24,6.49),4.42,.48,concrete);
   for (const k of [-1,1]) {
@@ -185,10 +198,16 @@ function eastrail(parent, x, z) {
     b.beam(pos(u,-24,6.49),pos(u,24,6.49),.35,.68,color);
     b.beam(pos(u,-24,7.98),pos(u,24,7.98),.12,.12,color);
     b.beam(pos(u,-20,11.45),pos(u,20,11.45),.36,.43,color);
+    for (const h of [7.21,7.58]) b.beam(pos(u,-24,h),pos(u,24,h),.045,.045,0x71868a);
+    for (let z=-23;z<24;z++) b.box(...pos(u,z,7.36),.072,1.3,.066,color);
     b.beam(pos(u,-24,6.55),pos(u,-20,11.45),.31,.33,color);
     b.beam(pos(u,24,6.55),pos(u,20,11.45),.31,.33,color);
     for (let v = -20; v <= 20; v += 4) {
       b.beam(pos(u,v,6.63),pos(u,v,11.45),.2,.23,color);
+      for (const h of [6.92,11.23]) {
+        b.box(...pos(u,v,h),.391,.61,.57,0x364e53);
+        for (const dz of [-.18,.18]) b.box(...pos(u,v+dz,h),.423,.077,.066,0x879799);
+      }
       if (v < 20) {
         b.beam(pos(u,v,v < 0 ? 11.41 : 6.6),pos(u,v+4,v < 0 ? 6.6 : 11.41),.23,.25,color);
         b.rod(pos(u,v,11.45),pos(-u,v+4,11.45),.066,color);
@@ -218,7 +237,7 @@ function eastrail(parent, x, z) {
 export function bellevueRoads(root, route) {
   const at = trackCoordinates(route, root);
   const { road, paths, bridges, traffic } = roadNetwork(root);
-  const b = new Parts(root), cross = at(7560)[2];
+  const b = new Parts(root,bridge,true), cross = at(7560)[2];
   eastMainRoads(road, at);
   const sixth = downtownRoads(road, b, cross);
   b.finish();

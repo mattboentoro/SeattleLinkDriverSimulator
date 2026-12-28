@@ -2,6 +2,7 @@ import data from './map-data.json' with { type: 'json' };
 import rooflines from './rooflines.json' with { type: 'json' };
 import surface from './surface.json' with { type: 'json' };
 import { bellevueDistrict } from './bellevue-data.js';
+import { crossStreets, highwayGuides, highwayLabels } from './road-guides.js';
 
 // Local east/south coordinates in meters, shared by the map and 3D scenery.
 export const project = (lat, lon) => [(lon + 122.32) * 75140, (47.6 - lat) * 111200];
@@ -151,6 +152,7 @@ export const stadiumDistrict = {
 };
 export const basemap = {
   ...data, rooflines, surface, stadiumDistrict, airportDistrict, bellevueDistrict,
+  crossStreets, highwayGuides, highwayLabels,
   attribution: `${data.attribution} Bellevue, airport and stadium details: © OpenStreetMap contributors (ODbL 1.0). Roof statistics: Microsoft Global ML Building Footprints (https://cdla.dev/permissive-2-0/) and OpenStreetMap contributors. Surface profiles: OpenStreetMap contributors (ODbL), USDA FPAC-BC NAIP 2023, USGS 3DEP, © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (https://doi.org/10.5281/zenodo.7254221, https://creativecommons.org/licenses/by/4.0/).`
 };
 export const landmarks = [

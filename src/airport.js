@@ -4,7 +4,10 @@ import { airportDistrict } from './geography.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
 import { airportLayout, airportRoads, stationFrame } from './airport-roads.js';
 import { SEA_WALK } from './airport-stations.js';
-import { roadSign } from './wayside.js';
+import { gantry, streetBlade } from './wayside.js';
+import { lake } from './water.js';
+import { shrub } from './vegetation.js';
+import { glazing, masonry } from './surfaces.js';
 
 const white = 0xf1f3f2, gray = 0xb8bebd, steel = 0x586773, dark = 0x293b4a;
 const blue = 0x15547d, pavement = 0x747c7e, gold = 0xf0bd50;
@@ -84,7 +87,7 @@ function garageApproach(root) {
     if (Math.abs(z) > 9 && z < 60) tree(b,-11,0,z,3.8 + 2.2 * rng(),rng() * .56);
   }
   for (const [x,z] of [[-42,-55],[-48,-51],[-53,-46],[-58,-41],[-63,-34],[-60,-24]]) {
-    b.ball(x,1.17,z,3.74,1.74,2.3,0x486e44);
+    shrub(b,x,1.17,z,3.74,1.74,2.3);
     fir(b,x,0,z,5.5 + rng() * 3,rng());
   }
   for (const x of [-36,-11]) b.cyl(x,4.22,-57,.143,8.51,steel);
@@ -159,11 +162,11 @@ function airfield(root) {
 }
 
 function terminal(root, arrivals) {
-  let b = new Parts(root);
+  let b = new Parts(root,masonry,true);
   const hall = ([x,z], [u,v], w, h) => {
     const row = (width, y, height, color) => b.beam([x,y,z], [u,y,v], width, height, color);
     row(w, h / 2, h, 0xb6bcbe);
-    row(w + .24, h * .56, h * .51, 0x47657a);
+    b.layer(glazing).beam([x,h*.56,z],[u,h*.56,v],w+.24,h*.51,0x47657a);
     for (const y of [.34, .61, .83]) row(w + .43, y * h, .28, 0xdae2e5);
     row(w + 1.3, h, .53, white);
     row(w * .46, h + .51, .76, 0xb9c4c9);
@@ -181,7 +184,7 @@ function terminal(root, arrivals) {
   hall([-159,149], [-115,140], 17, 8.3);
   for (const [x,z,u,v] of [[-105,1,-82,20],[-120,16,-96,34],[-145,40,-106,40],
     [-135,54,-94,54],[-115,72,-82,51],[-95,92,-75,69]]) {
-    b.beam([x,SEA_WALK + 1,z], [u,SEA_WALK + 1,v], 2.8, 2.18, 0x72919c);
+    b.layer(glazing).beam([x,SEA_WALK + 1,z], [u,SEA_WALK + 1,v], 2.8, 2.18, 0x72919c);
     b.beam([x,SEA_WALK + 2.15,z], [u,SEA_WALK + 2.15,v], 3.02, .26, white);
   }
   const paints = [0x25879c, 0x284574, 0xb94832, 0x118663];
@@ -196,7 +199,7 @@ function terminal(root, arrivals) {
     b.cyl(...end(7.2 * scale), .91, 1.67, white);
   }
   b.finish();
-  b = new Parts(arrivals);
+  b = new Parts(arrivals,masonry,true);
   hall([-69,119], [-44,131], 16, 12.3);
   hall([-37,112], [-37,134], 13, 13);
   sign(arrivals, 'International Arrivals', -30.14, 9.8, 123, 21, 2.25, PI / 2);
@@ -296,11 +299,11 @@ function tukwilaLots(root, { at, angle }) {
     tree(b, x, 0, -52, 6 + rng() * 3, rng());
   }
   for (let i = -5; i <= 3; i++) {
-    b.ball(-20, .54, i * 8, 1.12, .88, 4.15, 0x55774a);
+    shrub(b,-20,.54,i*8,1.12,.88,4.15);
     if (i % 2) tree(b, -20, 0, i * 8, 5.1, rng());
   }
   for (let z = -44; z <= 32; z += 4) {
-    b.ball(13, .61, z, 1.77, 1.37, 2.86, 0x507043);
+    shrub(b,13,.61,z,1.77,1.37,2.86);
     if (z % 8 === 0) tree(b, 13, 0, z, 7.5 + rng() * 3.4, rng());
   }
   for (const z of [-26,-4,18]) parkedBus(b,-12.8,.09,z,0,z > 0);
@@ -367,7 +370,7 @@ function lakes(root) {
     [airportDistrict.angleLake, ([x,z]) => [-24 + (x - 1663) * .29, 379 + (z - 19790) * .146]]
   ]) {
     const ring = points.map(project);
-    surface(root, ring, .096, 0x438caa);
+    lake(root,ring,.096);
     for (let i = 0; i < ring.length; i++) {
       const [x,z] = ring[i], [u,v] = ring[(i + 1) % ring.length];
       const n = Math.max(1, Math.round(Math.hypot(u-x,v-z)/5));
@@ -381,8 +384,6 @@ function lakes(root) {
   b.box(72, .03, 295, 41, .07, 43, 0x749551);
   for (const z of [289,299]) b.box(84,.31,z,17,.4,1.28,0xc3b399);
   b.box(92, .31, 294, 1.33, .4, 11, 0xc3b399);
-  for (let i = 0; i < 50; i++) b.box(125 + 154 * rng(), .126, 273 + 23 * rng(), 1 + rng() * 3,
-    .023, .093, 0x8ccee2);
   b.finish();
 }
 
@@ -496,7 +497,7 @@ function neighborhood(root, cutaways, layout) {
   b.finish();
 }
 
-function streetDetails(root, { at, angle }) {
+function streetDetails(root, { at }, paths) {
   const b = new Parts(root), rng = random(170);
   // Retaining curb, tall conifers and the pickup plaza at S 176th Street.
   b.box(0,.023,0,16.5,.073,86,0x969791);
@@ -513,15 +514,15 @@ function streetDetails(root, { at, angle }) {
   b.box(5.4,.01,-5, 5.8,.064,124,0x888d8d);
   for (let z = -74; z < 60; z += 4) {
     b.box(25.37,1.78,z,.09,2.79,.059,0x757a7a);
-    b.ball(26.6,1.13,z,1.8,1.25,2.6,0x466c43);
+    shrub(b,26.6,1.13,z,1.8,1.25,2.6);
     if (Math.abs(z + 26) > 5 && (z + 74) % 12 === 0) fir(b,26.6,0,z,8 + 5 * rng(),rng());
   }
   for (let z = 103; z < 162; z += 5) {
-    b.ball(31, .69, z, 1.51, .99, 3.05, 0x4c703d);
+    shrub(b,31,.69,z,1.51,.99,3.05);
     if (z % 10 === 3) tree(b,31,0,z,7.8 + rng() * 3.2,rng() * .55);
   }
   for (let z = -69; z < -8; z += 7) {
-    b.ball(5, .62, z, 2.1, 1.28, 3.66, 0x4f7234);
+    shrub(b,5,.62,z,2.1,1.28,3.66);
     if (z < -44) tree(b,5,0,z,5.4 + rng() * 2.4,rng() * .56);
   }
   b.box(28.68,1.51,-9,.14,2.73,8.3,0x587584);
@@ -533,7 +534,7 @@ function streetDetails(root, { at, angle }) {
   b.box(48.5,3.43,-10,2.6,.21,8.47,white);
   parkedBus(b,46.15,.17,-10,0,true);
   for (const [x,z,w,name] of [[37,3,14,'S 176th St'],[-28,174,19,'S 188th St'],[-32,233,14,'S 192nd St'],
-    [-8,372,14,'S 200th St'],[26,372,14,'International Blvd'],[48,-110,14,'S 170th St']]) {
+    [-8,372,14,'S 200th St'],[26,372,14,'S 200th St'],[48,-110,14,'S 170th St']]) {
     for (const k of [-1,1]) {
       const sx = x + k * 8.3, sz = z + k * (w / 2 + 1);
       b.cyl(sx,3.12,sz,.116,6.32,steel);
@@ -542,7 +543,11 @@ function streetDetails(root, { at, angle }) {
         b.box(sx-d*k,5.42,sz,.43,1.1,.37,0xb28126);
         b.cyl(sx-d*k,5.72,sz + k*.198,.126,.048,0xe14725,PI/2);
       }
-      sign(root,name,sx - k*2.26,5.52,sz + k*.19,3.86,.66,k > 0 ? 0 : PI,'#216a51');
+      streetBlade(b,name,sx - k*2.26,5.78,sz - k*.19,k > 0 ? PI : 0);
+      if (x !== -8) {
+        b.box(sx,5.98,sz-4.45*k,.19,.18,9,steel);
+        streetBlade(b,x > 0 ? 'International Blvd' : '28th Ave S',sx-k*.19,5.78,sz-3.02*k,-k*PI/2);
+      }
       for (let i = -6; i <= 6; i++) b.box(x+i, .231, sz, .46, .026, 1.44, 0xe0e4dc);
     }
   }
@@ -552,28 +557,40 @@ function streetDetails(root, { at, angle }) {
       b.beam(at(marker,k*6.24,.8),at(marker+4,k*6.24,.8),.26,.09,white);
       if (marker > 8426 && marker < 8470) continue;
       if (marker < 8426 || marker > 8582)
-        b.ball(...at(marker,k*7.18,.53),.85,.79,1.76,rng() > .5 ? 0x637b38 : 0x688649);
+        shrub(b,...at(marker,k*7.18,.53),.85,.79,1.76,rng()>.5);
       if (marker % 24 !== 18) continue;
       b.cyl(...at(marker, k*20.5,4.33),.079,8.8,steel);
       b.beam(at(marker,k*20.5,8.71),at(marker,k*18.5,8.91),.15,.13,gray);
     }
   }
-  for (const [s,k] of [[8494,1],[8538,-1],[8570,1]]) {
-    for (const u of [8,19.2]) b.cyl(...at(s,k*u,3.34),.124,6.72,steel);
-    b.beam(at(s,k*8,6.48),at(s,k*19.2,6.48),.27,.23,steel);
-    const board = group(root);
-    board.position.set(...at(s, k*13.6, 5.94));
-    board.rotation.y = angle(s) + (k > 0 ? PI : 0);
-    b.box(...board.position,7.76,2.13,.19,steel,0,board.rotation.y);
-    panel(board,roadSign('SEA',k < 0),0,0,.11,7.64,2.06);
-  }
-  for (const [z, x, label] of [[-354,110,'SR 518'],[-250,88,'International Blvd'],[-233,135,'S 160th St']]) {
-    b.cyl(x,3.34,z,.091,6.92,steel);
-    const board = group(root);
-    board.position.set(x,6.22,z);
-    b.box(x,6.22,z,7.9,1.78,.19,steel);
-    panel(board, print(label,'#ffffff','#246650',512,113),0,0,.11,7.79,1.69);
-  }
+  // Follow the center lane through the bend, not the direction of Link.
+  const over = (road, lane, fraction, signs) => {
+    const { line } = paths.filter(path => path.root.name === road)[lane];
+    const i = Math.round((line.length-1)*fraction);
+    const [a,,c] = line[i-1], [x,,z] = line[i+1];
+    gantry(b,line[i],Math.atan2(a-x,c-z),10.28,signs);
+  };
+  over('SR 518',4,.305,[
+    {shield:518,direction:'WEST',lines:['Burien']},
+    {shield:'plane',lines:['Sea-Tac','Airport'],only:true,turn:1}
+  ]);
+  over('SR 518',1,.32,[
+    {shield:518,direction:'EAST',lines:['Renton']},
+    {shield:99,lines:['International Blvd','S 154th St'],turn:1}
+  ]);
+  over('SR 518',1,.69,[
+    {shield:405,direction:'NORTH',lines:['Renton']},
+    {shield:5,lines:['Seattle','Tacoma'],turn:1}
+  ]);
+  over('Airport Expressway to terminal',1,.34,[
+    {airport:true,lines:['Air Cargo Road','Rental Car Return','Cell Phone Lot'],only:true,turn:-1},
+    {airport:true,lines:['Arrivals','Parking']},
+    {airport:true,lines:['Departures']}
+  ]);
+  over('Airport Expressway to Seattle',1,.615,[
+    {shield:518,direction:'WEST',lines:['Burien']},
+    {shield:5,lines:['Seattle','Tacoma'],turn:1}
+  ]);
   for (const x of [-41,54]) for (let z = 186; z <= 312; z += 7) {
     if (Math.abs(z-233) > 10 && Math.abs(z-305) > 16) tree(b,x,0,z,5.4 + 3*rng(),rng()*.55);
   }
@@ -585,7 +602,7 @@ function streetDetails(root, { at, angle }) {
       b.beam(at(m,u,.075),at(m+4,u,.075),2.4,.21,0xb7b7ad);
       b.beam(at(m,u + 1.19,.14),at(m+4,u + 1.19,.14),.24,.21,gray);
     }
-    b.ball(...at(m,-3.72,.64),1.06,.83,2.15,0x547242);
+    shrub(b,...at(m,-3.72,.64),1.06,.83,2.15);
   }
   for (let z = 190; z <= 290; z += 24) {
     b.cyl(-42,5.1,z,.105,10.2,0x70645a);
@@ -595,8 +612,7 @@ function streetDetails(root, { at, angle }) {
     }
   }
   for (const z of [209,215,222,246,253,260,267,274]) {
-    b.cyl(-43,2.9,z,.16,5.8,0x665544);
-    b.ball(-43,6.24,z,1.78,4.52,1.86,0x84994c);
+    tree(b,-43,0,z,9.5+1.3*Math.sin(z),.63);
   }
   for (const [x, z] of [[-24,401],[-24,354]]) {
     b.box(x,.045,z,22,.12,34,0xb8b7af);
@@ -646,7 +662,7 @@ export function buildAirport(parent, route, ground) {
   angleGarage(plot('Angle Lake garage'));
   lakes(group(root));
   neighborhood(group(root),cutaways,layout);
-  streetDetails(group(root),layout);
+  streetDetails(group(root),layout,paths);
   root.updateMatrixWorld(true);
   return { root, paths, cutaways, plane, vehicles };
 }

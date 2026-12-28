@@ -70,7 +70,15 @@ export function roadNetwork(parent) {
       if (raised) strip(-half, half, -.94, 0x848a8f);
       for (const k of [-1, 1]) {
         const u = k * half;
-        if (raised) quad(a(u), c(u), c(u,-.94), a(u,-.94), concrete);
+        if (raised) {
+          quad(a(u), c(u), c(u,-.94), a(u,-.94), concrete);
+          const lip = u+k*.062;
+          quad(a(lip,-.62), c(lip,-.62), c(lip,-.79), a(lip,-.79), 0x596c72);
+          if (i%5===0) {
+            const joint = h => a(lip,h).map((p,j) => p + .024*(c(lip,h)[j]-p));
+            quad(a(lip,-.77),a(lip,.56),joint(.56),joint(-.77),0x686f6d);
+          }
+        }
         if (!raised && !divided) continue;
         const edge = divided && !raised ? k * .22 : u;
         quad(a(edge), c(edge), c(edge,.67), a(edge,.67), concrete);
@@ -91,6 +99,6 @@ export function roadNetwork(parent) {
     }
     return root;
   }
-  const traffic = () => new Parts(parent, lit, true, paths.reduce((n, p) => n + p.cars, 0) * 8);
+  const traffic = () => new Parts(parent, lit, true, paths.reduce((n, p) => n + p.cars, 0));
   return { road, paths, bridges, traffic };
 }

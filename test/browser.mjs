@@ -23,6 +23,9 @@ async function play(mobile) {
   };
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#views button') && document.querySelector('#notice').hidden);
+  // Signs are cached canvas textures: a webfont loaded later won't repaint them.
+  assert.ok(await page.evaluate(() => [...document.fonts].some(
+    face => face.family.includes('Highway Gothic') && face.status === 'loaded')));
   assert.ok(!await page.isChecked('#training'));
   await screenshot('home');
   if (mobile) await click('[data-line="2"]');

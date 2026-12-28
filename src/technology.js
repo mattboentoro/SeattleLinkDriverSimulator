@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { PI, Parts, faces, groundPoint, group, lit, mix, point, yaw } from './gfx.js';
 import { MID, STREET_Y } from './roads.js';
+import { shrub } from './vegetation.js';
 
 // Redmond Technology: the campus span runs NW to SE, with an uncovered
 // connector on the freeway side of the tracks. All offsets use that frame.
@@ -84,7 +85,7 @@ function span(root, route) {
       b.rod([x + k * .65, 7.08, 0], [x, 8.29, 0], .054, white);
       for (const dir of [-1, 1]) b.rod([x, 8.23, 0], [x + k * 10, 3.32, dir * EDGE], .023, silver);
       b.box(x + k * 3.9, .32, -.42, 6.42, .64, 1.49, 0x94664a);
-      for (let i = 0; i < 5; i++) b.ball(x + k * (1.5 + 1.2 * i), .82, -.42, .88, .45, .65, i % 2 ? 0x608541 : 0x3c6945);
+      for (let i = 0; i < 5; i++) shrub(b,x+k*(1.5+1.2*i),.82,-.42,.88,.45,.65,i%2);
     }
   }
   b.finish();

@@ -69,7 +69,7 @@ export class Parts {
   }
   layer(material) {
     this.layers ??= new Map();
-    if (!this.layers.has(material)) this.layers.set(material, new Parts(this.parent, material, true));
+    if (!this.layers.has(material)) this.layers.set(material, new Parts(this.parent, material, true, this.capacity));
     const layer = this.layers.get(material);
     layer.transform = this.transform;
     return layer;
@@ -102,6 +102,7 @@ export class Parts {
   }
   begin() {
     for (const mesh of this.batches.values()) mesh.count = 0;
+    if (this.layers) for (const layer of this.layers.values()) layer.begin();
   }
   finish() {
     if (this.capacity) {
@@ -118,8 +119,8 @@ export class Parts {
         }
       }
       this.batches.clear();
-      if (this.layers) for (const layer of this.layers.values()) layer.finish();
     }
+    if (this.layers) for (const layer of this.layers.values()) layer.finish();
   }
   add(shape, x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) {
     temp.position.set(x, y, z);
@@ -249,6 +250,7 @@ export function dispose(root, includingShared = false) {
   const items = new Set();
   root.traverse(o => {
     if (o.isInstancedMesh) items.add(o);
+    if (o.isReflector) items.add(o.getRenderTarget());
     if (o.geometry && (includingShared || !shared.has(o.geometry))) items.add(o.geometry);
     if (o.material && (includingShared || !shared.has(o.material))) {
       items.add(o.material);

@@ -3,12 +3,14 @@ import { Drive, JOLT_LEVEL, SIGNAL_HOLD, clamp, feet } from './drive.js';
 import { makeRoute, lines, terrainAt } from './routes.js';
 import { RailMap } from './map.js';
 import { basemap, landmarks } from './geography.js';
+import { highwayFont } from './road-guides.js';
 import { Sound } from './audio.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import rainierUrl from './rainier.svg';
 import aerialUrl from './seattle-metro.webp';
 import skyUrl from './noon.hdr';
 import detailUrl from './surface-detail.webp';
+import groundUrl from './ground-cover.webp';
 import canopiesUrl from './canopies.webp';
 import linkUrl from './link-logo.svg';
 import agencyUrl from './sound-transit-logo.svg';
@@ -540,9 +542,15 @@ async function image(url) {
   return img;
 }
 
-Promise.all([image(rainierUrl), image(aerialUrl), image(detailUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
-  image(linkUrl), image(agencyUrl), image(noseUrl)]).then(
-  ([rainier, aerial, detail, canopies, panorama, link, agency, nose]) =>
-    initialize({ rainier, aerial, detail, canopies, panorama, marks: { link, agency, nose } }),
-  error => notice(`Could not load the embedded game textures: ${error.message}`)
+// A canvas texture will not repaint itself when a webfont finishes loading.
+async function loadHighwayFont() {
+  const faces = await document.fonts.load(highwayFont(48));
+  if (!faces.length) throw new Error('Missing embedded Highway Gothic font.');
+}
+
+Promise.all([image(rainierUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
+  image(linkUrl), image(agencyUrl), image(noseUrl), loadHighwayFont()]).then(
+  ([rainier, aerial, detail, ground, canopies, panorama, link, agency, nose]) =>
+    initialize({ rainier, aerial, detail, ground, canopies, panorama, marks: { link, agency, nose } }),
+  error => notice(`Could not load the embedded game assets: ${error.message}`)
 );

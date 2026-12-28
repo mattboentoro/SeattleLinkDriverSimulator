@@ -1,16 +1,17 @@
-import { Color } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Mesh } from 'three';
 import { faces } from './gfx.js';
+import { water } from './water.js';
 import { terrainAt } from './routes.js';
 import { inAirport, inBellevue } from './geography.js';
 
 export const OTHER = -6.9;
 export const STREET_Y = -.21;
-const WATER_Y = -3.355;
+export const WATER_Y = -3.355;
 export const MID = OTHER / 2, INNER = 7.5 - MID;
 export const roadCenter = side => MID + side * (INNER + 5.5);
 export const LANE = 3.25;
 const OUTER = 82, RIM = 68;
-const asphalt = 0x485666, paint = 0xf9f7e6, gold = 0xf3b83f, sidewalk = 0xc7c7bc;
+const asphalt = 0x525457, paint = 0xedeadf, gold = 0xf3b83f, sidewalk = 0xc7c7bc;
 
 export function downtownFreeway(route) {
   // Different stop buffers on the two tracks shift the playable bend.
@@ -141,8 +142,12 @@ function bank(route, s, side) {
 // or chunk ends. Paint is part of the surface, not a second plane above it.
 export function roadSurface(root, route, start, end, junctions, landQuads) {
   const ground = route.geo.track.point;
-  const vertices = [], colors = [];
+  const vertices = [], colors = [], streams = [];
   const quad = (a, b, c, d, color) => {
+    if (color === water) {
+      streams.push(...a,...b,...c,...a,...c,...d);
+      return;
+    }
     vertices.push(...a, ...b, ...c, ...a, ...c, ...d);
     colors.push(color, color);
   };
@@ -159,13 +164,13 @@ export function roadSurface(root, route, start, end, junctions, landQuads) {
     const sample = Math.floor(s / 8) * 8 + 4;
     const { area } = terrainAt(route, sample);
     const lake = area === 'lake';
-    const river = riverAt(route, mid);
+    const channel = riverAt(route, mid);
     const hwy = expressway(route, mid);
     const cross = junctions.find(j => !j.freeway && Math.abs(j.s - mid) < 6);
     const stopBar = junctions.some(j => !j.freeway && Math.abs(j.s - mid) === 7);
     const at = route.geo.outbound(mid);
     const yard = route.line === 2 && at >= 4980 && at < 5090;
-    const grass = river ? 0x427d8b : area === 'industry' || area === 'stadium' || yard ? 0x8e9997 : 0x789a61;
+    const grass = channel ? water : area === 'industry' || area === 'stadium' || yard ? 0x8e9997 : 0x789a61;
     const band = (x1, x2, color, y1 = STREET_Y, y2 = y1, a = s, b = t) =>
       quad(ground(a, x1, y1), ground(a, x2, y2), ground(b, x2, y2), ground(b, x1, y1), color);
     const across = (x1, x2) => {
@@ -192,8 +197,15 @@ export function roadSurface(root, route, start, end, junctions, landQuads) {
         mark(first - .08, first + .08, gold);
         for (let i = 0; i < hwy.lanes; i++) {
           const edge = first + (i + 1) * LANE;
-          mark(edge - LANE + .08, edge - .08, i % 2 ? 0x515b66 : 0x535e69);
-          mark(edge - .08, edge + .08, i === hwy.lanes - 1 || s % 8 === 0 ? paint : 0x525d68);
+          const road = hwy.split ? 0x82807c : i % 2 ? 0x606266 : 0x626468;
+          const wear = hwy.split ? 0x75736d : 0x565859;
+          const center = edge-LANE/2;
+          mark(edge-LANE+.08,center-1.08,road);
+          mark(center-1.08,center-.54,wear);
+          mark(center-.54,center+.54,road);
+          mark(center+.54,center+1.08,wear);
+          mark(center+1.08,edge-.08,road);
+          mark(edge - .08, edge + .08, i === hwy.lanes - 1 || s % 8 === 0 ? paint : road);
         }
         mark(last + .08, hwy.edge, 0x656d74);
       }
@@ -203,15 +215,8 @@ export function roadSurface(root, route, start, end, junctions, landQuads) {
       // The two carriageways share the full ground plane below the viaduct.
     } else if (lake) {
       band(OTHER - inner, inner, 0x909ea5, -.3);
-      // Use a single cross-lake bearing for the far edges. Following each
-      // curve hundreds of meters out would fold the water back on itself.
-      const span = route.geo.sections.find(r => r.kind === 'lake' && sample >= r.start && sample < r.end);
-      const angle = route.geo.track.yaw((span.start + span.end) / 2);
       for (const side of [-1, 1]) {
         const edge = MID + side * hwy.edge;
-        const a = ground(s, edge, WATER_Y), b = ground(t, edge, WATER_Y);
-        const far = p => [p[0] + side * 340 * Math.cos(angle), WATER_Y, p[2] - side * 340 * Math.sin(angle)];
-        quad(a, b, far(b), far(a), 0x4897b9);
         for (const [at, adjacent] of [[s, s - 4], [t, t + 4]]) {
           if (at % 8 || terrainAt(route, adjacent).area === 'lake') continue;
           const limit = MID + side * OUTER;
@@ -228,7 +233,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads) {
       band(3, inner, asphalt, -.037, STREET_Y);
     } else {
       const y1 = Math.min(STREET_Y, route.height(s) - .31), y2 = Math.min(STREET_Y, route.height(t) - .31);
-      if (area !== 'tunnel' && !river) landQuads?.push(vertices.length / 3);
+      if (area !== 'tunnel' && !channel) landQuads?.push(vertices.length / 3);
       quad(ground(s, OTHER - inner, y1), ground(s, inner, y1), ground(t, inner, y2),
         ground(t, OTHER - inner, y2), area === 'tunnel' ? 0x222c36 : grass);
       if (y1 < STREET_Y || y2 < STREET_Y) for (const x of [OTHER - inner, inner]) {
@@ -243,7 +248,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads) {
         const y = hill ? a.rise * Math.min(1, (OUTER - u) / 12) : 0;
         const z = hill ? b.rise * Math.min(1, (OUTER - v) / 12) : 0;
         quad(at(s, u), at(s, toU, y), at(t, toV, z), at(t, v), grass);
-        if (!river) {
+        if (!channel) {
           landQuads?.push(vertices.length / 3 - 6);
           colors[colors.length - 2] = [a[from], a[to], b[to]];
           colors[colors.length - 1] = [a[from], b[to], b[from]];
@@ -324,6 +329,11 @@ export function roadSurface(root, route, start, end, junctions, landQuads) {
         strip(side * 11.41, side * 12.1, 0x636b71, a, a + 4);
       }
     }
+  }
+  if (streams.length) {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position',new Float32BufferAttribute(streams,3));
+    root.add(new Mesh(geometry,water));
   }
   if (vertices.length) return faces(root, vertices, colors);
 }

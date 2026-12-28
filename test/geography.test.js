@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
 import { airportAt, platformAt, project, stadiumDistrict } from '../src/geography.js';
-import { expressway, frontage, intersections, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
+import { expressway, frontage, intersections, LANE, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
 import { Parts, dispose, setTrack } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
 import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../src/airport-roads.js';
@@ -12,6 +12,9 @@ import { bellevueFrame, bellevueRoads, bellevueStructures } from '../src/bellevu
 import { bellevuePlatform, bellevuePortal } from '../src/bellevue-stations.js';
 import { cabPanels, doorCenters, sidePanel } from '../src/carbody.js';
 import { MetroGround } from '../src/metro.js';
+import { guideLocations } from '../src/wayside.js';
+import { bus, vehicle } from '../src/vehicles.js';
+import { water } from '../src/water.js';
 import atlas from '../src/metro-atlas.json' with { type: 'json' };
 
 const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol Hill',
@@ -124,6 +127,61 @@ test('the freeway crosses beneath the guideway, and the SODO busway and trail sw
     }
     assert.equal(frontage(r, at(5400), right), 'busway');
     assert.equal(frontage(r, at(5400), -right), 'trail');
+  }
+});
+
+test('highway guides stay over their own carriageway and face approaching traffic on return journeys', () => {
+  for (const line of [1, 2]) {
+    const out = makeRoute(line), back = makeRoute(line, true);
+    const outbound = guideLocations(out);
+    const inbound = guideLocations(back);
+    assert.equal(outbound.length, inbound.length);
+    assert.ok(outbound.some(g => g.signs.some(p => p.exit === '177')));
+    assert.ok(outbound.some(g => g.signs.some(p => p.exit === (line === 1 ? '143' : '10A'))));
+    for (const guide of outbound) {
+      const other = inbound.find(g => back.geo.outbound(g.s) === guide.s);
+      assert.deepEqual(other.signs, guide.signs);
+      for (const [route, { s, headingY, position, span, signs }] of [[out,guide],[back,other]]) {
+        assert.notEqual(terrainAt(route,s).area, 'tunnel');
+        const road = expressway(route,s);
+        const dir = Math.sign(Math.cos(headingY - route.geo.track.yaw(s)));
+        const heading = signs.find(sign => sign.direction)?.direction;
+        if (heading) assert.equal((dir > 0) !== route.reverse, ['SOUTH','EAST'].includes(heading));
+        const offset = MID + road.offset + dir * (road.median + road.edge) / 2;
+        const [x,,z] = route.geo.track.point(s,offset);
+        assert.ok(Math.hypot(position[0]-x,position[2]-z) < .01);
+        assert.ok(span > road.lanes*LANE && span < road.edge-road.median);
+        const [a,,b] = route.geo.track.point(s-5*dir,offset);
+        assert.ok((a-x)*Math.sin(headingY) + (b-z)*Math.cos(headingY) > 2);
+      }
+    }
+  }
+});
+
+test('dynamic traffic clears old vehicle models when the next frame has fewer cars', () => {
+  const root = new Group(), traffic = new Parts(root, undefined, true, 5);
+  for (const count of [4, 1, 0]) {
+    traffic.begin();
+    for (let i = 0; i < count; i++) vehicle(traffic,[i*6,0,0],0,i);
+    if (count > 1) bus(traffic,0,0,12,0,true);
+    traffic.finish();
+    assert.equal(root.children.reduce((sum,mesh) => sum+mesh.count,0),count + Number(count > 1));
+  }
+  dispose(root);
+});
+
+test('river crossings expose water below the rails without covering nearby pavement', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0));
+  for (const [line, marker] of [[1,7860],[2,9545],[2,9851]]) for (const reverse of [false,true]) {
+    const route = makeRoute(line, reverse), s = route.geo.outbound(marker), root = new Group();
+    const pavement = roadSurface(root,route,s-24,s+24,intersections(route));
+    for (const dx of [-20,0,20]) {
+      ray.ray.origin.set(...route.geo.track.point(s+dx,MID,20));
+      const [hit] = ray.intersectObject(root);
+      assert.equal(hit.object.material,dx ? pavement.material : water);
+      if (!dx) assert.ok(route.height(s) - hit.point.y > 4);
+    }
+    dispose(root);
   }
 });
 

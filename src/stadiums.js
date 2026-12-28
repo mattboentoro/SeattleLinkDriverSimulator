@@ -3,6 +3,7 @@ import { PI, Parts, faces, group, panel, random, texture } from './gfx.js';
 import { landmarks, stadiumDistrict } from './geography.js';
 import { MID, STREET_Y, downtownFreeway } from './roads.js';
 import { Buildings, parkedBus, tree } from './scenery.js';
+import { glazing } from './surfaces.js';
 
 const white = 0xf5f7f6, navy = 0x123660, steel = 0x273b40, brick = 0xb7725d;
 const concrete = 0xbcb7ab, shadow = 0x1c2b32;
@@ -447,7 +448,7 @@ function districtBlock(b, rng, x, z, w, d, n, type) {
     b.box(x, h - 1.88, z, w + .86, 1.12, d + .86, 0x586b70);
   } else {
     const pitch = h / n;
-    for (let i = 0; i < n; i++) b.box(x, pitch * (i + .5), z, w + .44, pitch * (glass ? .84 : .58), d + .42,
+    for (let i = 0; i < n; i++) b.layer(glazing).box(x, pitch * (i + .5), z, w + .44, pitch * (glass ? .84 : .58), d + .42,
       glass ? 0x386275 : type === 'hotel' ? 0x9fb6c0 : 0x334550);
     for (let u = 0; u < d; u += 5.7) b.box(x, h / 2, z + u - d / 2, w + .91, h, glass ? .32 : 1.47, color);
     for (let u = 0; u < w; u += 6) b.box(x + u - w / 2, h / 2, z, glass ? .32 : 1.46, h, d + .87, color);

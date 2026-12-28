@@ -1,6 +1,7 @@
 import { airportDistrict, basemap, bellevueStop, inBellevue, landmarks, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
 import { drawAerial } from './metro.js';
+import { crossStreets, highwayLabels, routeShield } from './road-guides.js';
 
 const places = [
   ['SEATTLE', 47.612, -122.331], ['BELLEVUE', 47.612, -122.19],
@@ -435,7 +436,7 @@ export class RailMap {
     }
     for (const dot of dots) if (!main.includes(dot)) stationLabel(dot);
     if (route.line === 2 && scale > .1) {
-      for (const [name, x, z] of [['Lake Bellevue',10398,-2230],['I-405',9866,-1432],
+      for (const [name, x, z] of [['Lake Bellevue',10398,-2230],
         ['Overlake',9995,-2210],['Isan Park',9618,-1072],['Eastrail',10220,-1820],
         ['Meydenbauer Center',9627,-1773],['Transit Center',9381,-1729],
         ['NE 8th St',10030,-1926],['Main St',9420,-1124],['112th Ave SE',9730,-773],
@@ -452,9 +453,28 @@ export class RailMap {
     }
     if (route.line === 1 && scale > .088) {
       for (const [name, xy] of [['Control tower', airportDistrict.tower], ['Angle Lake Park', [1945,19165]],
-        ['Bow Lake', [2016,17972]], ['Rental cars', [2008,15425]], ['SEA garage', [1550,17410]]]) {
+        ['Bow Lake', [2016,17972]], ['Rental cars', [2008,15425]], ['SEA garage', [1550,17410]],
+        ['S 176th St',[2092,17161]], ['S 188th St',[1895,18430]], ['S 200th St',[1812,19772]],
+        ['Airport Expressway',[1511,16160]]]) {
         label(name, ...this.xy(xy), '#bed6dc', 10.3, 0);
       }
+    }
+    if (scale > .08) for (const [marker,name,other] of crossStreets) {
+      if (route.line !== (marker < 8000 ? 1 : 2)) continue;
+      const [x,y] = this.xy(route.geo.locate(route.geo.outbound(marker)));
+      label(name,x,y,'#c2d5df',10.3,-1);
+      if (other) label(other,x,y,'#c2d5df',10.3);
+    }
+    if (scale > .019) for (const [number,east,south,exit,name] of highwayLabels) {
+      const [x,y] = this.xy([east,south]);
+      if (x < 30 || y < 18 || x > w-30 || y > h-18) continue;
+      const u = [x+18,x-18].find(u => !reserved.some(([a,b,c,d]) =>
+        u+14 > a && u-14 < c && y+13 > b && y-13 < d));
+      if (u === undefined) continue;
+      routeShield(c,number,u,y,20);
+      reserved.push([u-13,y-11,u+13,y+11]);
+      if (name && scale > .085)
+        label(exit ? `Exit ${exit} · ${name}` : name,u+Math.sign(u-x)*6,y,'#e1e6d9',10,Math.sign(u-x));
     }
     for (const item of places) {
       const [x, y] = this.xy(item.xy);

@@ -5,31 +5,44 @@ import * as T from 'three';
 const bearing = T.MathUtils.degToRad(154), altitude = T.MathUtils.degToRad(48);
 export const sunDirection = new T.Vector3(Math.sin(bearing), Math.tan(altitude), -Math.cos(bearing)).normalize();
 const rotation = 1.5 * Math.PI - bearing - 2 * Math.PI * 1218 / 2048;
-const skyTexture = { value: null };
+export const skyTexture = { value: null };
 export const reflectionLight = { value: 1 };
+export const outdoorTime = { value: 0 };
+export const skySampling = `
+  uniform sampler2D panorama;
+  vec3 skyAt(vec3 ray) {
+    vec2 uv = vec2(atan(ray.z, -ray.x) / 6.2831853 - (${rotation / (2 * Math.PI)}),
+                   asin(clamp(ray.y, -1., 1.)) / 3.14159265 + .5);
+    return texture2D(panorama, uv).rgb;
+  }`;
 
 export function skyDome(map) {
   map.wrapS = T.RepeatWrapping;
   skyTexture.value = map;
   const material = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false,
-    uniforms: { panorama: skyTexture },
+    uniforms: { panorama: skyTexture, sun: { value: sunDirection } },
     vertexShader: `
       varying vec2 vUv;
+      varying vec3 direction;
       void main() {
         vUv = uv;
+        direction = mat3(modelMatrix) * position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
       uniform sampler2D panorama;
+      uniform vec3 sun;
       varying vec2 vUv;
+      varying vec3 direction;
       void main() {
-        vec3 light = texture2D(panorama, vUv).rgb;
-        vec3 x = light * vec3(.76, .86, .95);
-        // Compress HDR highlights here, not on signs, lamps or the dashboard.
-        vec3 color = x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14);
-        color = mix(vec3(.55, .68, .78), color, smoothstep(.485, .545, vUv.y));
-        gl_FragColor = vec4(clamp(color, 0., 1.), 1.);
+        vec3 ray = normalize(direction);
+        float facing = max(dot(ray, sun), 0.);
+        vec3 light = min(texture2D(panorama, vUv).rgb, vec3(12.));
+        vec3 tint = mix(vec3(.83,.98,1.12), vec3(1.24,1.06,.86), pow(facing, 4.));
+        vec3 horizon = vec3(.58,.69,.78) + vec3(.64,.36,.12) * pow(facing, 3.);
+        vec3 color = mix(horizon, light * tint, smoothstep(-.035, .285, ray.y));
+        gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
       }`
   });
@@ -47,23 +60,21 @@ export function reflective(material, strength, cab = false) {
     shader.uniforms.daylight = reflectionLight;
     shader.uniforms.gloss = { value: strength };
     shader.fragmentShader = `
-      uniform sampler2D panorama;
+      ${skySampling}
       uniform float daylight, gloss;
       ${shader.fragmentShader}`.replace('#include <envmap_fragment>', `
       vec3 eye = normalize(vViewPosition);
       vec3 skyRay = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
-      vec2 skyUV = vec2(atan(skyRay.z, -skyRay.x) / (2. * PI) - (${rotation / (2 * Math.PI)}),
-                        asin(clamp(skyRay.y, -1., 1.)) / PI + .5);
-      vec3 skyColor = min(texture2D(panorama, skyUV).rgb, vec3(2.2));
+      vec3 skyColor = min(skyAt(skyRay), vec3(4.)) * vec3(.89, .97, 1.);
       float fresnel = pow(1. - saturate(dot(eye, normal)), 3.);
-      float shine = daylight * gloss * (.58 + fresnel) * smoothstep(-.54, .14, skyRay.y);
+      float shine = daylight * gloss * (.73 + fresnel) * smoothstep(-.15, .19, skyRay.y);
       ${cab ? `
         float glass = step(.1, vMapUv.x) * step(vMapUv.x, .9) * step(.34, vMapUv.y) * step(vMapUv.y, .79);
-        shine *= mix(.08, 1., glass);
+        shine *= mix(.06, 1., glass);
         if ((vMapUv.y > .79 && vMapUv.y < .88) || (vMapUv.y > .21 && vMapUv.y < .28))
-          outgoingLight = max(outgoingLight, diffuseColor.rgb * 1.12);
+          outgoingLight = max(outgoingLight, diffuseColor.rgb * 1.27);
       ` : ''}
-      outgoingLight = mix(outgoingLight, skyColor, shine);`);
+      outgoingLight = mix(outgoingLight, skyColor, min(shine, .78));`);
   };
   material.customProgramCacheKey = () => cab ? 'cab-reflection' : 'sky-reflection';
   return material;

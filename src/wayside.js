@@ -1,71 +1,200 @@
 import * as T from 'three';
 import { PI, groundPoint, group, keep, panel, texture, yaw } from './gfx.js';
-import { MID, STREET_Y, expressway, roadCenter } from './roads.js';
+import { MID, STREET_Y, downtownFreeway, expressway, roadCenter } from './roads.js';
+import { crossStreets, highwayFont, highwayGuides, routeShield } from './road-guides.js';
+import { terrainAt } from './routes.js';
+import { bridge } from './surfaces.js';
 
 const steel = 0x657887, white = 0xe7eeed, concrete = 0xb0b8b8;
 const signFaces = new Map();
 
-export function roadSign(number, inbound) {
-  const key = `${number}:${inbound}`;
+function signFace(key, w, h, paint) {
   if (signFaces.has(key)) return signFaces.get(key);
-  const airport = number === 'SEA';
-  const interstate = number === 5 || number === 405 || number === 90;
-  const direction = number === 5 || number === 405 ? (inbound ? 'NORTH' : 'SOUTH') : (inbound ? 'WEST' : 'EAST');
-  const map = keep(texture(640, 172, c => {
-    c.fillStyle = airport ? '#14496c' : '#07574e';
-    c.fillRect(0, 0, 640, 172);
-    c.lineWidth = 4;
-    c.strokeStyle = '#f0f6ee';
-    c.beginPath();
-    c.roundRect(6, 6, 628, 160, 12);
-    c.stroke();
+  const map = keep(texture(w,h, c => {
     c.textAlign = 'center';
-    c.fillStyle = 'white';
-    if (interstate) {
-      const shield = new Path2D('M49 32 Q80 39 106 28 Q132 39 163 32 Q173 117 106 144 Q39 117 49 32Z');
-      c.fillStyle = '#214c89';
-      c.fill(shield);
-      c.save();
-      c.clip(shield);
-      c.fillStyle = '#b2433e';
-      c.fillRect(42, 20, 128, 40);
-      c.restore();
-      c.stroke(shield);
-      c.fillStyle = 'white';
-    } else {
-      c.beginPath();
-      c.roundRect(40, 33, 139, 105, 19);
-      c.fill();
-      c.fillStyle = '#1b3547';
-    }
-    c.font = `bold ${String(number).length > 2 ? 56 : 69}px Arial`;
-    c.fillText(number, 106, interstate ? 116 : 106);
-    c.fillStyle = 'white';
-    c.font = 'bold 62px Arial';
-    c.fillText(airport ? (inbound ? 'Seattle' : 'Terminal') : direction, 362, 109, 302);
-    c.lineWidth = 12;
-    c.stroke(new Path2D('M570 48V121M535 89L570 124L605 89'));
+    c.textBaseline = 'middle';
+    paint(c,w,h);
+    c.lineWidth = 3;
+    c.strokeStyle = '#f4f6ef';
+    c.beginPath();
+    c.roundRect(4,4,w-8,h-8,9);
+    c.stroke();
   }));
-  const material = keep(new T.MeshBasicMaterial({ map }));
+  const material = keep(new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0x888888 }));
   signFaces.set(key, material);
   return material;
 }
 
-function gantry(root, b, route, s, hwy) {
-  for (const dir of [-1, 1]) {
-    const center = MID + hwy.offset;
-    const from = center + dir * (hwy.median + .33), to = center + dir * (hwy.edge - .31);
-    for (const x of [from, to]) b.cyl(...groundPoint(s, x, 3.15), .113, 6.72, steel);
-    for (const y of [5.91, 6.42]) b.rod(groundPoint(s, from, y), groundPoint(s, to, y), .105, steel);
-    const board = group(root);
-    board.position.set(...groundPoint(s, (from + to) / 2, 6.25));
-    board.rotation.y = yaw(s) + (dir === 1 ? 0 : PI);
-    b.box(...board.position, 8.09, 2.21, .16, steel, 0, yaw(s));
-    panel(board, roadSign(hwy.number, route.reverse !== (dir < 0)), 0, 0, .091, 8, 2.15);
-  }
+export function streetBlade(b, name, x, y, z, angle, subtitle = '') {
+  const width = Math.min(5.1, Math.max(2.6, .234 * name.length + .57));
+  const height = subtitle ? 1.01 : .676;
+  const material = signFace(`${name}:${subtitle}`, 512, subtitle ? 186 : 124, (c,w,h) => {
+    c.fillStyle = '#08714d';
+    c.fillRect(0,0,w,h);
+    c.fillStyle = '#fff';
+    c.font = highwayFont(102);
+    c.fillText(name,w/2,64,w-34);
+    if (subtitle) {
+      c.fillStyle = '#814731';
+      c.fillRect(0,122,w,64);
+      c.fillStyle = '#ffffff';
+      c.fillRect(0,121,w,3);
+      c.font = highwayFont(54);
+      c.fillText(subtitle,w/2,156,w-24);
+    }
+  });
+  b.box(x,y,z,width+.046,height+.04,.076,0x687677,0,angle);
+  const blade = panel(b.parent,material,x+.041*Math.sin(angle),y,z+.041*Math.cos(angle),width,height,angle);
+  blade.name = name;
 }
 
-export function highwayDetails(root, b, route, s, lake) {
+function arrow(c, x, y, direction) {
+  c.save();
+  c.translate(x,y);
+  c.scale(.82,.82);
+  if (direction) c.rotate(direction * PI/4);
+  else c.rotate(PI);
+  c.fill(new Path2D('M-9 25V-7L-26 1V-11L0 -35L26 -11V1L9 -7V25Z'));
+  c.restore();
+}
+
+function guideFace(spec) {
+  const { lines, shield, direction, exit, airport, only, turn = exit ? 1 : 0 } = spec;
+  return signFace(JSON.stringify(spec), 512, 256, (c,w,h) => {
+    c.fillStyle = airport ? '#155299' : '#08644f';
+    c.fillRect(0,0,w,h);
+    c.fillStyle = '#fffff7';
+    const top = exit ? 53 : 8;
+    if (exit) {
+      c.font = highwayFont(49);
+      c.fillText(`EXIT  ${exit}`,w/2,31);
+      c.fillRect(3,52,w-6,3);
+    }
+    if (spec.split) {
+      routeShield(c,shield,256,97,73);
+      c.font = highwayFont(43);
+      c.fillText('NORTH',129,89);
+      c.fillText('SOUTH',383,89);
+      c.fillRect(254,136,4,114);
+      c.font = highwayFont(53);
+      c.fillText(lines[0],128,163);
+      c.fillText(lines[1],384,163);
+      arrow(c,128,219,0);
+      c.fillStyle = '#ffbd21';
+      c.fillRect(258,190,249,60);
+      c.fillStyle = '#151813';
+      c.font = highwayFont(37);
+      c.fillText('EXIT',310,222);
+      c.fillText('ONLY',456,222);
+      arrow(c,382,223,0);
+      return;
+    }
+    if (shield === 'plane') {
+      c.fillStyle = '#144e9a';
+      c.fillRect(19,43,127,125);
+      c.fillStyle = '#ffffff';
+      c.fill(new Path2D('M77 86 Q83 38 90 86 L90 99 L135 127 L135 136 L90 122 L88 145 L99 154 L99 160 L83 156 L67 160 L67 154 L78 145 L76 122 L30 136 L30 127 L76 99Z'));
+    } else if (shield) routeShield(c,shield,84,(top+187)/2,115);
+    const words = direction ? [direction, ...lines] : lines;
+    const stride = (185-top)/words.length;
+    for (const [i,line] of words.entries()) {
+      c.font = highwayFont(Math.min(81,stride));
+      c.fillText(line,shield ? 327 : w/2,top+stride*(i+.53),shield ? 329 : w-35);
+    }
+    if (spec.action) {
+      c.font = highwayFont(49);
+      c.fillText(spec.action,w/2,219,w-37);
+      return;
+    }
+    if (only) {
+      c.fillStyle = '#ffbd21';
+      c.fillRect(4,185,w-8,66);
+      c.fillStyle = '#151813';
+      c.font = highwayFont(55);
+      c.fillText('EXIT',117,222);
+      c.fillText('ONLY',395,222);
+    }
+    arrow(c,w/2,219,turn);
+  });
+}
+
+// The origin is the center of one carriageway at pavement height. All
+// panels face approaching traffic, including on a return train journey.
+export function gantry(b, position, angle, span, signs) {
+  const root = group(b.parent);
+  root.position.set(...position);
+  root.rotation.y = angle;
+  root.updateMatrix();
+  b.transform = root.matrix;
+  const half = span/2, steel = 0x96a3a6;
+  for (const k of [-1,1]) {
+    b.cyl(k*half,3.7,0,.135,7.44,steel);
+    b.cyl(k*half,.42,0,.26,.9,concrete);
+    b.cyl(k*half,.912,0,.201,.074,0x48565a);
+    b.box(0,6.85+k*.43,0,span+.32,.173,.19,steel);
+  }
+  const n = Math.ceil(span/1.29);
+  for (let i = 0; i < n; i++) {
+    const a = i%2 ? -.43 : .43;
+    b.beam([i*span/n-half,6.85+a,0],[(i+1)*span/n-half,6.85-a,0],.082,.08,steel);
+  }
+  const width = Math.min(6.77,(span-.69)/signs.length-.1);
+  for (const [i,spec] of signs.entries()) {
+    const x = signs.length === 1 && spec.exit ? (span-width)*.37 : (i-(signs.length-1)/2)*(width+.11);
+    const w = spec.narrow ? width*.65 : width;
+    const h = Math.min(3.26, width * (spec.airport ? .72 : .505));
+    b.box(x,6.85,.19,w+.06,h+.06,.13,0x657171);
+    for (const k of [-1,1]) {
+      b.box(x+w*.38*k,6.85,.08,.09,h,.112,steel);
+      b.box(x+w*.32*k,6.78-h/2,.47,.094,.083,1.1,steel);
+      b.box(x+w*.32*k,6.81-h/2,1,.58,.103,.26,0x393f43);
+    }
+    const board = panel(root,guideFace(spec),x,6.85,.263,w,h);
+    board.name = [spec.exit && `Exit ${spec.exit}`,spec.direction,...spec.lines].filter(Boolean).join(' ');
+  }
+  b.transform = null;
+}
+
+const compass = { N:'NORTH', S:'SOUTH', E:'EAST', W:'WEST' };
+
+export function guideLocations(route) {
+  const { north, south, lake, redmond } = highwayGuides;
+  const placements = [];
+  for (const corridor of route.line === 1 ? [north,south] : [north,lake,redmond]) {
+    for (const [marker,heading,exit,first,second,shield] of corridor) {
+      const s = route.geo.outbound(marker);
+      const hwy = expressway(route,s);
+      if (terrainAt(route,s).area === 'tunnel') continue;
+      const along = heading === 'S' || heading === 'E';
+      const dir = along !== route.reverse ? 1 : -1;
+      const span = hwy.edge - hwy.median - .52;
+      const u = MID + hwy.offset + dir * (hwy.edge + hwy.median)/2;
+      const headingY = route.geo.track.yaw(s) + (dir < 0 ? PI : 0);
+      const position = route.geo.track.point(s,u,STREET_Y);
+      const city = hwy.number === 90 ? (along ? 'Spokane' : 'Seattle') :
+        hwy.number === 520 ? (along ? 'Redmond' : 'Seattle') :
+        along ? (marker < 3000 ? 'Seattle' : 'Tacoma') : (marker < 3000 ? 'Everett' : 'Seattle');
+      const through = { shield:hwy.number, direction:compass[heading], lines:[city] };
+      const branch = { exit, lines:second ? [first,second] : [first], shield, turn:1 };
+      let signs = [through,branch];
+      if (!exit && first === city) signs = [through];
+      if (marker === 5281) signs = [
+        { exit:'3A', lines:['Rainier Ave','South'],turn:0 },branch
+      ];
+      if (marker === 6344) signs = [
+        { exit:'10A', shield:405, lines:['Everett','Renton'], split:true },
+        { exit, lines:['Bellevue','Way'], narrow:true, action:'NEXT RIGHT' }
+      ];
+      if (marker === 8998) signs = [{ lines:['NE 51st St'] },branch];
+      if (marker === 1272) signs = [{ exit:'173', lines:['Northgate Way','1st Ave NE'], turn:0 },branch];
+      if ([696,1642,5564,9912].includes(marker)) branch.action = 'NEXT EXIT';
+      placements.push({ s, position, headingY, span, signs });
+    }
+  }
+  return placements;
+}
+
+export function highwayDetails(b, route, s, lake, guides) {
   const hwy = expressway(route, s + 4);
   if (!hwy) return;
   for (let at = s; at < s + 8; at += 4) {
@@ -83,13 +212,26 @@ export function highwayDetails(root, b, route, s, lake) {
         const half = (hwy.edge - hwy.median) / 2;
         beam(side * (hwy.median + half), -.85, half * 2 + .012, 1.19, 0x828f9a);
         beam(side * edge, -.73, .4, .54, 0xb5c2c8);
+        beam(side*(edge+.13),-1.06,.216,.16,0x566465);
+        if (at%24 === 0) {
+          const center = MID+side*(hwy.median+half);
+          b.box(...groundPoint(at,center,STREET_Y+.007),half*2-.43,.017,.092,0x484749,0,yaw(at));
+          b.box(...groundPoint(at,MID+side*edge,.124),.385,.76,.065,0x575a57,0,yaw(at));
+        }
+        const north = route.reverse ? 1 : -1;
+        if (side === north) {
+          const outer = side*(edge+3.16);
+          beam(outer-side*1.48,-.456,3.2,.49,0xadaaa0);
+          for (const h of [.02,.97]) beam(outer,h,.093,.067,steel);
+          for (let j=0; j<8; j++)
+            b.box(...groundPoint(at+j*.5,MID+outer,.39),.051,1.16,.051,steel,0,yaw(at+j*.5));
+        }
       }
     }
   }
   const at = route.geo.outbound(s);
   if (Math.abs(hwy.slope) > .16 || (at > 320 && at < 412) || (hwy.number === 520 && Math.abs(at - 9146) < 14)) return;
-  if (s % 208 === 80 && (hwy.split || Math.abs(hwy.offset) < 42)) gantry(root, b, route, s, hwy);
-  else if (s % 48 === 0) {
+  if (s % 48 === 0 && !guides.some(g => Math.abs(g.s-s-4)<5)) {
     for (const side of hwy.split ? [-1, 1] : [0]) {
       const x = MID + hwy.offset + side * (hwy.edge - .25);
       b.cyl(...groundPoint(s + 4, x, 4.42), .084, 9, steel);
@@ -118,6 +260,7 @@ export function roadFurniture(b, side, s, kind) {
 }
 
 function footbridge(b, route, s, north) {
+  b = b.layer(bridge);
   const direction = route.reverse ? -1 : 1;
   const a = north ? 9 : -65, span = north ? 64 : 88;
   const width = 2.06, y = north ? 6.35 : 7.62;
@@ -163,13 +306,45 @@ function sportsField(b, route, s) {
   b.transform = null;
 }
 
-export function localFeatures(b, route, start, end) {
+export function localFeatures(b, route, start, end, guides, crossings) {
   const at = (anchor, draw) => {
     const s = route.geo.outbound(anchor);
     if (s >= start && s < end) draw(s);
   };
+  for (const {s,position,headingY,span,signs} of guides)
+    if (s >= start && s < end) gantry(b,position,headingY,span,signs);
+  for (const {s,under} of crossings) {
+    if (under || s < start || s >= end) continue;
+    const item = crossStreets.find(([m]) => Math.abs(route.geo.outbound(s)-m) < 2);
+    if (!item) continue;
+    for (const k of [-1,1]) {
+      const mark = s+k*6.31, u = roadCenter(k), angle = yaw(mark) + (k < 0 ? PI : 0);
+      const edge = u+k*5.04;
+      b.cyl(...groundPoint(mark,edge,2.88),.104,6.18,steel);
+      b.beam(groundPoint(mark,edge,5.84),groundPoint(mark,u-k*4.08,5.84),.153,.175,steel);
+      const first = (k > 0) !== route.reverse;
+      streetBlade(b,first || !item[2] ? item[1] : item[2], ...groundPoint(mark-k*.16,u+k*3.03,5.77), angle);
+      for (const dx of [-3.49,.55]) {
+        const x = u+k*dx;
+        b.box(...groundPoint(mark,x,5.44),.48,1.31,.39,0x232929,0,angle);
+        for (let i = 0; i < 3; i++)
+          b.cyl(...groundPoint(mark-k*.216,x,5.84-i*.396),.143,.082,i === 2 ? 0x3cad78 : 0x3c3832,PI/2,angle);
+      }
+    }
+  }
   at(2029, s => footbridge(b, route, s, true));
   if (route.line === 2) {
+    const [x,,z] = downtownFreeway(route);
+    at(5074, () => {
+      gantry(b,[x+6,STREET_Y+.115,z+111],0,11.57,[
+        {shield:5,direction:'NORTH',lines:['Vancouver BC']},
+        {exit:'164B',lines:['E Martinez Dr'],turn:1}
+      ]);
+      gantry(b,[x-6,STREET_Y+.115,z-67],PI,11.57,[
+        {shield:5,direction:'SOUTH',lines:['Tacoma','Portland']},
+        {exit:'164',shield:90,lines:['Bellevue','Spokane'],turn:1}
+      ]);
+    });
     at(8870, s => footbridge(b, route, s, false));
     at(9612, s => sportsField(b, route, s));
   }

@@ -3,8 +3,10 @@ import { bellevueDistrict as district } from './bellevue-data.js';
 import { bellevueFrame, bellevueStructures } from './bellevue-roads.js';
 import { stationFrame, trackCoordinates } from './district-roads.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
-import { asphalt, masonry } from './surfaces.js';
-import { roadSign } from './wayside.js';
+import { asphalt, glazing, masonry } from './surfaces.js';
+import { gantry, streetBlade } from './wayside.js';
+import { lake } from './water.js';
+import { shrub } from './vegetation.js';
 
 const white = 0xeff1e9, concrete = 0xbcc6c5, steel = 0x516673, ink = 0x263d4e, brick = 0xb75736;
 
@@ -18,7 +20,8 @@ function downtown(x, z) {
 }
 
 function cityCenterPlaza(b, x, y, z, w, h, d) {
-  b.box(x-w*.14,y+h/2,z,w*.71,h,d,0x7bb6cb);
+  const glass = b.layer(glazing);
+  glass.box(x-w*.14,y+h/2,z,w*.71,h,d,0x7bb6cb);
   b.box(x-w*.29,y+h+.79,z-d*.04,w*.48,1.69,d*.89,0xadc2c8);
   const bow = (i, height) => {
     const t = i/7-1;
@@ -33,7 +36,7 @@ function cityCenterPlaza(b, x, y, z, w, h, d) {
     b.box(...bow(i,h*.5),.34,h+.27,.21,white);
     if (i === 14) break;
     const pane = [0x85c6d9,0x77b5d2,0x6eaccb,0x90cada,0x65a6c0][Math.floor(i/3)];
-    b.beam(bow(i,h*.5),bow(i+1,h*.5),.15,h,pane);
+    glass.beam(bow(i,h*.5),bow(i+1,h*.5),.15,h,pane);
     for (let f = 1; f <= 24; f++) {
       const dy = f*h/24;
       b.beam(bow(i,dy),bow(i+1,dy),.24,f === 24 ? .69 : .112,f === 24 ? white : 0xc4dbe3);
@@ -56,7 +59,7 @@ function tower(b, [east,south,width,depth,height,style]) {
     style === 'terrace' ? 0x5086a4 : style === 'blade' ? 0x386388 : 0x436b80;
   const tier = (lo, hi, width, depth, shift = 0) => {
     const cx = x + shift, y = base+lo, span = hi-lo;
-    b.box(cx,y+span/2,z,width,span,depth,pane);
+    b.layer(glazing).box(cx,y+span/2,z,width,span,depth,pane);
     const floors = Math.round(span/(balcony ? 1.63 : 2.02));
     for (let f = 1; f < floors; f++) {
       const lip = balcony ? .98 : red ? .41 : .13;
@@ -105,7 +108,7 @@ function tower(b, [east,south,width,depth,height,style]) {
 }
 
 function skyline(root) {
-  const city = new Buildings(root), b = new Parts(root), rng = random(1106);
+  const city = new Buildings(root), b = new Parts(root,masonry,true), rng = random(1106);
   for (const [x,z,w,d,h] of district.blocks) {
     const [u,v] = downtown(x,z), y = 4.36 + Math.max(0,v-52)*.065;
     if (v > 103 || (u > -78 && v > 60)) continue;
@@ -115,13 +118,13 @@ function skyline(root) {
     city.tower(u,y,v,width,h*.46,depth,rng(),h >= 35);
   }
   b.box(-2,-.66,-70,33,10.2,19,0xb9aa91);
-  for (const y of [-3.45,-.28,2.95]) b.box(-2,y,-70,33.33,1.81,19.32,0x536f7d);
+  for (const y of [-3.45,-.28,2.95]) b.layer(glazing).box(-2,y,-70,33.33,1.81,19.32,0x536f7d);
   b.box(-2,4.31,-70,34,.51,19.88,0xe5dac6);
   for (const block of district.towers) tower(b,block);
   // Retail levels at the base of the two stone Bravern towers.
   for (const [x,z,w,d] of [[-62,-43,25,31],[-40,-55,20,16],[-41,-73,61,15]]) {
     b.box(x,5.28,z,w,14.64,d,0xc0ab8b);
-    for (const y of [6.26,9.7]) b.box(x,y,z,w+.17,2.4,d+.17,0x496580);
+    for (const y of [6.26,9.7]) b.layer(glazing).box(x,y,z,w+.17,2.4,d+.17,0x496580);
     for (let i = 0; i <= w; i += 3.2) b.box(x-w/2+i,8.5,z,.64,8.6,d+.53,0xdbc6ae);
     b.box(x,12.6,z,w+.91,.48,d+.91,white);
   }
@@ -147,17 +150,17 @@ function skyline(root) {
 }
 
 function civicCenter(hall, convention, hub) {
-  const b = new Parts(hall,lit,true);
+  const b = new Parts(hall,masonry,true);
   for (const [x,z,w,angle] of [[-44,34,40,.66],[-9,37,52,-.43]]) {
     b.box(x,2.2,z,w,23.6,15,0xbbc1bc,0,angle);
     for (let i = 0; i < 5; i++) {
-      b.box(x,2.1+i*2.53,z,w+.27,1.62,15.29,0x455f72,0,angle);
+      b.layer(glazing).box(x,2.1+i*2.53,z,w+.27,1.62,15.29,0x455f72,0,angle);
       b.box(x,2.98+i*2.53,z,w+1.21,.24,16.13,0xdde3dc,0,angle);
     }
     b.box(x,14.16,z,w+1.34,.59,16.47,white,0,angle);
     b.box(x,14.98,z,w*.38,1.38,6.13,0x8e9b9b,0,angle);
     b.box(x,-3.9,z,w+.14,8.98,15.49,0xae6243,0,angle);
-    for (let i = 1; i <= 2; i++) b.box(x,.7-i*2.83,z,w+.21,1.26,15.58,0x57707d,0,angle);
+    for (let i = 1; i <= 2; i++) b.layer(glazing).box(x,.7-i*2.83,z,w+.21,1.26,15.58,0x57707d,0,angle);
   }
   b.box(-32,10.16,20,10.8,21.65,8.8,brick);
   for (let i = 0; i <= 8; i++) b.box(-37.1+1.28*i,10.09,20,.16,21.94,9.02,0xdd7951);
@@ -170,9 +173,9 @@ function civicCenter(hall, convention, hub) {
   panel(hall,print('Bellevue City Hall','#fdf9e9','#9e4227'),-27,3.04,11.13,10.21,1.52,PI);
   b.finish();
 
-  const m = new Parts(convention,lit,true);
+  const m = new Parts(convention,masonry,true);
   m.box(-6,-.54,-42,51,25,26,0xc4b699);
-  m.box(-6,8.5,-42,51.5,3.18,26.5,0x4a6878);
+  m.layer(glazing).box(-6,8.5,-42,51.5,3.18,26.5,0x4a6878);
   m.box(-6,12.14,-42,52,.65,26.9,0xe0d6ba);
   m.box(-12,13.05,-41,27,1.49,15,0xa7a799);
   for (let i = 0; i < 11; i++) {
@@ -180,12 +183,12 @@ function civicCenter(hall, convention, hub) {
     m.box(-28.5+i*5,7.88,-28.72,.16,2.93,.13,steel);
   }
   m.box(19.93,-1.56,-40,1.08,21,20.1,0xaa9172);
-  m.box(20.52,1.06,-40,.3,7.13,19.97,0x4a6673);
+  m.layer(glazing).box(20.52,1.06,-40,.3,7.13,19.97,0x4a6673);
   for (let i = 0; i < 6; i++) m.box(20.72,.95,-50+i*4,.55,18.03,.57,0xe0d6ba);
   for (const y of [-3,5,8.51]) m.box(20.86,y,-40,1.33,.31,20.78,0xd6d6c6);
   panel(convention,print('MEYDENBAUER','#fdf7e3','#2b4656',780,120),21.14,6.72,-40,13.55,2.09,PI/2);
   m.box(-6,5.74,-28.18,52.4,.89,2.25,0xd4d8cc);
-  m.box(-7,2.13,-28.72,32.9,6.42,.86,0x486a78);
+  m.layer(glazing).box(-7,2.13,-28.72,32.9,6.42,.86,0x486a78);
   panel(convention,print('MEYDENBAUER  CENTER','#fff7db','#334e5c',1024,105),-6,8.54,-28.01,21.5,2.16);
   m.finish();
 
@@ -213,12 +216,21 @@ function lamp(b, x, y, z, k) {
   b.box(x+2*k,y+7.43,z,1.24,.15,.39,white);
 }
 
-function intersection(b, x, y, z, radius) {
+function intersection(b, x, y, z, radius, street, avenue) {
   for (const k of [-1,1]) {
     const u = x+8.43*k, v = z+(radius+1.13)*k;
     b.cyl(u,y+3.26,v,.115,6.62,steel);
     b.rod([u,y+6.53,v],[x-5*k,y+6.53,v],.1,steel);
     b.rod([u,y+5.45,v],[x+2.16*k,y+6.5,v],.066,steel);
+    streetBlade(b,street,x+6.13*k,y+6.39,v-.17*k,k > 0 ? PI : 0,
+      street === 'NE 6th St' ? 'Ofc Jordan Jackson Way' : '');
+    b.rod([u,y+6.53,v],[u,y+6.53,z-4.85*k],.104,steel);
+    streetBlade(b,avenue,u-.17*k,y+6.42,v-2.89*k,-k*PI/2);
+    for (const offset of [-3.5,1.16]) {
+      b.box(u,y+5.94,z+offset*k,.38,1.29,.52,ink);
+      for (let i = 0; i < 3; i++)
+        b.cyl(u-.21*k,y+6.32-.39*i,z+offset*k,.14,.08,i === (k > 0 ? 0 : 2) ? (k > 0 ? 0xfb5d43 : 0x31cb94) : 0x384342,0,0,PI/2);
+    }
     for (const lane of [-4.3,-1.52,3.52]) {
       b.box(x+lane,y+5.93,v,.52,1.29,.38,ink);
       for (let i = 0; i < 3; i++)
@@ -248,7 +260,7 @@ function stationBlocks(root, sixth) {
       if (Math.abs(z+19) < 12 || Math.abs(z) < 11) continue;
       const x = side < 0 ? 41 : 63;
       tree(b,x,-12.1,z,6+rng()*4,rng());
-      b.ball(x,-11.86,z,1.72,1.44,3.21,0x628847);
+      shrub(b,x,-11.86,z,1.72,1.44,3.21);
     }
   }
   for (let x = -41; x <= 32; x += 8) {
@@ -256,7 +268,7 @@ function stationBlocks(root, sixth) {
     b.box(x+3.97,h-.76,15.81,8.04,1.84,7.6,0xaa6b4b);
     b.box(x+3.97,h+.23,15.81,8.09,.37,7.64,0x7fa657);
     if (x > -24) tree(b,x+4,h+.34,15.52,5.3+rng()*3.11,rng());
-    for (const dz of [13.2,18.31]) b.ball(x+4,h+.78,dz,3.46,1.03,1.26,0x53844a);
+    for (const dz of [13.2,18.31]) shrub(b,x+4,h+.78,dz,3.46,1.03,1.26);
     if (x > 18) tree(b,x+2,h-.2,-31,7+rng()*2,rng());
   }
   for (let z = -53; z <= 41; z += 7) {
@@ -268,7 +280,9 @@ function stationBlocks(root, sixth) {
     b.box(x,5.39,z,5.12,.13,2.37,0x668c48);
     tree(b,x,5.41,z,5.15+rng()*2.5,rng());
   }
-  intersection(b,52,-11.51,-19,7.35);
+  intersection(b,52,-11.51,-19,7.35,'NE 6th St','112th Ave NE');
+  intersection(b,-84,4.76,-19,7.35,'NE 6th St','110th Ave NE');
+  intersection(b,-84,8.58,114,7.35,'Main St','110th Ave NE');
   for (const k of [-1,1]) for (let i = 0; i < 12; i++)
     b.box(52+i-5.5,-11.65,-19+9.25*k,.49,.042,2.6,white);
   sidewalk.finish();
@@ -307,7 +321,7 @@ function eastMain(parent, route, cutaways) {
   for (let z = -98; z < 56; z += 7.5) {
     if (Math.abs(Math.abs(z)-36) > 6) tree(b,-29,0,z,6+rng()*4,rng());
     (rng() < .62 ? fir : tree)(trees,14+rng()*2,0,z,7+rng()*9,rng());
-    b.ball(10.35,.89,z,1.55,1.43,3.65,rng() < .5 ? 0x547742 : 0x82a34a);
+    shrub(b,10.35,.89,z,1.55,1.43,3.65,rng()>.5);
   }
   for (let z = -87; z < 52; z += 26) lamp(b,-27.45,0,z,1);
   for (let z = -94; z < 47; z += 3) {
@@ -333,7 +347,7 @@ function eastMain(parent, route, cutaways) {
     faces(hill,[...a,...c,...d,...a,...d,...e],[0x61854a,0x6f9655]);
     for (let i = 0; i < 10; i++) {
       const x = k*(9.8+rng()*(Math.abs(far)-10.2));
-      green.ball(x,i*.83+.45,43+i*1.37,1.18,1.25,1.29,i%3 ? 0x618a48 : 0x92ac5b);
+      shrub(green,x,i*.83+.45,43+i*1.37,1.18,1.25,1.29,i%3===0);
     }
   }
   for (let j = 0; j < 33; j++) {
@@ -350,19 +364,19 @@ function eastMain(parent, route, cutaways) {
   return frame;
 }
 
-function freeway(root) {
+function freeway(root, cross) {
   const b = new Parts(root,lit,true);
-  for (const [x,z,north] of [[90,32,false],[119,-44,true]]) {
-    const k = north ? 1 : -1;
-    for (const side of [-1,1]) b.cyl(x+side*7.5,-8.76,z,.155,7.11,steel);
-    for (const y of [-5.74,-4.9]) b.rod([x-7.6,y,z],[x+7.6,y,z],.128,steel);
-    b.box(x,-5.21,z,9.13,2.56,.36,steel);
-    panel(root,roadSign(405,north),x,-5.21,z+.19*k,9,2.41,north ? 0 : PI);
-  }
+  const north = { shield:405,direction:'NORTH',lines:['Everett'] };
+  const south = { shield:405,direction:'SOUTH',lines:['Renton'] };
+  gantry(b,[90,-12.11,cross-73],PI,14.1,[south,{exit:'13B',lines:['NE 8th St']}]);
+  gantry(b,[90,-12.11,cross-13],PI,14.1,[{exit:'13A',lines:['NE 4th St']}]);
+  gantry(b,[119,-12.11,115],0,14.1,[north,{exit:'13A-B',lines:['NE 4th St','NE 8th St']}]);
+  gantry(b,[119,-12.11,-43],0,14.1,[north,{exit:'14',shield:520,lines:['Redmond','Seattle']}]);
+  gantry(b,[90,-12.11,36],PI,14.1,[south,{exit:'12',lines:['SE 8th St']}]);
   for (const x of [69,139,148]) for (let z = -201; z <= 190; z += 9) {
     if (Math.abs(z+19) < 16 || Math.abs(z) < 10 || Math.abs(z+96) < 19 || Math.abs(z-63) < 17 ||
       (x > 130 && z < -41 && z > -103)) continue;
-    b.ball(x,x < 140 ? -11.5 : -8.84,z,1.97,1.87,3.12,0x61914a);
+    shrub(b,x,x < 140 ? -11.5 : -8.84,z,1.97,1.87,3.12);
   }
   b.finish();
 }
@@ -456,7 +470,7 @@ function commercialFrontage(root, plot, x, z, cross) {
     edges.box((a+end)/2,.287,cross,end-a,.2,1.46,0xb9b8aa);
     edges.box((a+end)/2,.399,cross,end-a-.81,.09,1.24,0x587545);
     for (let u = a+1.5; u < end-1; u += 2.34) {
-      edges.ball(u,.635,cross,1.31,.49,.61,0x55753f);
+      shrub(edges,u,.635,cross,1.31,.49,.61);
       if (u < a+2) tree(edges,u,.42,cross,3.8,rng());
     }
   }
@@ -520,7 +534,8 @@ function wilburton(root, route, plot) {
   frontage.trim.box(150,-9.44,23,27,5.73,19,0x858f8a);
   frontage.trim.box(151,-9.07,-44,21,6.56,31,0x858f8a);
   frontage.finish();
-  intersection(b,176,.23,cross,10.5);
+  intersection(b,176,.23,cross,10.5,'NE 8th St','116th Ave NE');
+  intersection(b,177,.23,63,7.35,'NE 4th St','116th Ave NE');
   for (const v of [cross-12,cross+12]) b.box(298,.08,v,226,.2,2.02,concrete);
   for (const u of [167.78,184.22]) b.box(u,.025,z-33,2.12,.2,140,concrete);
   b.box(x+12.87,.065,z-5,3.64,.19,82,concrete);
@@ -538,13 +553,10 @@ function wilburton(root, route, plot) {
     b.box(x-21,.16,z+i*9,4.92,.46,4.52,0x739356);
   }
   // Lake Bellevue keeps its irregular outline northeast of the island.
-  const lake = district.lake.map(([u,v]) => [x+(u-10241)*.433,z+(v+2028)*.421]);
-  surface(root,lake,.04,0x519eb9);
-  for (let i = 0; i < 68; i++) {
-    b.box(x+36+rng()*53,.066,z-94+rng()*39,1+rng()*5,.02,.13,i%4 ? 0x7dbccd : 0xcce8e5);
-  }
-  for (const [u,v] of lake) {
-    b.ball(u,.43,v,3.15,1.66,2.04,0x779b59);
+  const shore = district.lake.map(([u,v]) => [x+(u-10241)*.433,z+(v+2028)*.421]);
+  lake(root,shore,.04);
+  for (const [u,v] of shore) {
+    shrub(b,u,.43,v,3.15,1.66,2.04);
     tree(b,u,0,v,5+rng()*5,rng());
   }
   for (let i = 0; i < 42; i++) {
@@ -604,7 +616,7 @@ export function buildBellevue(parent, route, ground) {
   stationBlocks(plot('Plaza terraces'),sixth);
   // Preserve East Main's own station frame inside the Downtown batch.
   root.attach(eastMain(parent,route,cutaways));
-  freeway(root);
+  freeway(root,trackCoordinates(route,root)(7560)[2]);
   wilburton(root,route,plot);
   root.updateMatrixWorld(true);
   return { root, paths, cutaways, vehicles, skyline: towers };

@@ -1,4 +1,5 @@
-import { Parts, ease, lit, point, yaw } from './gfx.js';
+import { Parts, ease, point, yaw } from './gfx.js';
+import { bridge } from './surfaces.js';
 import { airportAt } from './geography.js';
 import { MID, OTHER } from './roads.js';
 import { roadNetwork, trackCoordinates } from './district-roads.js';
@@ -57,7 +58,7 @@ export function airportSwitches(parts, route, start, end) {
 
 export function airportRoads(parent, { at }) {
   const { road, paths, bridges, traffic } = roadNetwork(parent);
-  const b = new Parts(parent, lit, true);
+  const b = new Parts(parent, bridge, true);
 
   const p = (x, z, y = .08) => [x, y, z];
   const lane = (s, u, y = .08) => at(s, u, y);
@@ -104,7 +105,7 @@ export function airportRoads(parent, { at }) {
   const ramp = road('Return to terminal', [lane(8498,-16), lane(8487,-22), lane(8477,-24,3.6),
     lane(8462,-20,8.35), lane(8453,0,8.7), lane(8457,20,8.35), lane(8476,25,3.6),
     lane(8498,22), lane(8508,17)], 1, { oneWay: true, cover: true });
-  const streetPiers = new Parts(street, lit, true), rampPiers = new Parts(ramp, lit, true);
+  const streetPiers = new Parts(street, bridge, true), rampPiers = new Parts(ramp, bridge, true);
   for (const k of [-1, 1]) {
     for (const u of [7.22,24.5]) column(lane(8437,k*u,8.94),1.3,streetPiers);
     column(lane(8454,7.3*k,8.5),1.3,rampPiers);

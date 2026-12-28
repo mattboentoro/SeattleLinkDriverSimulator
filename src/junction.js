@@ -4,6 +4,7 @@ import { stadiumDistrict } from './geography.js';
 import { MID, STREET_Y, downtownFreeway, overFreeway } from './roads.js';
 import { Buildings, parkedBus, tree } from './scenery.js';
 import { metroGarage } from './stadiums.js';
+import { streetBlade } from './wayside.js';
 
 const concrete = 0xabaeab, beam = 0x77808a, pale = 0xd0cec5, dark = 0x344858;
 const whiteRail = 0xd4d9dd;
@@ -147,11 +148,8 @@ function royalBrougham(root, b, pos, at, branch) {
     b.box(...pos(s, x, 1.04), .36, 2.31, .37, 0xf4c949);
     for (const k of [-1, 1])
       b.beam(pos(s, x - .98, 4.03 + k * .49), pos(s, x + .98, 4.03 - k * .49), .19, .08, whiteRail);
-    const sign = group(root);
-    sign.position.set(...pos(s, x - 1.98 * side, 5.13));
-    sign.rotation.y = yaw(at(s)) + (at(s + side) < at(s) ? PI : 0);
-    b.box(...sign.position, 3.25, .59, .11, 0x286254, 0, sign.rotation.y);
-    panel(sign, print('S Royal Brougham Way', '#ffffff', '#186446', 512, 83), 0, 0, .06, 3.18, .52);
+    streetBlade(b,'S Royal Brougham Way',...pos(s-.16*side,x-1.98*side,5.22),
+      yaw(at(s)) + (at(s+side) < at(s) ? PI : 0));
     for (const k of [-1, 1]) {
       const u = 5.77 * k;
       b.cyl(...pos(s, u, .48), .14, 1.36, 0xf3c431);
