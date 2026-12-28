@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
 import { airportAt, platformAt, project, stadiumDistrict } from '../src/geography.js';
-import { expressway, frontage, intersections, LANE, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
+import { expressway, freewayDrop, frontage, intersections, LANE, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
 import { Parts, dispose, setTrack } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
 import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../src/airport-roads.js';
@@ -12,6 +12,9 @@ import { bellevueFrame, bellevueRoads, bellevueStructures } from '../src/bellevu
 import { bellevuePlatform, bellevuePortal } from '../src/bellevue-stations.js';
 import { cabPanels, doorCenters, sidePanel } from '../src/carbody.js';
 import { MetroGround } from '../src/metro.js';
+import { StationBlocks } from '../src/blocks.js';
+import { overheadRoads, roadBridge } from '../src/overpasses.js';
+import { stationArchitecture } from '../src/station-architecture.js';
 import { guideLocations } from '../src/wayside.js';
 import { bus, vehicle } from '../src/vehicles.js';
 import { water } from '../src/water.js';
@@ -170,6 +173,130 @@ test('dynamic traffic clears old vehicle models when the next frame has fewer ca
   dispose(root);
 });
 
+test('same-color cars keep their registrations when moving and changing batch slots', () => {
+  const root = new Group(), traffic = new Parts(root, undefined, true, 2);
+  const render = (keys, z) => {
+    traffic.begin();
+    for (const key of keys) vehicle(traffic, [0, 0, z + key], 0, 2, false, 0, 1, key);
+    traffic.finish();
+    const { instanceColor } = root.children[0];
+    return keys.map((_, i) => [instanceColor.getY(i), instanceColor.getZ(i)]);
+  };
+  const [a, b] = render([12, 34], 0);
+  assert.notDeepEqual(a, b);
+  for (const [letters, digits] of [a, b]) {
+    assert.ok(Number.isInteger(letters) && letters >= 0 && letters < 26 ** 3);
+    assert.ok(Number.isInteger(digits) && digits >= 0 && digits < 10000);
+  }
+  assert.deepEqual(render([34, 12], 60), [b, a]);
+  dispose(root);
+});
+
+test('mid-leg scenery fills the outer Orbit view and unloads after a station jump', () => {
+  for (const [line, marker] of [[1, 7060], [2, 8622.5]]) {
+    const route = makeRoute(line), root = new Group();
+    const blocks = new StationBlocks(root, route, overheadRoads(route));
+    const [x, , z] = route.geo.track.point(platformAt(route, marker), MID);
+    blocks.update(x, z, 575);
+    root.updateMatrixWorld(true);
+    const before = new Set(), quadrants = new Set(), p = new Vector3();
+    root.traverse(mesh => {
+      if (!mesh.isInstancedMesh) return;
+      before.add(mesh);
+      for (let i = 0; i < mesh.count; i++) {
+        p.fromArray(mesh.instanceMatrix.array, 16*i+12).applyMatrix4(mesh.matrixWorld);
+        const d = Math.hypot(p.x-x, p.z-z);
+        if (d > 400 && d < 550) quadrants.add(`${p.x > x}:${p.z > z}`);
+      }
+    });
+    assert.equal(quadrants.size, 4, `Missing outer blocks on line ${line}`);
+    const [u, , v] = route.geo.track.point(-24, MID);
+    blocks.update(u, v, 575);
+    root.traverse(mesh => assert.ok(!before.has(mesh), 'Distant tile still attached'));
+    dispose(root);
+  }
+});
+
+test('open-air road bridges land at grade and clear the running wires in both directions', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse);
+    for (const crossing of overheadRoads(route)) {
+      const scene = new Group(), district = roadBridge(scene, route, crossing);
+      scene.updateMatrixWorld(true);
+      const { name, s, half } = crossing;
+      for (const x of [0, OTHER]) for (const offset of [-half, 0, half]) {
+        const at = s + offset;
+        ray.ray.origin.set(...route.geo.track.point(at, x, route.height(at) + 6.3));
+        ray.far = 6.22;
+        assert.equal(ray.intersectObject(scene).length, 0, `${name}: obstructed wire at ${at}`);
+      }
+      for (const { line: lane } of district.paths ?? []) {
+        assert.ok(lane[0][1] < .2 && lane.at(-1)[1] < .2, `${name}: elevated approach end`);
+        for (let i = 1; i < lane.length; i++) {
+          const p = new Vector3(...lane[i-1]).lerp(new Vector3(...lane[i]), .5);
+          ray.ray.origin.copy(district.root.localToWorld(p));
+          ray.ray.origin.y += 3.5;
+          ray.far = 3.6;
+          const [hit] = ray.intersectObject(scene);
+          assert.ok(hit && Math.abs(hit.distance - 3.5) < .08, `${name}: missing or blocked lane at segment ${i}`);
+        }
+      }
+      dispose(scene);
+    }
+  }
+});
+
+test('Spring District plaza spans the cut and both open stairwells meet the platform', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 8);
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), stop = route.stops.find(st => st.name === 'Spring District');
+    const root = new Group(), frame = stationFrame(root, route, stop);
+    stationArchitecture(frame, route, stop, new MeshBasicMaterial());
+    root.updateMatrixWorld(true);
+    const height = (x, z) => {
+      ray.ray.origin.copy(frame.localToWorld(new Vector3(x, .39, z)));
+      const [hit] = ray.intersectObject(root);
+      assert.ok(hit, `Gap at ${x}, ${z}`);
+      return hit.point.y;
+    };
+    for (let x = -16; x <= 16; x += .25)
+      assert.ok(Math.abs(height(x, 0) - STREET_Y) < .23, `Missing plaza at ${x}`);
+    for (const side of [-1, 1]) {
+      let last = height(side * 7.47, 0);
+      for (let run = .1; run < 14; run += .15) {
+        const step = height(side * 7.47, -side * run);
+        assert.ok(step <= last + .05 && last - step < .24, `Broken stair at ${run}`);
+        last = step;
+      }
+      assert.ok(Math.abs(last - route.height(stop.s) - .523) < .02);
+    }
+    dispose(root);
+  }
+});
+
+test('freeways cross on the correct level without a step in the road or rails', () => {
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse), crossings = intersections(route);
+    const at = name => crossings.find(j => j.name === name || j.other === name).s;
+    for (const street of ['NE 175th St', 'NE 155th St']) {
+      const s = at(street);
+      assert.ok(freewayDrop(route, s) < -6 && route.height(s) > 6, street);
+    }
+    assert.ok(freewayDrop(route, at('NE 145th St')) > 6);
+    if (line === 2) {
+      assert.ok(freewayDrop(route, at('148th Ave NE')) > 6);
+      assert.ok(freewayDrop(route, at('W Lake Sammamish Pkwy NE')) < -6);
+    }
+    const bridge = overheadRoads(route).find(o => o.name === 'NE 185th St');
+    assert.ok(bridge.deck + freewayDrop(route, bridge.s) > 6);
+    for (let s = 0; s < route.stops.at(-1).s; s++) {
+      assert.ok(Math.abs(route.height(s+1) - route.height(s)) < .3, `Track step at ${s}`);
+      assert.ok(Math.abs(freewayDrop(route, s+1) - freewayDrop(route, s)) < .3, `Road step at ${s}`);
+    }
+  }
+});
+
 test('river crossings expose water below the rails without covering nearby pavement', () => {
   const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0));
   for (const [line, marker] of [[1,7860],[2,9545],[2,9851]]) for (const reverse of [false,true]) {
@@ -253,6 +380,45 @@ test('the Redmond Technology ramp descends to the island midpoint and clears bot
       assert.ok(hits.length && hits.every(hit => hit.point.y > 6.2));
     }
     dispose(root);
+  }
+});
+
+test('the campus bridge has an unobstructed cycle exit, connected footpaths and two curb cuts', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), scene = new Group(), side = reverse ? -1 : 1;
+    setTrack(route);
+    const { root, marker } = technologyBridge(scene, route, route.stops.find(st => st.ramp).ramp);
+    scene.updateMatrixWorld(true);
+    const height = (x, z, y) => {
+      ray.ray.origin.copy(root.localToWorld(new Vector3(x, y, z)));
+      const [hit] = ray.intersectObject(scene);
+      assert.ok(hit, `Missing path at ${x}, ${z}`);
+      return hit.point.y - STREET_Y;
+    };
+    let previous = height(-76, 3.41, 13);
+    for (const [x, z] of [[-78,3.7],[-80,4.42],[-82,5.8],[-84,7.5],[-86,9.69]]) {
+      const deck = height(x, z, 13);
+      assert.ok(deck < previous && previous - deck < .7, `Blocked cycle ramp at ${x}, ${z}`);
+      previous = deck;
+    }
+    for (const z of [-10, 10]) for (let x = 82; x <= 103; x++)
+      assert.ok(Math.abs(height(x, z, 3)) < .2, `Broken approach at ${x}, ${z}`);
+    const drives = root.getObjectsByProperty('name', 'Campus access');
+    const paved = (s, offset) => {
+      ray.ray.origin.set(...route.geo.track.point(s, roadCenter(side) + side*offset, STREET_Y + 1));
+      return ray.intersectObjects(drives).length > 0;
+    };
+    let openings = 0, inDrive = false;
+    for (let d = -60; d <= 55; d += .5) {
+      const s = route.geo.outbound(marker + d);
+      assert.ok(!paved(s, 3.3), 'Campus access extends into the through lane');
+      const atCurb = paved(s, 4.95);
+      if (atCurb && !inDrive) openings++;
+      inDrive = atCurb;
+    }
+    assert.equal(openings, 2);
+    dispose(scene);
   }
 });
 

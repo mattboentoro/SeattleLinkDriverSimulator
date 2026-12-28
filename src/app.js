@@ -12,6 +12,7 @@ import skyUrl from './noon.hdr';
 import detailUrl from './surface-detail.webp';
 import groundUrl from './ground-cover.webp';
 import canopiesUrl from './canopies.webp';
+import plateUrl from './washington.webp';
 import linkUrl from './link-logo.svg';
 import agencyUrl from './sound-transit-logo.svg';
 import noseUrl from './sound-transit-vertical.svg';
@@ -549,8 +550,8 @@ async function loadHighwayFont() {
 }
 
 Promise.all([image(rainierUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
-  image(linkUrl), image(agencyUrl), image(noseUrl), loadHighwayFont()]).then(
-  ([rainier, aerial, detail, ground, canopies, panorama, link, agency, nose]) =>
-    initialize({ rainier, aerial, detail, ground, canopies, panorama, marks: { link, agency, nose } }),
+  image(plateUrl), image(linkUrl), image(agencyUrl), image(noseUrl), loadHighwayFont()]).then(
+  ([rainier, aerial, detail, ground, canopies, panorama, plates, link, agency, nose]) =>
+    initialize({ rainier, aerial, detail, ground, canopies, panorama, plates, marks: { link, agency, nose } }),
   error => notice(`Could not load the embedded game assets: ${error.message}`)
 );

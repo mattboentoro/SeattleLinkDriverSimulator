@@ -3,7 +3,7 @@ import { PI, Parts, faces, group, panel, random, texture } from './gfx.js';
 import { landmarks, stadiumDistrict } from './geography.js';
 import { MID, STREET_Y, downtownFreeway } from './roads.js';
 import { Buildings, parkedBus, tree } from './scenery.js';
-import { glazing } from './surfaces.js';
+import { bridge, glazing } from './surfaces.js';
 
 const white = 0xf5f7f6, navy = 0x123660, steel = 0x273b40, brick = 0xb7725d;
 const concrete = 0xbcb7ab, shadow = 0x1c2b32;
@@ -331,8 +331,17 @@ function yard(root) {
     }
   }
   // South Royal Brougham Way separates the event center and the ballpark.
-  b.box(-941, 3.5, 844, 389, 1.9, 17, 0x6b7379);
-  for (const z of [836, 852]) b.box(-941, 4.91, z, 389, 1.54, .86, concrete);
+  const road = b.layer(bridge);
+  for (const [x,y,u,h] of [[-1135,.21,-995,.21],[-995,.21,-888,4.45],[-888,4.45,-746,4.45]]) {
+    road.beam([x,y-.95,844],[u,h-.95,844],17,1.9,0x6b7379);
+    road.beam([x,y+.03,844],[u,h+.03,844],.28,.058,0xf1c05a);
+    for (const z of [836,852]) {
+      road.beam([x,y+.42,z],[u,h+.42,z],.86,1.54,concrete);
+      road.beam([x,y+1.34,z],[u,h+1.34,z],.14,.14,steel);
+    }
+  }
+  for (const [x,y] of [[-930,2.77],[-887,4.45],[-824,4.45],[-749,4.45]])
+    road.box(x,y/2-1.34,844,2.24,y-.84,15.8,concrete);
   for (let i = 0; i < 6; i++) {
     b.box(-738, 3.52, 283 + 34 * i, 5.2, 5.4, 32, 0xbcc6ca);
     b.box(-735.25, 4, 283 + 34 * i, .32, 1.9, 31, navy);
@@ -403,6 +412,8 @@ export function metroGarage(b, x, z, w, d, step, crossing, stairs) {
   }
   for (let i = 0; i < 48; i++)
     b.box(stairs, y * (47.5 - i) / 48, crossing + 1.19 + i * .375, 2.1, y / 48 + .07, .42, concrete);
+  b.box(stairs,-.11,crossing+20.25,3.21,.36,3.66,concrete);
+  for (const k of [-1,1]) b.cyl(stairs+k*1.36,.57,crossing+21.7,.083,1.16,steel);
 }
 
 function marinersGarage(b, x, z, w, d, levels) {
@@ -603,17 +614,45 @@ function southBlocks(root, route) {
     b.box((x1 + x2) / 2, .55, z, x2 - x1, .1, .48, 0xe1aa42);
   }
   // Edgar Martinez Drive climbs over the train yard, below the skybridge.
-  const deck = [[-980, .54], [-926, 4.5], [-868, 8.7], [-752, 8.7], [-710, 7.9]];
+  const deck = [[-980, .54], [-926, 4.5], [-868, 8.7], [-752, 8.7], [-726, 8.7], [-678, 8.7]];
+  const road = b.layer(bridge);
   for (let i = 1; i < deck.length; i++) {
     const [x, y] = deck[i - 1], [u, v] = deck[i];
-    const span = (z, h, w, depth, color) => b.beam([x, y + h, z], [u, v + h, z], w, depth, color);
+    const span = (z, h, w, depth, color) => road.beam([x, y + h, z], [u, v + h, z], w, depth, color);
     span(1080, -.79, 24, 1.53, 0x677178);
     span(1080, .05, .54, .16, 0xf4b857);
+    if (u === -678) continue;
     for (const k of [-1, 1]) {
       span(1080 + k * 11.5, .21, 1.1, 2.2, concrete);
       span(1080 + k * 8.88, .05, .32, .16, white);
+      span(1080+k*11.5,1.92,.18,.17,steel);
+      for (let a = x; a < u; a+=4.4) {
+        const h = y+(v-y)*(a-x)/(u-x);
+        road.box(a,h+1.34,1080+k*11.5,.26,1.28,.24,steel);
+      }
     }
-    b.box(u, v / 2 - .65, 1080, 2.5, v - 1, 11.3, concrete);
+    road.box(u, v / 2 - .65, 1080, 2.5, v - 1, 11.3, concrete);
+  }
+  // The two curved slip roads reach 4th on opposite sides of the
+  // viaduct. Leave the through road and railway open below the bents.
+  for (const side of [-1,1]) {
+    const path = [[-727,8.7,0],[-709,8.7,3],[-697,8.24,13],[-692,7.2,29],
+      [-691,4.23,79],[-690,.54,139],[-686,.43,157]];
+    for (let j=1; j<path.length; j++) {
+      const p = ([x,y,z],k,h) => [x+k,y+h,1080+side*z];
+      const span = (k,h,w,d,tint) => road.beam(p(path[j-1],k,h),p(path[j],k,h),w,d,tint);
+      span(0,-.72,11.78,1.44,0x6c757a);
+      if (j > 2) {
+        for (const k of [-1,1]) {
+          span(k*5.68,.33,.38,.84,concrete);
+          span(k*5.18,.037,.16,.065,white);
+        }
+      }
+      if (j > 4) continue;
+      const [x,y,z] = p(path[j],0,0);
+      road.box(x,y-1.71,z,11.8,.83,2.22,concrete);
+      road.cyl(x-3.37,y/2-1.31,z,1.14,y-1.27,concrete);
+    }
   }
   b.finish();
 }

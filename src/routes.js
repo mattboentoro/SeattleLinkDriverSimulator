@@ -1,4 +1,4 @@
-import { airportAt, geography, inBellevue } from './geography.js';
+import { airportAt, geography, inBellevue, platformAt } from './geography.js';
 
 // Station name, published two-digit stop code, scenery, platform level,
 // door side and inbound game leg. Codes 59 and 62 are skipped on the 1 Line.
@@ -121,6 +121,13 @@ function elevationProfile(route) {
   // where the station's flat section ends before the freeway crossing.
   const freeway = route.geo.outbound(366);
   flats.push({ a: freeway - 24, b: freeway + 24, h: DECK_HEIGHT });
+  // Short spans can disappear entirely in the smoothing window. Hold
+  // the deck above both curbs in the same frame as the streets below.
+  const streets = route.line === 1 ? [[5798,5857],[9997],[10322]] : [[8568,8730],[9545]];
+  for (const [start,end=start] of [[101,140],[251],[1054,1106],...streets]) {
+    const x = platformAt(route,start), y = platformAt(route,end);
+    flats.push({ a: Math.min(x,y)-8, b: Math.max(x,y)+8, h: DECK_HEIGHT });
+  }
   // Keep the East Link flyover above I-5. Smoothing this short bridge
   // against Chinatown's below-grade platform used to flatten it inbound.
   if (route.line === 2) {
@@ -140,33 +147,43 @@ function elevationProfile(route) {
   const radii = [48, 16], buffer = radii[0] + radii[1];
   for (const st of route.stops) {
     const deck = st.name === 'Tukwila International Boulevard' ? 15.4 : st.name === 'SeaTac/Airport' ? 13.6 : DECK_HEIGHT;
-    const h = st.level === 'Elevated' ? deck : st.underground || st.level === 'Open cut' ? -3.7 : 0;
-    flats.push({ a: st.s - 72, b: st.s + 22, h });
+    // Spring District has a street-level plaza directly above the wire.
+    const h = st.name === 'Spring District' ? -7.5 :
+      st.level === 'Elevated' ? deck : st.underground || st.level === 'Open cut' ? -3.7 : 0;
+    // Keep the curbs of S Lander and the BelRed crossings level with the rails.
+    const before = st.name === 'BelRed' ? 63 : st.name === 'Spring District' ? 128 : 0;
+    const after = st.name === 'SODO' ? 63 : st.name === 'BelRed' ? 95 : st.name === 'Spring District' ? 94 : 0;
+    flats.push({ a: st.s-24-Math.max(48,route.reverse ? after : before),
+      b: st.s-24+Math.max(46,route.reverse ? before : after), h });
   }
   for (const leg of route.legs)
     if (leg.hazard === 'traffic') flats.push({ a: leg.obstacle - 10, b: leg.obstacle + 10, h: 0 });
   flats.sort((a, b) => a.a - b.a);
-  for (const { a, b, h } of flats) fill(a - buffer, b + buffer, h);
-
-  for (const radius of radii) {
-    const samples = heights.slice();
-    const at = s => samples[Math.max(0, Math.min(length, s))];
-    let sum = 0;
-    for (let i = -radius; i <= radius; i++) sum += at(i);
-    for (let s = 0; s <= length; s++) {
-      heights[s] = sum / (2 * radius + 1);
-      sum += at(s + radius + 1) - at(s - radius);
-    }
-  }
-  // On short links the smoothing margins can overlap. Fit the ramp strictly
-  // between the two level sections instead of tilting a platform or crossing.
+  // Smooth each gap independently. Otherwise the buffer of a deep cut
+  // can bleed across a short level crossing and put a step in the rails.
   for (const [i, { a, b, h }] of flats.entries()) {
     fill(a, b, h);
     const next = flats[i + 1];
-    if (!next || next.a - b > 2 * buffer) continue;
-    for (let s = b + 1; s < next.a; s++) {
-      const t = (s - b) / (next.a - b);
-      heights[s] = h + (next.h - h) * t * t * (3 - 2 * t);
+    if (!next || next.a <= b) continue;
+    const gap = heights.subarray(b,next.a+1);
+    if (next.a - b <= 2 * buffer) {
+      for (let j = 1; j < gap.length-1; j++) {
+        const t = j / (gap.length-1);
+        gap[j] = h + (next.h - h) * t * t * (3 - 2 * t);
+      }
+      continue;
+    }
+    gap.fill(h,0,buffer+1);
+    gap.fill(next.h,-buffer-1);
+    for (const radius of radii) {
+      const samples = gap.slice();
+      const at = j => samples[Math.max(0, Math.min(samples.length-1, j))];
+      let sum = 0;
+      for (let j = -radius; j <= radius; j++) sum += at(j);
+      for (let j = 0; j < gap.length; j++) {
+        gap[j] = sum / (2 * radius + 1);
+        sum += at(j + radius + 1) - at(j - radius);
+      }
     }
   }
   return s => {

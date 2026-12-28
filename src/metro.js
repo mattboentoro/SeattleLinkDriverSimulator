@@ -1,6 +1,7 @@
 import * as T from 'three';
 import atlas from './metro-atlas.json' with { type: 'json' };
-import { MID } from './roads.js';
+import { BLOCK_Y, MID } from './roads.js';
+import { StationBlocks } from './blocks.js';
 import { surfaceFinish } from './surfaces.js';
 
 const regions = [atlas.seattle, atlas.bellevue, atlas.east, atlas.north, atlas.south];
@@ -44,10 +45,11 @@ function metroProjection(route) {
 }
 
 export class MetroGround {
-  constructor(root, route, texture) {
+  constructor(root, route, texture, overpasses) {
     this.texture = texture;
     this.project = metroProjection(route);
-    const grid = new T.PlaneGeometry(1920, 1920, 60, 60).rotateX(-Math.PI / 2);
+    this.blocks = new StationBlocks(root, route, overpasses);
+    const grid = new T.PlaneGeometry(2304, 2304, 144, 144).rotateX(-Math.PI / 2);
     this.mesh = new T.Mesh(grid.toNonIndexed(), new T.MeshLambertMaterial({ color: 0x768665 }));
     this.mesh.receiveShadow = true;
     root.add(this.mesh);
@@ -60,8 +62,14 @@ export class MetroGround {
     const p = new T.Vector3(), cache = new Map(), points = [];
     frame?.updateMatrix();
     const set = i => {
+      const background = frame === this.mesh && this.blocks.projection(
+        frame.position.x+position.getX(i), frame.position.z+position.getZ(i));
       for (let j = 0; j < 6; j++) {
         const x = position.getX(i+j), z = position.getZ(i+j);
+        if (background) {
+          points[j] = background(x+frame.position.x,z+frame.position.z);
+          continue;
+        }
         let col = cache.get(x);
         if (!col) cache.set(x, col = new Map());
         if (!col.has(z)) {
@@ -87,13 +95,25 @@ export class MetroGround {
       surfaceFinish(mesh.material, 'land');
     }
   }
-  update([x, y, z]) {
+  update({ x, z }, range) {
+    this.blocks.update(x,z,range);
     // Recenter in whole grid cells only: shared vertices keep the same UVs.
     const u = Math.round(x / 256) * 256, v = Math.round(z / 256) * 256;
     const mesh = this.mesh;
     const moved = u !== mesh.position.x || v !== mesh.position.z;
-    mesh.position.set(u, y, v);
-    if (!mesh.material.map || moved) this.drape(mesh, mesh);
+    if (!mesh.material.map || moved) {
+      mesh.position.set(u, 0, v);
+      // The mesh passes below cuts, bridges and custom terrain, then meets
+      // the outer streets. A 16 m cell fits inside the 25 m transition.
+      const { position } = mesh.geometry.attributes, heights = new Map();
+      for (let i = 0; i < position.count; i++) {
+        const px = position.getX(i)+u, pz = position.getZ(i)+v, key = px+pz*32768;
+        if (!heights.has(key)) heights.set(key, this.blocks.reserved(px,pz,-25) ? -14.5 : BLOCK_Y);
+        position.setY(i, heights.get(key));
+      }
+      position.needsUpdate = true;
+      this.drape(mesh, mesh);
+    }
   }
 }
 

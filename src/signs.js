@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { PI, TAU, group, panel, place, point, texture, yaw } from './gfx.js';
-import { DECK_HEIGHT, platformDestinations } from './routes.js';
-import { MID, OTHER, STREET_Y } from './roads.js';
+import { platformDestinations } from './routes.js';
+import { MID } from './roads.js';
 
 const ink = '#101f30', white = '#fafdff';
 const colors = { 1: '#2fa84c', 2: '#0098d5' };
@@ -147,11 +147,8 @@ function twoCarMarker() {
   return new T.MeshBasicMaterial({ map, alphaTest: .5, side: T.DoubleSide });
 }
 
-function entrance(root, base, stop, name) {
-  // Keep the street entrances on pier centers, between the cross streets.
-  const s = Math.round((stop.s - 24) / 24) * 24;
-  const frame = place(group(root), s, OTHER / 2, STREET_Y - DECK_HEIGHT);
-  const icon = board(c => {
+export function entranceIcon() {
+  return board(c => {
     c.strokeStyle = white;
     c.lineWidth = 10;
     c.beginPath();
@@ -165,25 +162,6 @@ function entrance(root, base, stop, name) {
     }
     c.stroke(new Path2D('M77 155L51 187M135 155L161 187M61 176H151'));
   }, 212, 212);
-  frame.updateMatrix();
-  base.transform = frame.matrix;
-  for (const side of [-1, 1]) {
-    const x = side * (stop.side === 1 ? 7.4 : 4.57);
-    const walkway = OTHER * -.5 + 7.5 - Math.abs(x);
-    base.box(x + side * walkway / 2, .025, 0, walkway, .05, 8.2, 0xb3b9bc);
-    base.box(x - side * 1.12, 5.07, 0, 1.71, 4.15, 6.52, 0x4b687a);
-    for (const z of [-3.2, -1.6, 0, 1.6, 3.2]) base.box(x - side * .26, 5.07, z, .13, 4.13, .09, 0xafc3cf);
-    base.box(x - side * .97, 1.82, 0, 1.83, 3.64, 7.53, 0x385564);
-    base.box(x, 3.05, 0, .24, 1.34, 6.94, 0x8f9da8);
-    base.box(x + side * .39, 3.78, 0, 2.42, .18, 7.82, 0xb0bec4);
-    for (let i = -3; i <= 3; i++) {
-      base.box(x, 1.23, i * 1.18, .14, 2.46, .085, 0xa7b7be);
-      if (i < 3) base.box(x - side * .04, 1.27, (i + .5) * 1.18, .095, 2.11, 1.07, 0x527e90);
-    }
-    panel(frame, icon, x + side * .127, 3.05, side * 2.79, 1.2, 1.2, side * PI / 2);
-    panel(frame, name, x + side * .127, 3.05, -side * .61, 5.56, 1.2, side * PI / 2);
-  }
-  base.transform = null;
 }
 
 export function stationSigns(root, roof, base, canopy, stop, route, platforms, customStation) {
@@ -196,7 +174,6 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms, c
     return directions.get(key);
   }
 
-  if (stop.level === 'Elevated' && !customStation) entrance(root, base, stop, name);
   if (stop.name === 'SeaTac/Airport') {
     const terminal = board((c, w, h) => {
       airplane(c, 66, h / 2, 86);

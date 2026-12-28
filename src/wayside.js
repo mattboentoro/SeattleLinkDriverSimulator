@@ -1,9 +1,12 @@
 import * as T from 'three';
 import { PI, groundPoint, group, keep, panel, texture, yaw } from './gfx.js';
-import { MID, STREET_Y, downtownFreeway, expressway, roadCenter } from './roads.js';
-import { crossStreets, highwayFont, highwayGuides, routeShield } from './road-guides.js';
+import { INNER, MID, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
+  frontage, riverAt, roadCenter } from './roads.js';
+import { highwayFont, highwayGuides, routeShield } from './road-guides.js';
 import { terrainAt } from './routes.js';
-import { bridge } from './surfaces.js';
+import { platformAt } from './geography.js';
+import { asphalt, bridge, railSteel } from './surfaces.js';
+import { shrub, stone, verge } from './vegetation.js';
 
 const steel = 0x657887, white = 0xe7eeed, concrete = 0xb0b8b8;
 const signFaces = new Map();
@@ -170,7 +173,7 @@ export function guideLocations(route) {
       const span = hwy.edge - hwy.median - .52;
       const u = MID + hwy.offset + dir * (hwy.edge + hwy.median)/2;
       const headingY = route.geo.track.yaw(s) + (dir < 0 ? PI : 0);
-      const position = route.geo.track.point(s,u,STREET_Y);
+      const position = route.geo.track.point(s,u,STREET_Y-freewayDrop(route,s));
       const city = hwy.number === 90 ? (along ? 'Spokane' : 'Seattle') :
         hwy.number === 520 ? (along ? 'Redmond' : 'Seattle') :
         along ? (marker < 3000 ? 'Seattle' : 'Tacoma') : (marker < 3000 ? 'Everett' : 'Seattle');
@@ -185,23 +188,25 @@ export function guideLocations(route) {
         { exit:'10A', shield:405, lines:['Everett','Renton'], split:true },
         { exit, lines:['Bellevue','Way'], narrow:true, action:'NEXT RIGHT' }
       ];
-      if (marker === 8998) signs = [{ lines:['NE 51st St'] },branch];
+      if (marker === 9007) signs = [{ lines:['NE 51st St'] },{...branch,only:true}];
       if (marker === 1272) signs = [{ exit:'173', lines:['Northgate Way','1st Ave NE'], turn:0 },branch];
-      if ([696,1642,5564,9912].includes(marker)) branch.action = 'NEXT EXIT';
+      if ([696,1605,5564,9912].includes(marker)) branch.action = 'NEXT EXIT';
+      if (marker === 9520) branch.action = 'TOLL ROAD';
       placements.push({ s, position, headingY, span, signs });
     }
   }
   return placements;
 }
 
-export function highwayDetails(b, route, s, lake, guides) {
+export function highwayDetails(b, route, s, lake, guides, overhead) {
   const hwy = expressway(route, s + 4);
   if (!hwy) return;
   for (let at = s; at < s + 8; at += 4) {
     const first = expressway(route, at) ?? hwy, last = expressway(route, at + 4) ?? hwy;
+    const drop = freewayDrop(route,at), endDrop = freewayDrop(route,at+4);
     const beam = (offset, y, w, h, c) => b.beam(
-      groundPoint(at, MID + first.offset + offset, y),
-      groundPoint(at + 4, MID + last.offset + offset, y), w, h, c);
+      groundPoint(at, MID + first.offset + offset, y-drop),
+      groundPoint(at + 4, MID + last.offset + offset, y-endDrop), w, h, c);
     if (!hwy.split) beam(0, .23, .53, .9, concrete);
     for (const side of [-1, 1]) {
       const edge = hwy.edge - .19;
@@ -230,7 +235,8 @@ export function highwayDetails(b, route, s, lake, guides) {
     }
   }
   const at = route.geo.outbound(s);
-  if (Math.abs(hwy.slope) > .16 || (at > 320 && at < 412) || (hwy.number === 520 && Math.abs(at - 9146) < 14)) return;
+  if (overhead || freewayDrop(route,s+4) || Math.abs(hwy.slope) > .16 || (at > 320 && at < 412) ||
+    (hwy.number === 520 && Math.abs(at - 9146) < 14)) return;
   if (s % 48 === 0 && !guides.some(g => Math.abs(g.s-s-4)<5)) {
     for (const side of hwy.split ? [-1, 1] : [0]) {
       const x = MID + hwy.offset + side * (hwy.edge - .25);
@@ -239,6 +245,169 @@ export function highwayDetails(b, route, s, lake, guides) {
         b.rod(groundPoint(s + 4, x, 8.62), groundPoint(s + 4, x + k * 2.46, 9.21), .065, steel);
         b.box(...groundPoint(s + 4, x + k * 2.57, 9.2), 1.08, .131, .35, white, 0, yaw(s + 4));
       }
+    }
+  }
+}
+
+export function riverBridge(deck,route,s) {
+  for (let a=s; a<s+8; a+=2) {
+    if (!riverAt(route,a+1)) continue;
+    const hwy = expressway(route,a+1);
+    const spans = [];
+    if (hwy) spans.push([MID+hwy.offset,hwy.edge,true]);
+    for (const side of [-1,1]) {
+      const kind = frontage(route,a+1,side,hwy);
+      if (kind === 'street') spans.push([roadCenter(side),5.5]);
+      if (kind === 'trail') spans.push([roadCenter(side)-side*1.83,1.68]);
+    }
+    const p = (u,h,d=0) => groundPoint(a+d,u,STREET_Y+h);
+    for (const [x,w,freeway] of spans) {
+      // Elevated freeway spans already have a soffit and shoulder rail.
+      if (!freeway) {
+        deck.beam(p(x,-.51),p(x,-.51,2),w*2,.96,concrete);
+        for (const k of [-1,1]) {
+          const edge = x+k*(w-.09);
+          deck.beam(p(edge,.19),p(edge,.19,2),.22,.44,concrete);
+          deck.beam(p(edge,1.04),p(edge,1.04,2),.095,.1,steel);
+          deck.box(...p(edge,.68),.083,.71,.09,steel);
+        }
+      }
+      for (const [d,dir] of [[0,-1],[2,1]]) {
+        if (riverAt(route,a+d+dir)) continue;
+        const top = freeway ? -freewayDrop(route,a+d)-1.1 : -.05;
+        deck.box(...p(x,(top-3.47)/2,d),w*2+.29,top+3.47,1.23,concrete,0,yaw(a+d));
+      }
+    }
+    for (const [d,k] of [[0,-1],[2,1]]) {
+      if (riverAt(route,a+d+k)) continue;
+      for (let u=-52; u<=52; u+=3.7) {
+        const x = MID+u;
+        if (spans.some(([center,w])=>Math.abs(x-center)<w+2.2)) continue;
+        stone(deck,...groundPoint(a+d-k*1.94,x,WATER_Y+.33),1.09,.48);
+        if (Math.abs(u)>7) shrub(deck,...p(x,.52,d+k*1.48),2.18,1.46,2.16);
+      }
+    }
+  }
+}
+
+function overInterstate(b,route,s,spur) {
+  const highway = expressway(route,s), {offset,edge} = highway, side = Math.sign(offset);
+  const wide = spur === 'S 320th St', curb = wide ? 9.1 : 6;
+  const center = Math.abs(freewayFrontage(highway,freewayDrop(route,s)));
+  const a = spur ? INNER+9 : INNER-.4, end = center-3.7;
+  const deck = b.layer(bridge), metal = b.layer(railSteel), road = b.layer(asphalt);
+  const p = (x,z,h) => groundPoint(s+z,MID+side*x,STREET_Y+h);
+  const span = (batch,z,h,w,d,tint) => batch.beam(p(a,z,h),p(end,z,h),w,d,tint);
+  span(deck,0,-.49,2*curb+.26,.94,concrete);
+  span(road,0,.024,2*curb-3.1,.11,0x626568);
+  for (const k of [-1,1]) {
+    span(deck,k*(curb-.68),.11,1.77,.21,0xbec3bf);
+    span(deck,k*curb,.33,.37,.72,concrete);
+    span(road,k*.11,.098,.13,.022,0xf2bd52);
+    span(road,k*(curb-1.82),.098,.12,.022,white);
+    span(metal,k*curb,1.21,.084,.092,steel);
+    span(metal,k*(curb-.05),-.72,.15,.22,0x536165);
+    if (wide) for (let u=a; u<end-3; u+=8)
+      road.beam(p(u,k*3.68,.095),p(u+3,k*3.68,.095),.14,.028,white);
+    for (let u = a; u < end; u+=1.84)
+      deck.box(...p(u,k*curb,.91),.074,.69,.072,steel,0,yaw(s));
+    const x = Math.abs(offset)+k*(edge+1.12);
+    deck.beam(p(x,.18-curb,-3.41),p(x,curb-.18,-3.41),1.48,6.89,0x979b99);
+  }
+  deck.beam(p(end-1,-curb,-.49),p(end-1,curb,-.49),3.11,1.01,concrete);
+  for (let i = 2-curb; i <= curb-2; i++) road.box(...p(end-2,i,.12),2.51,.03,.44,white,0,yaw(s));
+  if (spur) {
+    const angle = yaw(s)+(side < 0 ? PI : 0);
+    const support = groundPoint(s+side*(curb+1),MID+side*(a+1),STREET_Y+2.21);
+    b.cyl(...support,.088,4.55,steel);
+    streetBlade(b,spur,support[0],3.91,support[2],angle);
+    streetBlade(b,wide ? 'Gateway Center Blvd S' : '1st Ave NE',support[0],3.14,support[2],angle+PI/2);
+    for (const k of [-1,1]) {
+      const x = a+3.88;
+      shrub(b,...p(x,k*(curb+3.26),.6),3,1.53,3.76);
+      deck.box(...p(x,k*(curb+1.18),3.4),.14,6.93,.16,steel,0,angle);
+      deck.beam(p(x,k*(curb+1.18),6.77),p(x,k*(curb-1.49),7.62),.12,.13,steel);
+      deck.box(...p(x,k*(curb-1.49),7.59),.52,.11,.92,white,0,angle);
+    }
+  }
+  // Continue past the back wall to the local street and its sidewalk.
+  road.beam(p(center,-19,.021),p(center,19,.021),7.64,.11,0x626568);
+  deck.beam(p(center,-19,-.39),p(center,19,-.39),7.67,.72,concrete);
+  deck.beam(p(end+8.36,-19,-.29),p(end+8.36,19,-.29),1.73,.86,concrete);
+  for (const k of [-1,1]) {
+    road.beam(p(center,k*(curb-1.3),.09),p(center,k*19,.09),.135,.028,0xf2bd52);
+    deck.box(...p(end+7.81,k*6.1,.64),.24,1.17,.24,white);
+  }
+}
+
+function underInterstate(b,route,s) {
+  const deck = b.layer(bridge);
+  for (const k of [-1,1]) {
+    const at = s+k*6.55, {offset,edge} = expressway(route,at);
+    const seat = -freewayDrop(route,at)-1.16;
+    const p = y => groundPoint(at,MID+offset,STREET_Y+y);
+    deck.box(...p(seat/2-.12),edge*2,seat+.28,1.22,concrete,0,yaw(at));
+    deck.box(...p(seat-.28),edge*2+.36,.59,1.76,0x878e8e,0,yaw(at));
+    for (const side of [-1,1]) {
+      const x = MID+offset+side*edge;
+      deck.box(...groundPoint(at,x,STREET_Y+seat/2),.77,seat,1.86,0x979a92,0,yaw(at));
+    }
+  }
+}
+
+export function corridorDetails(b,route,s,terrain) {
+  const marker = route.geo.outbound(s+28), sign = route.reverse ? -1 : 1;
+  const pos = (d,u,h) => groundPoint(s+d,MID+sign*u,STREET_Y+h);
+  const hwy = expressway(route,s+4);
+  if (hwy?.number === 5 && !freewayDrop(route,s+4) && Math.abs(hwy.slope) < .18 &&
+      (marker > 585 && marker < 1865 || marker > 9350 && marker < 10530)) {
+    // The ribbed sound panels stand on the outside shoulder, behind the
+    // barrier. Follow the changing offset, not a straight track tangent.
+    const wall = b.layer(bridge), side = Math.sign(hwy.offset);
+    const at = (d,h) => {
+      const road = expressway(route,s+d) ?? hwy;
+      return groundPoint(s+d,MID+road.offset+side*(road.edge+1.13),STREET_Y+h);
+    };
+    for (let i=0; i<8; i+=4) {
+      wall.beam(at(i,1.54),at(i+4,1.54),.28,3.1,0xb5afa2);
+      wall.beam(at(i,3.16),at(i+4,3.16),.44,.19,concrete);
+      wall.box(...at(i,1.64),.4,3.29,.28,0x8e8d84,0,yaw(s+i));
+      for (const y of [.74,1.51,2.28]) wall.beam(at(i,y),at(i+4,y),.31,.042,0x716f65);
+      if (s%24 === 0) shrub(b,...at(i+1.8,2.32),1.04,1.32,2.94);
+    }
+  }
+  const valley = route.line === 1 && marker > 6570 && marker < 7680;
+  if (valley) {
+    if (!terrain.station && s%24 === 0) {
+      b.cyl(...pos(4,0,3.49),.12,7.31,0x424d50);
+      for (const k of [-1,1]) {
+        b.rod(pos(4,0,6.48),pos(4,4.13*k,6.43),.064,steel);
+        b.rod(pos(4,0,5.22),pos(4,3.74*k,6.43),.045,steel);
+      }
+    }
+    for (const k of [-1,1]) {
+      const run = (u,h,w,d,color) => b.beam(pos(0,k*u,h),pos(8,k*u,h),w,d,color);
+      run(10.16,.093,1.37,.16,0xb0aca3);
+      run(10.74,.19,.2,.23,0xcbc7be);
+      if (terrain.station) continue;
+      run(7.6,.027,3.71,.07,0x92805f);
+      if ((s/8+k)%3) {
+        shrub(b,...pos(3,8.69,.41),1.21,.82,2.68,marker%5===0);
+        verge(b,...pos(6,8.11,.04),.57);
+      }
+    }
+  }
+  const sodo = route.line === 1 && marker >= 5360 && marker < 5710;
+  if (valley || sodo) {
+    const u = sodo ? -20.08 : 21.63;
+    if (s%24 === 0) {
+      b.cyl(...pos(0,u,4.92),.139,10.04,0x75614e);
+      b.beam(pos(0,u-1.38,9.38),pos(0,u+1.38,9.38),.14,.14,0x51473b);
+      b.cyl(...pos(0,u+.51,8.36),.246,.74,0x89918e);
+    }
+    for (const v of [-1.16,0,1.16]) {
+      const wire = d => pos(d,u+v,9.5-Math.sin((s+d)%24*PI/24)*.34);
+      b.beam(wire(0),wire(8),.027,.028,0x313c40);
     }
   }
 }
@@ -257,31 +426,6 @@ export function roadFurniture(b, side, s, kind) {
   b.cyl(...groundPoint(s, loc, STREET_Y + h / 2), .084, h, steel);
   b.rod(groundPoint(s, loc, STREET_Y + h), groundPoint(s, loc - 1.34 * side, h + .25), .073, steel);
   b.box(...groundPoint(s, loc - side * 1.41, h + .26), .88, .128, .282, white, 0, yaw(s));
-}
-
-function footbridge(b, route, s, north) {
-  b = b.layer(bridge);
-  const direction = route.reverse ? -1 : 1;
-  const a = north ? 9 : -65, span = north ? 64 : 88;
-  const width = 2.06, y = north ? 6.35 : 7.62;
-  const pos = (u, h, z) => groundPoint(s + z, MID + direction * u, y + h);
-  const frame = north ? 0x9ba8ac : 0x3b7188;
-  b.beam(pos(a, 0, 0), pos(a + span, 0, 0), width * 2, .57, concrete);
-  for (const u of [a + 1.5, a + span - 1.5]) {
-    for (const dir of [-1, 1]) b.beam(pos(u, -y - .2, 0), pos(u + 1.33 * dir, -.17, 0), 1.45, .71, concrete);
-  }
-  for (const side of [-1, 1]) {
-    const edge = width * side, peak = i => north ? 2.18 + 2.4 * Math.sin(i * PI / 16) : 2.79;
-    b.beam(pos(a, 1.39, edge), pos(a + span, 1.39, edge), .128, .115, frame);
-    for (let i = 0; i <= 16; i++) {
-      const u = a + span * i / 16, end = u + span / 16;
-      const outer = edge * (north ? 1.28 : 1);
-      b.beam(pos(u, .21, edge), pos(u, peak(i), outer), .19, .17, frame);
-      if (i === 16) continue;
-      b.beam(pos(u, peak(i), outer), pos(end, peak(i + 1), outer), .21, .24, frame);
-      if (!north) b.rod(pos(u, .2, edge), pos(end, 2.7, edge), .076, frame);
-    }
-  }
 }
 
 function sportsField(b, route, s) {
@@ -313,17 +457,44 @@ export function localFeatures(b, route, start, end, guides, crossings) {
   };
   for (const {s,position,headingY,span,signs} of guides)
     if (s >= start && s < end) gantry(b,position,headingY,span,signs);
-  for (const {s,under} of crossings) {
-    if (under || s < start || s >= end) continue;
-    const item = crossStreets.find(([m]) => Math.abs(route.geo.outbound(s)-m) < 2);
-    if (!item) continue;
+  // These two streets span the freeway only, not the active tracks.
+  const north = platformAt(route,2116), south = platformAt(route,10694);
+  if (north >= start && north < end) overInterstate(b,route,north,'N 92nd St');
+  if (route.line === 1 && south >= start && south < end) overInterstate(b,route,south,'S 320th St');
+  for (const {s,name,other,frontage:turnout} of crossings) {
+    if (!name || s < start || s >= end) continue;
+    const drop = freewayDrop(route,s);
+    if (drop > 6) overInterstate(b,route,s);
+    if (drop < -6) {
+      underInterstate(b,route,s);
+      // Continue the far end under the freeway to the local frontage,
+      // rather than stopping at the edge of the ground strip.
+      const road = b.layer(asphalt), x = MID+turnout;
+      const point = (v,u,h) => groundPoint(s+v,x+u,STREET_Y+h);
+      road.beam(point(-14,0,-.036),point(14,0,-.036),7.62,.18,0x606468);
+      for (const k of [-1,1]) {
+        road.beam(point(k*5,0,.072),point(k*14,0,.072),.14,.026,0xeabc52);
+        b.beam(point(-14,k*4.36,-.082),point(14,k*4.36,-.082),1.26,.41,concrete);
+      }
+    }
     for (const k of [-1,1]) {
+      const kind = frontage(route,s,k);
+      if (kind === 'freeway') continue;
       const mark = s+k*6.31, u = roadCenter(k), angle = yaw(mark) + (k < 0 ? PI : 0);
       const edge = u+k*5.04;
+      const first = (k > 0) !== route.reverse;
+      const label = first || !other ? name : other;
+      if (kind === 'trail' || kind === 'bank') {
+        b.cyl(...groundPoint(mark,edge,1.77),.081,4.01,steel);
+        streetBlade(b,label,...groundPoint(mark-k*.13,edge,3.41),angle);
+        continue;
+      }
       b.cyl(...groundPoint(mark,edge,2.88),.104,6.18,steel);
       b.beam(groundPoint(mark,edge,5.84),groundPoint(mark,u-k*4.08,5.84),.153,.175,steel);
-      const first = (k > 0) !== route.reverse;
-      streetBlade(b,first || !item[2] ? item[1] : item[2], ...groundPoint(mark-k*.16,u+k*3.03,5.77), angle);
+      streetBlade(b,label,...groundPoint(mark-k*.16,u+k*3.03,5.77),angle);
+      if (kind === 'median' || kind === 'busway')
+        streetBlade(b,kind === 'median' ? 'MLK Jr Way S' : 'SODO Busway',
+          ...groundPoint(mark,edge-k*.23,5.04),angle-k*PI/2);
       for (const dx of [-3.49,.55]) {
         const x = u+k*dx;
         b.box(...groundPoint(mark,x,5.44),.48,1.31,.39,0x232929,0,angle);
@@ -332,21 +503,20 @@ export function localFeatures(b, route, start, end, guides, crossings) {
       }
     }
   }
-  at(2029, s => footbridge(b, route, s, true));
   if (route.line === 2) {
     const [x,,z] = downtownFreeway(route);
     at(5074, () => {
       gantry(b,[x+6,STREET_Y+.115,z+111],0,11.57,[
         {shield:5,direction:'NORTH',lines:['Vancouver BC']},
-        {exit:'164B',lines:['E Martinez Dr'],turn:1}
+        {exit:'164B',lines:['Edgar Martinez Dr'],turn:1}
       ]);
       gantry(b,[x-6,STREET_Y+.115,z-67],PI,11.57,[
         {shield:5,direction:'SOUTH',lines:['Tacoma','Portland']},
         {exit:'164',shield:90,lines:['Bellevue','Spokane'],turn:1}
       ]);
     });
-    at(8870, s => footbridge(b, route, s, false));
-    at(9612, s => sportsField(b, route, s));
+    const field = platformAt(route,9612);
+    if (field >= start && field < end) sportsField(b,route,field);
   }
 }
 

@@ -1,6 +1,7 @@
-import { PI, Parts, glass, group, lit, panel, point, stairs, yaw } from './gfx.js';
+import { PI, Parts, glass, panel, point, stairs, yaw } from './gfx.js';
 import { MID, STREET_Y } from './roads.js';
-import { stationFrame } from './district-roads.js';
+import { stationCover, stationFrame } from './district-roads.js';
+import { glazing, masonry, railSteel } from './surfaces.js';
 
 const graphite = 0x263c49, silver = 0xb8c8ce, white = 0xf3f4ed, buff = 0xd7bb91, red = 0xe64a2d, concrete = 0xbcbdb4;
 
@@ -27,9 +28,8 @@ export function bellevuePortal(top, walls, s, entrance, route) {
 }
 
 function cover(frame, build) {
-  const root = group(frame);
-  root.name = 'station-cover';
-  const up = new Parts(root,lit,true), windows = new Parts(root,glass);
+  const root = stationCover(frame);
+  const up = new Parts(root,railSteel,true), windows = new Parts(root,glass);
   build(up, windows);
   up.finish();
   windows.finish();
@@ -115,7 +115,7 @@ function downtown(frame, b, h, name) {
     b.box(7.95*k,h+1.58,14,.56,2.07,.94,0xacc144);
     b.box(7.66*k,h+1.66,14,.075,.88,.52,0x304a59);
     // Glass elevator and stairs to the lower east entrance on 112th.
-    b.box(10.49*k,h-3.02,35,3.62,10.27,4.96,0x598090);
+    b.layer(glazing).box(10.49*k,h-3.02,35,3.62,10.27,4.96,0x598090);
     b.box(10.49*k,h+2.22,35,4.12,.28,5.37,graphite);
     for (const x of [8.78,10.5,12.2]) b.box(x*k,h-3.02,37.54,.16,10.26,.18,silver);
     stairs(b,10.49*k,32.47,h+.53+11.56,2.42,-1,-11.56);
@@ -187,7 +187,7 @@ function wilburton(frame, b, h, name) {
   for (const z of [-23,12,26]) seats(b,0,h+.54,z);
   b.box(0,.06,0,26,.24,79,0xc3c1b0);
   for (const z of [-22,20]) {
-    b.box(0,3.88,z,8.6,7.53,9.4,0x486876);
+    b.layer(glazing).box(0,3.88,z,8.6,7.53,9.4,0x486876);
     for (const k of [-1,1]) {
       b.box(4.39*k,2.15,z,.31,4.02,9.74,red);
       b.box(5.52*k,4.32,z,3.51,.31,11.48,red);
@@ -209,7 +209,7 @@ function wilburton(frame, b, h, name) {
 }
 
 export function bellevuePlatform(root, route, stop, name) {
-  const frame = stationFrame(root, route, stop), b = new Parts(frame,lit,true);
+  const frame = stationFrame(root,route,stop), b = new Parts(frame,masonry,true);
   const h = route.height(stop.s) - STREET_Y;
   if (stop.code === 57) eastMain(frame,b,h,name);
   if (stop.code === 58) downtown(frame,b,h,name);

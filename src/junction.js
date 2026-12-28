@@ -5,18 +5,20 @@ import { MID, STREET_Y, downtownFreeway, overFreeway } from './roads.js';
 import { Buildings, parkedBus, tree } from './scenery.js';
 import { metroGarage } from './stadiums.js';
 import { streetBlade } from './wayside.js';
+import { bridge, surfaceFinish } from './surfaces.js';
+import { shrub } from './vegetation.js';
+import { trackFrame } from './district-roads.js';
 
 const concrete = 0xabaeab, beam = 0x77808a, pale = 0xd0cec5, dark = 0x344858;
 const whiteRail = 0xd4d9dd;
 
 // Each ramp follows its own centerline. Offset the edges along its local
 // normal, not the active train's, especially where East Link turns away.
-function ramp(parent, points, rail, supports, freeway) {
-  const root = group(parent), b = new Parts(root, lit, true);
+function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48) {
+  const root = group(parent), b = new Parts(root,bridge,true);
   const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
   const subdivisions = rail ? 1 : 4;
   const path = curve.getPoints((points.length - 1) * subdivisions).map(p => p.toArray());
-  const half = rail ? 2.39 : 4.48;
   const vertices = [], colors = [];
   const quad = (a, p, q, c, color) => {
     vertices.push(...a, ...p, ...q, ...a, ...q, ...c);
@@ -41,6 +43,8 @@ function ramp(parent, points, rail, supports, freeway) {
     run(0, -.9, 1.66 * half, .99, 0x969692);
     for (const k of [-1, 1]) {
       const u = k * half;
+      // Open the inner barrier where the approach joins I-5 at grade.
+      if (freeway && path[i][1] < 1 && (overFreeway(p(u,0),freeway,1) || overFreeway(prev(u,0),freeway,1))) continue;
       quad(prev(u, -.44), prev(u, .62), p(u, .62), p(u, -.44), concrete);
       run(k * (half - .14), .3, .28, .64, concrete);
       run(k * (half - .14), .65, .28, .08, pale);
@@ -65,7 +69,9 @@ function ramp(parent, points, rail, supports, freeway) {
       b.rod(p(2.16, 5.18), p(.33, 6.34), .052, dark);
     }
   }
-  faces(root, vertices, colors).castShadow = true;
+  const surface = faces(root,vertices,colors);
+  surfaceFinish(surface.material,rail ? 'bridge' : 'asphalt');
+  surface.castShadow = true;
   b.finish();
 }
 
@@ -124,7 +130,14 @@ function eastLink(parent, pos, branch) {
       const d = 8 * i;
       path.push(pos(5134 + radius - .0016 * d * d, side * 9.21 - radius - d, 11.38 - i * .18));
     }
-    const supports = [6, 11, 16, 20, 32, 38, 43, 48].filter(i => i > first + 2);
+    // Continue the non-driven line east onto the approach beyond the yard.
+    const end = 5134+radius-.0016*128**2;
+    for (let i=1; i<=14; i++) {
+      const u = i/14;
+      path.push(pos(end-27*u,side*9.21-radius-128-112*u,
+        mix(8.5,STREET_Y+.11,ease(u))));
+    }
+    const supports = [6, 11, 16, 20, 32, 38, 43, 48, 51, 54, 57, 59].filter(i => i > first + 2);
     ramp(parent, path, true, supports.map(i => i - first));
   }
 }
@@ -254,23 +267,52 @@ function sodo(root, b, route, pos, cutaways, branch) {
   royalBrougham(root, b, pos, at, branch);
 }
 
-function rizalBridge(parent, pos, freeway) {
-  const b = new Parts(group(parent), lit, true);
-  const green = 0x526b5a, rail = 0x88a372, s = 5111, h = 23;
-  b.beam(pos(s, -80, h), pos(s, 80, h), 11.4, .94, concrete);
-  b.beam(pos(s, -80, h + .49), pos(s, 80, h + .49), 9.44, .1, 0x5d656c);
-  for (const k of [-1, 1]) {
-    const edge = s + 5.35 * k;
-    for (const y of [-4.66, -.48, .84, 1.62])
-      b.beam(pos(edge, -80, h + y), pos(edge, 80, h + y), .26, y < 0 ? .46 : .15, y < 0 ? green : rail);
-    for (let x = -80; x < 80; x += 4) {
-      b.beam(pos(edge, x, h - 4.66), pos(edge, x + 4, h - .46), .2, .21, green);
-      b.beam(pos(edge, x, h - .46), pos(edge, x + 4, h - 4.66), .2, .21, green);
-      b.cyl(...pos(edge, x, h + 1.03), .097, 1.34, rail);
+function rizalBridge(parent,route,freeway) {
+  const frame = trackFrame(parent,route,route.geo.outbound(5111));
+  const b = new Parts(frame,bridge,true), green = 0x526b5a, rail = 0x88a372;
+  // Use the street's own tangent. Offsetting the rails' changing heading
+  // would fold the sidewalk back on itself at the foot of the hillside.
+  const street = (u,offset=0,y=0) => {
+    const v = Math.max(0,Math.min(80,u));
+    const z = .006*v*v+Math.max(0,u-80)*.5;
+    const angle = Math.atan(u>80 ? .5 : .012*v);
+    const h = mix(23.75,.12,ease(Math.max(0,(Math.abs(u)-80)/84)));
+    return [-u+offset*Math.sin(angle),h+y,z+offset*Math.cos(angle)];
+  };
+  for (let u=-164; u<164; u+=4) {
+    const truss = u>=-80 && u<80;
+    const span = (x,y,w,h,c) => b.beam(street(u,x,y),street(u+4,x,y),w,h,c);
+    span(0,-.59,11.44,1.11,concrete);
+    span(0,0,9.53,.09,0x575e63);
+    span(0,.064,.15,.036,0xdbb455);
+    for (const k of [-1,1]) {
+      const x = k*5.38;
+      span(x,.26,.3,.52,green);
+      span(x,1.09,.13,.16,rail);
+      b.cyl(...street(u,x,.68),.078,1.04,green);
+      if (truss) {
+        span(x,-5.2,.28,.45,green);
+        b.beam(street(u,x,-5.2),street(u+4,x,-.99),.21,.22,green);
+        b.beam(street(u,x,-.99),street(u+4,x,-5.2),.21,.22,green);
+      } else {
+        const [a,h,z] = street(u+2,k*7.1,-.67);
+        b.box(a,(h-1.47)/2,z,6.76,h+1.47,6.76,0x657d52);
+        shrub(b,...street(u+2,k*7.84,.33),2.68,1.38,2.57);
+      }
     }
-    for (const x of [-66, -30, 30, 66]) {
-      const base = pos(edge, x, 9.1);
-      if (!overFreeway(base, freeway, 1.2)) b.box(...base, 1.84, 19, 1.84, concrete);
+    if (truss ? ![-64,-32,32,64].includes(u) : u%12 || Math.abs(u)>152) continue;
+    const [x,h,z] = street(u,0,truss ? -5.2 : -.94);
+    const base = frame.localToWorld(new Vector3(x,h,z));
+    if (overFreeway(base.toArray(),freeway,2.3)) continue;
+    b.cyl(x,(h-.53)/2,z,1.32,h+.69,concrete);
+    b.beam(street(u,-5.56,truss ? -5.21 : -1),street(u,5.56,truss ? -5.21 : -1),1.98,.85,concrete);
+  }
+  for (const k of [-1,1]) {
+    const p = street(k*164);
+    b.box(p[0],-.29,p[2],8,.77,44,0x636969);
+    for (const side of [-1,1]) {
+      b.box(p[0],.14,p[2]+14*side,.16,.031,15,0xdbb455);
+      tree(b,p[0]+5.7*k,-.16,p[2]+11*side,8.46,.5);
     }
   }
   b.finish();
@@ -299,7 +341,7 @@ function streets(b, pos, mapped) {
     for (const k of [-1, 1])
       lane(pos(5184 + k * 5, 53.6 * side, STREET_Y + .046), mapped([x - side * 15, 845 + k * 11], STREET_Y + .108), 1.9, 0xc1beb4);
   }
-  lane(mapped([-685, 845], STREET_Y + .09), mapped([-751, 844], 1.78), 8.1, asphalt, .22);
+  lane(mapped([-685,845],STREET_Y+.09),mapped([-751,844],STREET_Y+.065+4.45*.43-.11),8.1,asphalt,.22);
 }
 
 export function junction(parent, route, district) {
@@ -316,24 +358,38 @@ export function junction(parent, route, district) {
     for (const [i, pts] of stadiumDistrict.ramps.slice(0, 2).entries()) {
       const end = i ? district.position.y + 8.7 * district.scale.y : 0;
       const road = pts.map((p, j) => mapped(p, end + ((i ? 10.65 : 8.47) - end) * Math.min(1, (pts.length - j - 1) / 6)));
-      road.unshift(mapped([32, 649 + i * 24], 10 + i * 2), mapped([-114, 711 + i * 20], 9 + i * 2));
-      ramp(cutaways, road, false, i ? [0, 2, 6, 8, 9] : [1, 3, 6, 10, 12]);
+      road.unshift(mapped([245,592+i*24],STREET_Y+.11),mapped([150,611+i*24],5+i),
+        mapped([32,649+i*24],10+i*2),mapped([-114,711+i*20],9+i*2));
+      ramp(cutaways,road,false,i ? [1,2,4,8,10,11] : [1,2,3,5,8,12,14]);
     }
   } else {
     const freeway = downtownFreeway(route);
-    rizalBridge(cutaways, pos, freeway);
+    rizalBridge(cutaways,route,freeway);
     const lots = new Buildings(parent), rng = random(1768);
     for (const s of route.reverse ? [5046] : [5011, 5046]) {
       lots.lot(...pos(s, 0), yaw(at(s)), rng);
     }
     lots.finish();
-    const approach = [[5144, 16.5, 0], [5124, 14.4, 3.7], [5104, 13, 5.6],
+    const approach = [[5145,18.55,STREET_Y+.04], [5124, 16.8, 3.7], [5104, 14.8, 5.6],
       [5084, 12.8, 6.1], [5064, 13.2, 6.1]].map(p => pos(...p));
     if (!route.reverse) {
       approach.push(mapped([-448, 738], 6.1), pos(5035, 32, 6.1), pos(5027, 52, 6.1));
     }
     const exit = stadiumDistrict.ramps[0].slice(5).map((p, i) => mapped(p, Math.max(0, 6.1 - i * .685)));
     ramp(cutaways, [...approach, ...exit], false, [1, 2, 5, approach.length + 3, approach.length + 6], freeway);
+    const [x,,z] = freeway;
+    const merge = STREET_Y+.13;
+    const north = [pos(5145,-18.55,STREET_Y+.04),pos(5126,-18.55,merge),pos(5111,-18.55,merge),
+      [x+18,merge,z-35],[x+15,merge,z-58],[x+9,merge,z-93]];
+    ramp(cutaways,north,false,[],freeway,6.94);
+    for (const side of [-1,1]) {
+      for (const s of [5122,5132,5141]) {
+        const u = side*(32+(s-5122)*.52);
+        if (overFreeway(pos(s,u),freeway,5)) continue;
+        tree(b,...pos(s,u),7.87,.58);
+        shrub(b,...pos(s+2,u,.77),3.35,1.82,4.45);
+      }
+    }
   }
   b.finish();
   cutaways.updateMatrixWorld(true);

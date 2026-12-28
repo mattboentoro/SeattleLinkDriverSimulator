@@ -1,7 +1,8 @@
 import { Matrix4 } from 'three';
-import { PI, Parts, glass, lit, panel, random, stairs } from './gfx.js';
+import { PI, Parts, glass, panel, random, stairs } from './gfx.js';
 import { STREET_Y } from './roads.js';
 import { stationFrame } from './airport-roads.js';
+import { bridge, glazing, masonry } from './surfaces.js';
 
 const steel = 0x566972, white = 0xecf0ee, concrete = 0xb9b9af, dark = 0x253946;
 export const SEA_WALK = 6.72;
@@ -51,9 +52,23 @@ function airportStation(frame, b, windows, up, h, name) {
   mezzanine(frame, b, windows, h, 14.4, SEA_WALK, name);
   walkway(b, windows, -6.6, -2, -42, 12);
   walkway(b, windows, 6.6, -26, 51, -26);
+  // Keep the Level 4 landing with the walkway, even when the camera
+  // cuts through the rest of the garage.
+  b.box(-43.1,8.3,12.5,6,16.6,6.15,0x507286);
+  b.box(-43.1,16.8,12.5,6.44,.51,6.45,white);
+  b.layer(glazing).box(-40.06,8.3,12.5,.11,16.3,5.83,0x538297);
+  b.box(-40,SEA_WALK-.24,12.5,4.8,.47,5.68,concrete);
+  for (const side of [-1,1]) b.box(-39.98,8.29,12.5+side*2.81,.2,16.54,.29,white);
+  b.box(-39.87,SEA_WALK+1.52,12.5,.16,2.92,3.31,dark);
+  b.box(-39.8,SEA_WALK+3.18,12.5,1.18,.2,4.74,white);
   b.box(51, SEA_WALK / 2, -26, 4.74, SEA_WALK, 4.96, concrete);
   b.box(51, SEA_WALK + 1.53, -26, 4.46, 3.12, 4.96, 0x47677a);
   b.box(51, SEA_WALK + 3.31, -26, 5.53, .3, 5.94, white);
+  b.layer(glazing).box(51,SEA_WALK*.5,-23.47,4.35,SEA_WALK,.16,0x597d8d);
+  for (const k of [-1,1]) {
+    b.box(51+k*2.27,5.12,-23.4,.22,10.39,.24,white);
+    b.box(51+k*1.39,.14,-11,.24,.34,3.88,white);
+  }
   stairs(b, 51, -23.6, SEA_WALK, 2.68, 1);
   panel(frame, name, 53.42, 4.7, -26, 4.7, 1.04, PI / 2);
   // Open switchback stairs and splayed concrete bents at the two ends.
@@ -122,6 +137,8 @@ function tukwila(frame, b, windows, up, h, name) {
     b.box(x, h + .7, 0, .25, 1.14, 77, steel);
     windows.box(x, h + 3.54, 0, .08, 5.88, 67, 0x78b1cd);
     for (let z = -33; z <= 33; z += 3) b.box(x, h + 3.72, z, .14, 6.37, .14, white);
+    for (let z = -30; z < 30; z+=6) for (const dir of [-1,1])
+      b.beam([x+k*.13,h+1.14,z+3+3*dir],[x+k*.13,h+6.77,z+3-3*dir],.135,.17,gold);
     for (const y of [1.22, 3.99, 6.77]) b.box(x, h + y, 0, .23, .15, 67, white);
     const a = z => [0, h + 7.23, z], tip = z => [k * 11.7, h + 9.42, z];
     up.box(k * 5.85, h + 8.33, 0, 11.91, .24, 67, 0xe5e4d9, 0, 0, k * .185);
@@ -151,7 +168,9 @@ function angleLake(frame, b, up, h, name) {
   for (const k of [-1, 1]) {
     const z = 21 * k;
     b.box(0, h / 2 - .5, z, 6.42, h - .95, 6.68, 0x73665d);
-    b.box(-3.27, h / 2 - .5, z, .18, h - .95, 5.33, 0x4b7685);
+    b.layer(glazing).box(-3.27,h/2-.5,z,.18,h-.95,5.33,0x4b7685);
+    b.box(3.36,h-2.65,z,.22,2.47,5.81,white);
+    for (const dz of [-2.24,2.24]) b.box(5.4,.29,z+dz,3.53,.42,.17,steel);
     b.box(3.24, 1.91, z, .19, 3.42, 5.03, 0x385869);
     b.box(4.37, 3.72, z, 2.86, .2, 6.98, steel);
     for (const dx of [-2.54, 0, 2.54]) b.box(3.4, 1.89, z + dx, .17, 3.51, .14, white);
@@ -183,7 +202,7 @@ function angleLake(frame, b, up, h, name) {
 
 export function airportPlatform(root, roof, route, stop, name) {
   const frame = stationFrame(root, route, stop), cover = stationFrame(roof, route, stop);
-  const b = new Parts(frame, lit, true), up = new Parts(cover, lit, true), windows = new Parts(frame, glass);
+  const b = new Parts(frame,bridge,true), up = new Parts(cover,masonry,true), windows = new Parts(frame, glass);
   const h = route.height(stop.s) - STREET_Y;
   if (stop.code === 63) tukwila(frame, b, windows, up, h, name);
   if (stop.code === 64) airportStation(frame, b, windows, up, h, name);

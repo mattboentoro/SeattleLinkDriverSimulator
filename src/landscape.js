@@ -77,41 +77,41 @@ export class Landscape {
   }
   cutaway(camera, s, items, mode) {
     const district = this.airport ?? this.bellevue;
-    if (!this.root.visible || !(this.sodo?.visible || district?.root.visible)) return;
+    if (!this.root.visible) return;
     // The camera can pass inside a deck or garage. Cast from the train out
     // so we still hit front faces, and cut away just that obstruction.
     const { origin, direction } = sightline.ray;
     const aim = offset => {
-      origin.set(...point(s - offset, 0, 1.64));
+      origin.set(...point(s-offset,0,mode === 3 && offset !== 8.2 ? -.36 : 1.64));
       direction.subVectors(camera.position, origin);
       sightline.far = direction.length() + .45;
       direction.normalize();
     };
-    if (district?.root.visible) {
-      const { cutaways } = district;
-      // Cut away an overpass only while it screens the train. Traffic on
-      // that deck uses the same visibility, as do the bridge piers.
-      const offsets = mode === 1 ? [LENGTH - 4] : this.bellevue ? [1, 8.2, LENGTH - 7] : [8.2, LENGTH - 7];
-      for (const offset of offsets) {
-        aim(offset);
-        for (const part of cutaways) {
-          if (part.visible && sightline.intersectObject(part).length) part.visible = false;
+    // Leave the far platform roof in place. An obstruction can be a single
+    // lift shaft or apartment block as well as an entire road deck.
+    const hide = part => {
+      if (part.visible && sightline.intersectObject(part).length) part.visible = false;
+    };
+    for (const offset of mode === 1 ? [LENGTH-4] : [1,8.2,LENGTH-7]) {
+      aim(offset);
+      // Keep a whole bridge in view when it covers just the nose or tail.
+      const blocksTrain = part => mode !== 3 || !part.userData.bridge || offset === 8.2 || sightline.far < 14;
+      if (district?.root.visible) for (const part of district.cutaways) {
+        if (blocksTrain(part)) hide(part);
+      }
+      for (const { covers, ceiling, left, right } of items.values()) {
+        for (const { part, bounds } of covers) {
+          if (blocksTrain(part) && bounds.distanceToPoint(origin) <= sightline.far && sightline.ray.intersectsBox(bounds)) {
+            hide(part);
+          }
         }
-        for (const { covers, ceiling, left, right } of items.values()) {
-          for (const cover of covers) {
-            if (cover.visible && sightline.intersectObject(cover).length) cover.visible = false;
-          }
-          // Orbit can pass through the portal before the train reaches it.
-          if (this.bellevue && mode === 3 && ceiling) {
-            for (const part of [ceiling,left,right]) {
-              if (part.visible && sightline.intersectObject(part).length) part.visible = false;
-            }
-          }
+        // Orbit can pass through the portal before the train reaches it.
+        if (this.bellevue?.root.visible && mode === 3 && ceiling) {
+          for (const part of [ceiling,left,right]) hide(part);
         }
       }
-      return;
     }
-    if (mode !== 3) return;
+    if (mode !== 3 || !this.sodo?.visible) return;
     aim(8.2);
     for (const part of this.cutaways) part.visible = !sightline.intersectObject(part).length;
     // At either end of the garage the center ray can miss a wall that
@@ -126,7 +126,7 @@ export class Landscape {
       }
     }
   }
-  update(d, enclosed, underground) {
+  update(d, enclosed, underground, orbitRange) {
     this.root.visible = !enclosed;
     if (enclosed) {
       if (this.bellevue) this.bellevue.skyline.visible = false;
@@ -135,7 +135,9 @@ export class Landscape {
     const [east, south] = d.route.geo.locate(d.s);
     const [x, , z] = point(d.s);
     const at = d.route.geo.outbound(d.s);
-    const nearby = at >= 4600 && at <= (d.route.line === 1 ? 5890 : 5400);
+    const southLine = d.route.line === 1;
+    const nearby = at >= Math.min(4600,4915-orbitRange) &&
+      at <= Math.max(southLine ? 5890 : 5400,(southLine ? 5480 : 5200)+orbitRange);
     if (nearby && !this.district) {
       this.sodo = group(this.root);
       this.district = buildStadiumDistrict(this.sodo, d.route);
@@ -144,14 +146,14 @@ export class Landscape {
     }
     if (this.sodo) this.sodo.visible = nearby;
     if (nearby) for (const part of this.cutaways) part.visible = true;
-    const eastside = nearBellevue(d.route, d.s);
+    const eastside = nearBellevue(d.route,d.s) || !southLine && at > 6856-orbitRange && at < 7744+orbitRange;
     if (eastside && !this.bellevue) this.bellevue = buildBellevue(this.root, d.route, this.ground);
     if (this.bellevue) this.bellevue.root.visible = eastside;
     if (eastside) {
       this.bellevue.skyline.visible = !underground;
       for (const part of this.bellevue.cutaways) part.visible = true;
     }
-    const sea = d.route.line === 1 && at > 7720 && at < 9690;
+    const sea = southLine && at > Math.min(7720,8184-orbitRange) && at < Math.max(9690,9232+orbitRange);
     if (sea && !this.airport) this.airport = buildAirport(this.root, d.route, this.ground);
     if (this.airport) this.airport.root.visible = sea;
     if (sea) {

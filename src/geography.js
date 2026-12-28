@@ -1,6 +1,7 @@
 import data from './map-data.json' with { type: 'json' };
 import rooflines from './rooflines.json' with { type: 'json' };
 import surface from './surface.json' with { type: 'json' };
+import stationBlocks from './station-blocks.json' with { type: 'json' };
 import { bellevueDistrict } from './bellevue-data.js';
 import { crossStreets, highwayGuides, highwayLabels } from './road-guides.js';
 
@@ -152,8 +153,8 @@ export const stadiumDistrict = {
 };
 export const basemap = {
   ...data, rooflines, surface, stadiumDistrict, airportDistrict, bellevueDistrict,
-  crossStreets, highwayGuides, highwayLabels,
-  attribution: `${data.attribution} Bellevue, airport and stadium details: © OpenStreetMap contributors (ODbL 1.0). Roof statistics: Microsoft Global ML Building Footprints (https://cdla.dev/permissive-2-0/) and OpenStreetMap contributors. Surface profiles: OpenStreetMap contributors (ODbL), USDA FPAC-BC NAIP 2023, USGS 3DEP, © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (https://doi.org/10.5281/zenodo.7254221, https://creativecommons.org/licenses/by/4.0/).`
+  crossStreets, highwayGuides, highwayLabels, stationBlocks,
+  attribution: `${data.attribution} Station blocks, streets, parking and district details: © OpenStreetMap contributors (ODbL 1.0). Tree cover: USDA FPAC-BC NAIP 2023. Roof statistics: Microsoft Global ML Building Footprints (https://cdla.dev/permissive-2-0/) and OpenStreetMap contributors. Surface profiles: OpenStreetMap contributors (ODbL), USDA FPAC-BC NAIP 2023, USGS 3DEP, © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (https://doi.org/10.5281/zenodo.7254221, https://creativecommons.org/licenses/by/4.0/).`
 };
 export const landmarks = [
   ['Space Needle', 47.620506, -122.349304, 'needle'],

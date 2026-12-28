@@ -5,15 +5,33 @@ import { MID, STREET_Y } from './roads.js';
 import { surfaceFinish } from './surfaces.js';
 
 const concrete = 0xb8bbb6, white = 0xf6f5ed, yellow = 0xefbc52;
+const pitch = 3.16;
+export const roadHalfWidth = lanes => lanes * pitch / 2 + .66;
 
 // Local +Z follows outbound travel, +X points to its left. The frame is
 // identical on departure and arrival, including on a return run.
 export function stationFrame(parent, route, stop) {
-  const frame = group(parent), s = stop.s - 24;
+  return trackFrame(parent, route, stop.s - 24);
+}
+
+export function trackFrame(parent, route, s) {
+  const frame = group(parent);
   frame.position.set(...route.geo.track.point(s, MID, STREET_Y));
   frame.rotation.y = route.geo.track.yaw(s) + (route.reverse ? 0 : PI);
   frame.updateMatrix();
   return frame;
+}
+
+export function stationCover(parent) {
+  const part = group(parent);
+  part.name = 'station-cover';
+  return part;
+}
+
+export function bridgeCover(parent) {
+  const span = stationCover(parent);
+  span.userData.bridge = true;
+  return span;
 }
 
 export function trackCoordinates(route, frame) {
@@ -28,7 +46,8 @@ export function trackCoordinates(route, frame) {
 // The reference level for a bridge may be well below the station plaza.
 export function roadNetwork(parent) {
   const paths = [], bridges = [];
-  function road(name, points, lanes, { speed = 0, oneWay = false, divided = false, cover = false, deck = p => p.y > .32 } = {}) {
+  function road(name, points, lanes, { speed = 0, oneWay = false, divided = false, cover = false,
+    deck = p => p.y > .32, onSpan } = {}) {
     const root = group(parent);
     root.name = name;
     if (cover) bridges.push(root);
@@ -43,7 +62,7 @@ export function roadNetwork(parent) {
       p.y = Math.max(Math.min(a, b), Math.min(p.y, Math.max(a, b)));
       return p;
     });
-    const pitch = 3.16, half = lanes * pitch / 2 + .66;
+    const half = roadHalfWidth(lanes);
     const edges = path.map((p, i) => {
       const a = path[Math.max(0, i - 1)], z = path[Math.min(count, i + 1)];
       const angle = Math.atan2(z.x - a.x, z.z - a.z);
@@ -58,6 +77,7 @@ export function roadNetwork(parent) {
       const a = edges[i - 1], c = edges[i];
       const strip = (left, right, h, color) => quad(a(left, h), a(right, h), c(right, h), c(left, h), color);
       const raised = deck(path[i]) || deck(path[i-1]);
+      onSpan?.(a,c,half,raised);
       strip(-half, half, 0, speed >= 15 ? 0x525e67 : 0x61696c);
       for (let j = 0; j <= lanes; j++) {
         const u = (j - lanes / 2) * pitch;

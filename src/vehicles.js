@@ -1,24 +1,46 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { keep, PI } from './gfx.js';
+import { keep, PI, random } from './gfx.js';
 import { skySampling, skyTexture, reflectionLight } from './daylight.js';
+
+export const plateAtlas = keep(new T.Texture());
+plateAtlas.colorSpace = T.SRGBColorSpace;
+plateAtlas.anisotropy = 8;
+const colors = [0xe1e3de,0x303940,0x832e29,0x7f8c96,0xe8ebef,0x1d3248,0x53675e,0x9b9386,0x20242e,0x345b83,0xc9c8c2];
+const paints = [...colors,0x246951,0x27548a].map(c => new T.Color(c));
+const fleet = Math.floor(Math.random()*0x100000000);
+
+// Three instance channels carry a paint index, three base-26 letters and
+// four decimal digits. Keeping them separate avoids float precision loss.
+// A moving car's identity must not depend on its location or batch slot.
+function appearance(parts, id, color, x, z) {
+  if (!parts.capacity) {
+    const m = parts.transform?.elements;
+    id ^= Math.imul(Math.round(100*(x+(m?.[12] ?? 0))),73856093) ^
+      Math.imul(Math.round(100*(z+(m?.[14] ?? 0))),19349663);
+  }
+  const rng = random(fleet ^ Math.imul(id,0x9e3779b1));
+  return new T.Color(color, Math.floor(rng()*26**3), Math.floor(rng()*10000));
+}
 
 const paint = keep(new T.MeshPhongMaterial({
   vertexColors: true, specular: 0x7a838a, shininess: 64
 }));
-// One instance per complete vehicle. Only the enamel takes the instance
-// color; rubber, glass, trim and lamps retain their own finishes.
+// One instance per vehicle, including both faces of the same registration.
 paint.onBeforeCompile = shader => {
   shader.uniforms.panorama = skyTexture;
   shader.uniforms.daylight = reflectionLight;
-  shader.vertexShader = 'varying float coat; varying vec2 wheel;\n' + shader.vertexShader.replace('#include <color_vertex>', `
-    vColor = color * mix(vec3(1.), instanceColor, max(0.,uv.x));
+  shader.uniforms.paints = { value: paints };
+  shader.uniforms.plates = { value: plateAtlas };
+  const vary = 'varying float coat; varying vec2 wheel; varying vec4 plate;\n';
+  shader.vertexShader = `uniform vec3 paints[${paints.length}];\n` + vary + shader.vertexShader.replace('#include <color_vertex>', `
+    vColor = uv.x == 1. ? color * paints[int(instanceColor.x)] : color;
     wheel = uv.x < 0. ? uv + vec2(1.5,-.5) : vec2(1.);
-    coat = uv.x < 0. ? 0. : uv.y;`);
-  shader.fragmentShader = `${skySampling}
+    plate = vec4(uv.x-2.,1.-uv.y,instanceColor.yz);
+    coat = uv.x >= 2. ? .017 : uv.x < 0. ? 0. : uv.y;`);
+  shader.fragmentShader = `${vary}${skySampling}
     uniform float daylight;
-    varying float coat;
-    varying vec2 wheel;
+    uniform sampler2D plates;
     ${shader.fragmentShader}`
     .replace('#include <color_fragment>', `
       #include <color_fragment>
@@ -27,6 +49,25 @@ paint.onBeforeCompile = shader => {
         float spoke = abs(cos(3. * atan(wheel.y, wheel.x)));
         float alloy = max(step(.287,radius), max(1.-step(.1,radius),smoothstep(.65,.89,spoke)));
         diffuseColor.rgb = mix(vec3(.026),vec3(.57,.59,.61),alloy);
+      }
+      if (plate.x >= 0.) {
+        // Top 400x200: Rainier background. Below: eight 50x100 dies per row.
+        vec2 px = plate.xy * vec2(400.,200.);
+        vec2 pixel = vec2(1./400.,-1./700.);
+        vec2 dx = dFdx(px)*pixel, dy = dFdy(px)*pixel;
+        vec3 enamel = textureGrad(plates,vec2(0.,1.)+px*pixel,dx,dy).rgb;
+        vec2 local = px-vec2(25.,66.);
+        if (local.x >= 0. && local.x < 350. && local.y >= 0. && local.y < 100.) {
+          int cell = int(local.x/50.);
+          int abc = int(plate.z+.5), digits = int(plate.w+.5);
+          float glyph = float(cell < 3
+            ? (abc / (cell == 0 ? 676 : cell == 1 ? 26 : 1)) % 26
+            : 26 + (digits / (cell == 3 ? 1000 : cell == 4 ? 100 : cell == 5 ? 10 : 1)) % 10);
+          vec2 stamp = vec2(mod(glyph,8.)*50.+mod(local.x,50.),200.+floor(glyph/8.)*100.+local.y);
+          vec4 ink = textureGrad(plates,vec2(0.,1.)+stamp*pixel,dx,dy);
+          enamel = mix(enamel,ink.rgb,ink.a);
+        }
+        diffuseColor.rgb = enamel;
       }`)
     .replace('#include <specularmap_fragment>', 'float specularStrength = clamp(coat * 2., 0., 1.);')
     .replace('#include <envmap_fragment>', `
@@ -35,7 +76,8 @@ paint.onBeforeCompile = shader => {
       vec3 sky = min(skyAt(ray), vec3(3.)) * smoothstep(-.18, .18, ray.y);
       float rim = pow(1. - saturate(dot(eye, normal)), 3.);
       outgoingLight += daylight * max(0., coat) * (.72 + rim) * sky;
-      outgoingLight += max(0., -coat) * diffuseColor.rgb;`);
+      outgoingLight += max(0., -coat) * diffuseColor.rgb;
+      if (plate.x >= 0.) outgoingLight += diffuseColor.rgb * .19;`);
 };
 
 const rubber = 0x11151c, glass = 0x182631, chrome = 0xa4acb3, lamp = 0xfff7dc;
@@ -63,9 +105,9 @@ function shell(rows) {
   return g;
 }
 
-function vehicleModel(kind, parked = false) {
+function vehicleModel(kind, parked = false, distant = false) {
   const pieces = [], tint = new T.Color();
-  function part(g, color, gloss = color === body ? .052 : 0, tire = false) {
+  function part(g, color, gloss = color === body ? .052 : 0, detail) {
     const count = g.attributes.position.count;
     const colors = new T.BufferAttribute(new Float32Array(count*3),3);
     const finish = new T.BufferAttribute(new Float32Array(count*2),2);
@@ -73,7 +115,9 @@ function vehicleModel(kind, parked = false) {
     for (let i = 0; i < count; i++) {
       colors.setXYZ(i,tint.r,tint.g,tint.b);
       // Use a single tire cylinder with a shaded rim on each end cap.
-      if (tire && Math.abs(g.attributes.normal.getX(i)) > .99)
+      if (detail === 'plate')
+        finish.setXY(i,g.attributes.uv.getX(i)+2,g.attributes.uv.getY(i));
+      else if (detail === 'tire' && Math.abs(g.attributes.normal.getX(i)) > .99)
         finish.setXY(i,g.attributes.uv.getX(i)-2,g.attributes.uv.getY(i));
       else finish.setXY(i,color === body ? 1 : 0,gloss);
     }
@@ -94,7 +138,8 @@ function vehicleModel(kind, parked = false) {
   const top = roof - .073, edge = w - (bus || van ? .076 : .16);
   const windscreen = nose + (bus ? .044 : van ? .73 : suv ? .65 : .78);
   const tail = back - (van || bus ? .043 : pickup ? .095 : suv ? .27 : .86);
-  part(shell([[base,w-.092,front+.13,rear-.13,.19],
+  if (distant) part(shell([[.14,w-.04,front,rear,.17],[belt,w-.06,nose-.46,back+.29,.15]]),body);
+  else part(shell([[base,w-.092,front+.13,rear-.13,.19],
     [base+.137,w-.012,front+.021,rear-.03,.145],
     [belt-.27,w,front,rear,.142],
     [belt-.131,w-.013,front+.038,rear-.018,.17],
@@ -104,7 +149,7 @@ function vehicleModel(kind, parked = false) {
     [roof,edge-.045,windscreen+.064,tail-.064,.135],
     [roof+.027,edge-.15,windscreen+.2,tail-.2,.15]]),bus ? 0xd6d8d4 : body);
   const axle = front+(bus ? 1.96 : van ? .91 : .862), axleBack = rear-(bus ? 2.13 : van ? 1.18 : .876);
-  box(0,belt-.266,front-.006,w*.98,.19,.034,rubber);
+  if (!distant) box(0,belt-.266,front-.006,w*.98,.19,.034,rubber);
   if (!parked) {
     box(0,base+.02,0,w*1.84,.149,rear-front-.3,rubber);
     for (const y of [-.327,-.265,-.203]) box(0,belt+y,front-.026,w*.87,.014,.016,chrome,.07);
@@ -113,8 +158,10 @@ function vehicleModel(kind, parked = false) {
   }
   for (const k of [-1,1]) {
     const plateZ = k > 0 ? rear+.013 : front-.044;
-    box(0,base+.234,plateZ,.328,.163,.023,chrome);
-    if (!parked) box(0,base+.23,plateZ+k*.014,.264,.042,.007,0x526172);
+    if (!distant) box(0,base+.234,plateZ,.32,.166,.023,rubber);
+    const plate = new T.PlaneGeometry(.305,.1525).rotateY(k < 0 ? PI : 0);
+    part(plate.translate(0,base+.234,plateZ+k*.0135),body,0,'plate');
+    if (distant) continue;
     const x = k*w;
     if (!parked) box(x*.723,belt-.206,front+.005,.39,.122,.09,0x27323d);
     box(x*.72,belt-.194,front-.043,.31,.064,.012,lamp,parked ? 0 : -1.55);
@@ -127,7 +174,7 @@ function vehicleModel(kind, parked = false) {
     }
     for (const z of [axle,axleBack]) {
       const tire = new T.CylinderGeometry(wheel,wheel,.244,parked ? 8 : 12);
-      part(tire.rotateZ(PI/2).translate(x-k*.08,wheel,z),rubber,0,true);
+      part(tire.rotateZ(PI/2).translate(x-k*.08,wheel,z),rubber,0,'tire');
     }
     const pillar = (a,b,width,color) => {
       const dz = b-a, h = top-belt;
@@ -173,14 +220,18 @@ function vehicleModel(kind, parked = false) {
 const kinds = ['sedan','suv','pickup','van','bus'];
 const models = kinds.map(kind => vehicleModel(kind));
 const parked = kinds.slice(0,3).map(kind => vehicleModel(kind,true));
-const colors = [0xe1e3de,0x303940,0x832e29,0x7f8c96,0xe8ebef,0x1d3248,0x53675e,0x9b9386,0x20242e,0x345b83,0xc9c8c2];
+const distant = vehicleModel('sedan',true,true);
 
-export function vehicle(parts, [x,y,z], heading, id, large = false, grade = 0, scale = 1) {
-  const model = large ? 3 : id % 7 === 3 ? 2 : id % 3 === 0 ? 1 : 0;
-  const shape = parts.capacity || large ? models[model] : parked[model];
-  parts.layer(paint).add(shape,x,y,z,scale,scale,scale,colors[id % colors.length],grade,heading);
+export function distantCar(parts, x, y, z, heading, id) {
+  parts.layer(paint).add(distant,x,y,z,.83,.83,.83,appearance(parts,id,id%colors.length,x,z),0,heading);
 }
 
-export function bus(parts, x, y, z, heading, hybrid, scale = 1) {
-  parts.layer(paint).add(models[4],x,y,z,scale,scale,scale,hybrid ? 0x246951 : 0x27548a,0,heading);
+export function vehicle(parts, [x,y,z], heading, id, large = false, grade = 0, scale = 1, key = id) {
+  const model = large ? 3 : id % 7 === 3 ? 2 : id % 3 === 0 ? 1 : 0;
+  const shape = parts.capacity || large ? models[model] : parked[model];
+  parts.layer(paint).add(shape,x,y,z,scale,scale,scale,appearance(parts,key,id%colors.length,x,z),grade,heading);
+}
+
+export function bus(parts, x, y, z, heading, hybrid, scale = 1, id = 0) {
+  parts.layer(paint).add(models[4],x,y,z,scale,scale,scale,appearance(parts,id,colors.length+(hybrid ? 0 : 1),x,z),0,heading);
 }

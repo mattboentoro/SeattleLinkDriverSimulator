@@ -1,7 +1,7 @@
 import { airportDistrict, basemap, bellevueStop, inBellevue, landmarks, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
 import { drawAerial } from './metro.js';
-import { crossStreets, highwayLabels, routeShield } from './road-guides.js';
+import { highwayLabels, routeShield, streetsFor } from './road-guides.js';
 
 const places = [
   ['SEATTLE', 47.612, -122.331], ['BELLEVUE', 47.612, -122.19],
@@ -459,8 +459,7 @@ export class RailMap {
         label(name, ...this.xy(xy), '#bed6dc', 10.3, 0);
       }
     }
-    if (scale > .08) for (const [marker,name,other] of crossStreets) {
-      if (route.line !== (marker < 8000 ? 1 : 2)) continue;
+    if (scale > .08) for (const [marker,name,other] of streetsFor(route.line)) {
       const [x,y] = this.xy(route.geo.locate(route.geo.outbound(marker)));
       label(name,x,y,'#c2d5df',10.3,-1);
       if (other) label(other,x,y,'#c2d5df',10.3);

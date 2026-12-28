@@ -231,6 +231,15 @@ function eastrail(parent, x, z) {
   b.beam(pos(0,-72,.128),pos(0,-123,.128),.105,.02,0xf5c452);
   b.beam(pos(4,68,.05),pos(6,101,.05),4.18,.13,0x647576);
   b.beam(pos(4,68,.128),pos(6,101,.128),.105,.02,0xf5c452);
+  // North ramp branches directly into Wilburton's entrance plaza.
+  b.beam(pos(0,-76,.04),pos(9,-76,.04),4.73,.19,concrete);
+  for (const [u,v] of [[0,-74],[4,70]]) {
+    b.box(...pos(u,v,-.15),4.61,.52,4.56,concrete);
+    for (const k of [-1,1]) {
+      b.cyl(...pos(u+k*2.15,v,.72),.088,1.29,steel);
+      b.cyl(...pos(u+k*2.15,v,1.29),.094,.093,white);
+    }
+  }
   b.finish();
 }
 
@@ -251,6 +260,7 @@ export function bellevueStructures(root, route, ground) {
   guideway(root, route, at);
   const trail = group(root);
   trail.name = 'Eastrail';
+  trail.userData.bridge = true;
   cutaways.push(trail);
   eastrail(trail, at(7560,-15)[0], at(7560)[2]);
   return { paths, cutaways, vehicles, sixth, trail };

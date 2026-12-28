@@ -4,17 +4,17 @@
 const north = [
   [114,'N','181A','44th Ave W','Lynnwood'],
   [167,'S','179','220th St SW','Mountlake Terrace'],
-  [300,'N','179','220th St SW','Mountlake Terrace'],
+  [291,'N','179','220th St SW','Mountlake Terrace'],
   [319,'S','177','Edmonds','Lake Forest Park',104],
   [550,'N','178','236th St SW','Mountlake Terrace'],
   [696,'S','176','NE 175th St','Shoreline'],
   [797,'N','177','Edmonds','Lake Forest Park',104],
-  [963,'S','176','NE 175th St','Shoreline'],
+  [928,'S','176','NE 175th St','Shoreline'],
   [1148,'N','176','NE 175th St','Shoreline'],
   [1272,'S','175','NE 145th St',null,523],
   [1504,'N','175','NE 145th St','5th Ave NE',523],
-  [1642,'S','173','Northgate Way','1st Ave NE'],
-  [1760,'N','174','NE 130th St','Roosevelt Way'],
+  [1605,'S','173','Northgate Way','1st Ave NE'],
+  [1760,'N','174','NE 130th St','Roosevelt Way NE'],
   [1823,'S','173','Northgate Way','1st Ave NE'],
   [2072,'N','173','Northgate Way','1st Ave NE']
 ];
@@ -38,7 +38,7 @@ const lake = [
   [5796,'E','7A','77th Ave SE'],
   [5958,'E','7B','Island Crest Way'],
   [6024,'W',null,'Seattle'],
-  [6133,'W','7','Island Crest Way'],
+  [6100,'W','7','Island Crest Way'],
   [6197,'E','8','E Mercer Way'],
   [6344,'E','9','Bellevue Way'],
   [6371,'W','8','E Mercer Way'],
@@ -47,14 +47,14 @@ const lake = [
 const redmond = [
   [8635,'E',null,'148th Ave NE'],
   [8778,'W',null,'148th Ave NE'],
-  [8998,'E',null,'NE 40th St'],
+  [9007,'E',null,'NE 40th St'],
   [9060,'W',null,'148th Ave NE'],
   [9200,'E',null,'NE 51st St'],
   [9269,'W',null,'NE 40th St'],
-  [9442,'W',null,'NE 51st St'],
+  [9472,'W',null,'NE 51st St'],
   [9499,'E',null,'W Lake Sammamish','Pkwy NE'],
   [9616,'E',null,'Redmond Way',null,202],
-  [9662,'W',null,'W Lake Sammamish','Pkwy NE']
+  [9654,'W',null,'W Lake Sammamish','Pkwy NE']
 ];
 
 export const highwayGuides = { north, south, lake, redmond };
@@ -63,11 +63,11 @@ export const highwayGuides = { north, south, lake, redmond };
 // positions. Leave the rail line itself clear when drawing a route shield.
 export const highwayLabels = [
   [5,1458,-23352,'181A','44th Ave W'],[5,317,-21760,'179','220th St SW'],
-  [5,192,-19905,'177','SR 104'],[5,-691,-17236,'176','NE 175th St'],
+  [5,215,-20030,'178','236th St SW'],[5,192,-19905,'177','SR 104'],[5,-691,-17236,'176','NE 175th St'],
   [5,-406,-14973,'175','NE 145th St'],[5,-323,-13189,'174','NE 130th St'],
   [5,-748,-11898,'173','Northgate Way'],[5,-56,956,'164B','I-90'],
   [90,815,1001,'3','Rainier Ave S'],[90,3833,1134],
-  [90,4967,1171,'6','W Mercer Way'],[90,6477,1350,'7B','Island Crest Way'],
+  [90,4967,1171,'6','W Mercer Way'],[90,6070,1083,'7A','77th Ave SE'],[90,6477,1350,'7B','Island Crest Way'],
   [90,8183,2332,'8','E Mercer Way'],[90,9280,2264,'9','Bellevue Way'],
   [405,9858,-1535,'13A','NE 4th St'],[405,9856,-1926,'13B','NE 8th St'],
   [405,9864,-2335,'14','SR 520'],
@@ -78,12 +78,32 @@ export const highwayLabels = [
   [5,1821,26732,'147','S 272nd St'],[5,1876,30791,'143','S 320th St']
 ];
 
-export const crossStreets = [
-  [5476,'S Holgate St'],[6786,'S Columbian Way','S Oregon St'],
-  [7020,'S Orcas St'],[7110,'S Graham St'],[7274,'S Othello St'],
-  [7316,'S Webster St','Renton Ave S'],[7466,'S Rose St'],[7548,'S Cloverdale St'],
-  [8220,'127th Ave NE'],[8474,'136th Ave NE']
+// Fixed game markers, not the player's signal positions. Holgate, Dakota,
+// Rose and 127th are drawn at the simulated conflict for either direction.
+const commonStreets = [
+  [68,'208th St SW'],[101,'52nd Ave W'],[140,'212th St SW'],[251,'220th St SW'],
+  [596,'NE 205th St','Lake Ballinger Way'],[1054,'N 175th St','NE 175th St'],
+  [1250,'N 155th St','NE 155th St'],[1916,'Northgate Way'],[2062,'NE 100th St']
 ];
+const southStreets = [
+  [5456,'S Holgate St'],[5798,'6th Ave S'],[5857,'Airport Way S'],
+  [6515,'MLK Jr Way S'],[6695,'S Dakota St'],[6770,'S Columbian Way','S Oregon St'],
+  [6925,'S Edmunds St'],[6956,'S Dawson St'],[6988,'S Brandon St'],[7020,'S Orcas St'],
+  [7110,'S Graham St'],[7166,'S Holly St'],[7196,'S Myrtle St'],
+  [7334,'S Webster St','Renton Ave S'],[7370,'S Kenyon St'],[7466,'S Rose St'],[7548,'S Cloverdale St'],
+  [7786,'Boeing Access Rd'],[7821,'E Marginal Way S'],[7898,'S 116th St'],[7980,'42nd Ave S'],
+  [8100,'S 144th St'],[8148,'S 151st St'],[8178,'51st Ave S'],
+  [9211,'S 204th St'],[9634,'Kent Des Moines Rd'],[9747,'S 240th St'],[9997,'S 259th Pl'],
+  [10246,'Military Rd S'],[10322,'S 288th St'],[10546,'S 317th St']
+];
+const eastStreets = [
+  [8220,'127th Ave NE'],[8340,'130th Ave NE'],[8482,'NE Spring Blvd'],
+  [8568,'NE 20th St'],[8601,'140th Ave NE'],[8661,'NE 24th St'],[8749,'148th Ave NE'],
+  [9545,'W Lake Sammamish Pkwy NE'],[9948,'170th Ave NE']
+];
+
+export const crossStreets = commonStreets.concat(southStreets,eastStreets);
+export const streetsFor = line => commonStreets.concat(line === 1 ? southStreets : eastStreets);
 
 export const highwayFont = size => `${size}px "Highway Gothic"`;
 

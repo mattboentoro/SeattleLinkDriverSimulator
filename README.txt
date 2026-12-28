@@ -13,6 +13,14 @@ Station nameboards display the serving lines and local stop number. Hanging
 signs point to destinations. The orange 2 marks the two-car stopping area,
 not the route number. Green dots beside the rails mark the stop zone.
 
+Exploring the stations
+In Orbit (4), zoom out and drag around the train to follow a bridge to
+both landings. At Northgate, follow the John Lewis Memorial Bridge toward
+the college. At Judkins Park, Rainier Avenue passes below the platform
+and 23rd Avenue crosses above it. At Spring District, the stairs lead up
+to the plaza on NE Spring Boulevard. The camera cuts away an obstructing
+span and its approaches together when they would hide the train.
+
 Chinatown junction
 After International District/Chinatown, both outbound lines must stop at
 the junction. Aim for the yellow marker before the red signal with the
@@ -55,6 +63,11 @@ north to Everett or south to Renton) and Exit 9 (Bellevue Way). On the
 approach to Redmond Technology, look left for the paired NE 51st Street
 and NE 40th Street signs on SR 520. On the 1 Line from Lynnwood, watch
 for the I-5 signs to Edmonds and Shoreline.
+
+Moving and parked vehicles use an embedded Washington plate with a Mount
+Rainier background and hand-drawn, embossed-style lettering. Registrations
+are fictional: three letters followed by four digits. A vehicle keeps the
+same registration front and rear as it moves or is streamed back into view.
 
 The overhead guides follow the direction of road traffic, not the train.
 Zoom the route map for shields, exit numbers and nearby street names.
@@ -221,6 +234,27 @@ new construction. Station garages and selected mid-rises are modeled
 separately. Enclosed tunnels do not render the streetscape through the roof.
 
 Open-air scenery
+The 30 open-air stops and the exposed stretches between them use local
+station models and surrounding city blocks. Underground stops keep their
+interior models. Satellite and street photography informed the layout;
+some views predate station construction. No Google imagery is included.
+Roads, bridges and walking paths fit the shortened track. In particular,
+the approaches and the spacing of nearby exits are not to scale.
+
+src\station-blocks.json contains 384 m tiles of simplified street segments,
+oriented building footprints, approximate heights and a 24 m parking and
+vegetation grid. The scene loads the tiles around the camera out to the
+distance haze. The foreground streets and larger custom sites take priority
+over the background tiles. The track is much shorter than the real route,
+so the distant neighborhoods are sampled rather than continuous city maps.
+
+To regenerate those tiles, install osmium, shapely 2, numpy and pillow in a
+separate Python environment. Use OSM extracts with nodes before ways that
+cover both lines, including the corridor south to Federal Way. For example:
+python tools\render_blocks.py dist\Seattle.osm.pbf dist\south.osm.pbf
+The script reads the included NAIP mosaic. Neither playing nor building
+requires the extracts, Python, or a network connection.
+
 src\surface.json stores generalized corridor samples every 8 game meters
 along the real alignment, sharing the trunk and swapping sides on return.
 Each side has three bands sampled approximately 14-64, 64-184 and 184-384
@@ -303,6 +337,8 @@ and project photographs were visual references, not game assets or textures.
 https://www.hntb.com/designer/transformative-pathway/
 https://www.redmond.gov/1151/Light-Rail-Extension
 https://aiawa.org/portfolio/john-lewis-memorial-bridge/
+https://www.shorelinewa.gov/government/departments/public-works/transportation/transportation-planning/trail-along-the-rail
+https://wsdot.wa.gov/construction-planning/search-projects/sr-509-completion-project
 https://www.soundtransit.org/st_sharepoint/download/sites/PRDA/FinalRecords/2025/At-Grade%20Crossing%20Program,%20Master%20Plan_Updated%20Draft.pdf
 
 Roof heights
@@ -329,9 +365,11 @@ https://www.theurbanist.org/downtown-redmonds-building-boom-shows-no-signs-of-sl
 https://www.theurbanist.org/redmond-sees-new-neighborhood-burgeon-around-marymoor-park-as-light-rail-arrives/
 https://seattletransitblog.com/2025/03/07/redmond-link-stations-and-walkability/
 
-The data in src\map-data.json, src\rooflines.json, src\surface.json, the
-landmarks and district layouts in src\geography.js, and locations in
-src\roads.js, src\road-guides.js, src\stadiums.js, src\junction.js, src\airport.js,
+The data in src\map-data.json, src\rooflines.json, src\surface.json and
+src\station-blocks.json, the district layouts and landmarks in
+src\geography.js, and locations in
+src\roads.js, src\road-guides.js, src\overpasses.js, src\station-sites.js,
+src\technology.js, src\stadiums.js, src\junction.js, src\airport.js,
 src\airport-stations.js, src\airport-roads.js, src\bellevue-data.js,
 src\bellevue.js, src\bellevue-stations.js and src\bellevue-roads.js include data
 (c) OpenStreetMap contributors, ODbL 1.0.

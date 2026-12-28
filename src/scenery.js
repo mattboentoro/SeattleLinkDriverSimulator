@@ -125,7 +125,7 @@ function sailboat(root, x, z, angle) {
   b.finish();
 }
 
-export function lakeCrossing(parent, route, span) {
+export function lakeCrossing(parent, route, span, overpasses = []) {
   const root = group(parent), b = new Parts(root,concrete,true);
   const start = Math.round(span.start/8)*8, end = Math.round(span.end/8)*8;
   const track = route.geo.track, angle = track.yaw((start+end)/2);
@@ -142,6 +142,7 @@ export function lakeCrossing(parent, route, span) {
     const physical = route.reverse ? -side : side;
     for (const s of [start,end]) {
       const direction = s === start ? 1 : -1, east = direction === (route.reverse ? 1 : -1);
+      const wetland = end-start < 200 && east && physical < 0;
       const rng = random(317+physical*457+(east ? 935 : 0));
       const [x,,z] = track.point(s,MID+side*expressway(route,s).edge);
       const at = (u,v,y) => {
@@ -152,7 +153,12 @@ export function lakeCrossing(parent, route, span) {
       const vertices = [], colors = [];
       let previous;
       for (let u = 0; u <= 376; u += 8) {
-        const slope = Math.min(1,u/92), rise = slope*(9+5*Math.sin(u*.056)+4*rng())-.35;
+        // The east bank at Mercer Slough is flat. Across the channel the
+        // wooded slope breaks for the East Mercer and N Mercer approaches.
+        const [px,,pz] = at(u,-9,0);
+        const road = overpasses.some(o => o.occupies(px,pz,18));
+        const slope = Math.min(1,u/92);
+        const rise = road ? -.64 : wetland ? -.32 : slope*(9+5*Math.sin(u*.056)+4*rng())-.35;
         const toe = 2+5*slope+Math.sin(u*.13)*slope*4;
         const row = [at(u,toe+4,-4.8),at(u,toe,-2.23),at(u,1,rise*.22-.28),
           at(u,-8,rise),at(u,-18,rise),at(u,-39,-8.3)];
@@ -162,11 +168,12 @@ export function lakeCrossing(parent, route, span) {
           colors.push(tint,tint);
         }
         previous = row;
-        if (u<8) continue;
+        if (u<8 || road) continue;
         for (let j=0; j<4; j++) stone(b,...at(u-j*1.8,toe+1.5*rng(),-2.46),.65+1.55*rng(),rng());
         shrub(b,...at(u,toe*.51,rise*.12-.77),4.83,2.23,3.69);
         if (u<16) continue;
         (rng()>.4 ? fir : tree)(b,...at(u,-4,rise*.48-.65),6.4+rng()*11,rng());
+        if (wetland) continue;
         if (u>72 && u%24===0 && rng()>.34)
           houses.house(...at(u,-13,rise-.35),angle+PI/2,5.65+rng()*2.45,rng());
         else fir(b,...at(u,-12,rise-.36),10+rng()*13,rng());
@@ -228,21 +235,20 @@ function masonryFacade() {
   }));
   return keep(new T.MeshLambertMaterial({ map }));
 }
-const masonry = masonryFacade();
+let masonry;
 const gable = keep(new T.ExtrudeGeometry(new T.Shape([
   new T.Vector2(-.5,0),new T.Vector2(.5,0),new T.Vector2(0,1)
 ]),{depth:1,bevelEnabled:false}).translate(0,0,-.5));
 
 export class Buildings {
   constructor(parent) {
-    this.glass = new Parts(parent, glazing, true);
-    this.brick = new Parts(parent, masonry, true);
     this.trim = new Parts(parent, concrete, true);
   }
   tower(x, y, z, w, h, d, seed, glass = true) {
     const paint = glass ? [0x6795a3, 0x3e5974, 0x6988a0, 0x486370, 0x787f80] :
       [0xdaa785, 0xacbabd, 0xf9e9cf, 0xf5dbc6, 0xc77b62];
-    (glass ? this.glass : this.brick).box(x, y + h / 2, z, w, h, d, paint[Math.floor(seed * 5)]);
+    const walls = this.trim.layer(glass ? glazing : (masonry ??= masonryFacade()));
+    walls.box(x, y + h / 2, z, w, h, d, paint[Math.floor(seed * 5)]);
     this.trim.box(x, y + h + .14, z, w * 1.025, .28, d * 1.025, glass ? 0xa6c1cd : 0x696e74);
     this.trim.box(x + w * .12, y + h * 1.035, z, w * .61, .07 * h, d * .51, 0x899ea9);
     for (const k of [-1,1]) {
@@ -358,7 +364,7 @@ export class Buildings {
     }
     b.transform = null;
   }
-  garage(x, y, z, angle, levels) {
+  garage(x, y, z, angle, levels, roofParking = true) {
     const b = this.trim;
     b.transform = new T.Matrix4().makeRotationY(angle).setPosition(x, y, z);
     const height = levels * 2.96;
@@ -374,7 +380,7 @@ export class Buildings {
     }
     b.box(6.9, height / 2, -9.27, 4.17, height + 2.16, 4.56, 0x688497);
     b.layer(glazing).box(6.9,height*.5,-11.6,3.67,height+.89,.16,0x43657b);
-    for (const side of [-1,1]) for (let i=0;i<5;i++)
+    if (roofParking) for (const side of [-1,1]) for (let i=0;i<5;i++)
       vehicle(b,[side*5.81,height+.359,4*i-7],side*PI/2,i+6,false,0,.92);
     b.transform = null;
   }
@@ -414,7 +420,7 @@ export class Buildings {
     }
     b.transform = null;
   }
-  finish() { this.glass.finish(); this.brick.finish(); this.trim.finish(); }
+  finish() { this.trim.finish(); }
 }
 
 export function needle(b, x, y, z, h) {

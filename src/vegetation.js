@@ -43,7 +43,7 @@ crown.onBeforeCompile = shader => {
 
 // Keep the uninterrupted silhouette, then add tilted branch fans at
 // different depths so elevated and side views see volume rather than an X.
-function canopy(index, shrub = false) {
+function canopy(index, shrub = false, distant = false) {
   const pos = [], uv = [], normals = [], faces = [];
   const fan = (a,x,y,z,w,h,tilt,low,high) => {
     const i = pos.length/3, dx = Math.cos(a), dz = Math.sin(a);
@@ -58,7 +58,7 @@ function canopy(index, shrub = false) {
   const fir = index < 2;
   for (let i = 0; i < 3; i++)
     fan(PI*i/3,0,0,0,.5,1,0,shrub ? .47 : 0,.998);
-  const count = shrub ? 5 : fir ? 10 : 7;
+  const count = distant ? 2 : shrub ? 5 : fir ? 10 : 7;
   for (let i = 0; i < count; i++) {
     const t = i/count, a = 2.4*i + index, r = fir ? .38*(1-t) : .23;
     const y = shrub ? -.04 : fir ? .13+t*.69 : .29+t*.26;
@@ -75,6 +75,15 @@ function canopy(index, shrub = false) {
 
 const trees = [0,1,2,3].map(index => canopy(index));
 const hedge = canopy(3,true);
+const woods = [canopy(0,false,true),canopy(3,false,true)];
+
+// Beyond the streetside lots the complete silhouettes still sway and
+// backlight, but do not need individual branch cylinders or trunk shadows.
+export function woodland(b,x,y,z,h,conifer,seed) {
+  const w = h*((conifer ? .51 : .77)+.17*seed);
+  b.layer(crown).add(woods[conifer ? 0 : 1],x,y-.08,z,w,h,w,
+    conifer ? 0xc8d7ce : seed < .23 ? 0xfed790 : 0xfdfdf1,0,TAU*seed);
+}
 const wood = keep(new T.MeshLambertMaterial());
 wood.onBeforeCompile = cutaway;
 const trunk = keep(new T.CylinderGeometry(.008,.038,.53,7).translate(0,.26,0));

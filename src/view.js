@@ -9,6 +9,7 @@ import { outdoorTime, reflectionLight, skyLight, sunDirection } from './daylight
 import { Occlusion } from './occlusion.js';
 import { cover, detail } from './surfaces.js';
 import { water } from './water.js';
+import { plateAtlas } from './vehicles.js';
 import { Train, LENGTH } from './train.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
@@ -40,6 +41,8 @@ export class View {
     cover.needsUpdate = true;
     leaves.image = assets.canopies;
     leaves.needsUpdate = true;
+    plateAtlas.image = assets.plates;
+    plateAtlas.needsUpdate = true;
     this.panorama = assets.panorama;
     this.marks = assets.marks;
     this.sky = sky(this.scene, assets);
@@ -76,6 +79,7 @@ export class View {
     this.aerial.dispose();
     detail.dispose();
     cover.dispose();
+    plateAtlas.dispose();
     water.uniforms.wind.value.dispose();
     this.panorama.dispose();
     this.renderer.dispose();
@@ -173,7 +177,9 @@ export class View {
     const deck = bellevue ? Math.min(marker - 7270, 7744 - marker) / 81 : 0;
     const rise = underground ? 0 : ease(clamp(Math.max(deck, d.route.height(cameraS) / DECK_HEIGHT), 0, 1));
     c.up.set(0, 1, 0);
-    const openPortal = underground && terrainAt(d.route, cameraS + 70).area !== 'tunnel' && this.mode < 3;
+    const openPortal = underground && (this.mode !== 3 || !terrain.station?.underground) &&
+      (terrainAt(d.route,cameraS+70).area !== 'tunnel' ||
+        this.mode === 3 && terrainAt(d.route,cameraS-LENGTH).area !== 'tunnel');
     const enclosed = underground && !openPortal;
     this.sky.visible = !enclosed;
     this.scene.background.set(enclosed ? 0x112131 : 0xadddf5);
@@ -192,7 +198,6 @@ export class View {
     this.train.move(s, d.slide, d.stop.side);
     this.train.info.update(d);
     const azimuth = this.pan + this.orbitSide * .718;
-    this.world.update(d, this.mode, enclosed, Math.sin(azimuth), underground);
     if (!d.training) this.riders.update(d);
     const vibration = Math.sin(s * 1.97) * d.v * .00039 + Math.sin(d.time * 76) * d.shake * .104;
     const wide = c.aspect > 2;
@@ -233,7 +238,9 @@ export class View {
     } else {
       c.fov = 49;
       const a = azimuth - yaw(s - 8.2);
-      const angle = Math.max(underground ? .62 : .095 - .4 * rise, this.tilt + .275);
+      const depth = -d.route.height(cameraS);
+      const floor = depth > 0 && !bellevue ? Math.atan2(depth,6.6) : .095 - .4 * rise;
+      const angle = Math.max(underground ? .62 : floor, this.tilt + .275);
       const radius = this.zoom * (c.aspect < 1 ? 1.38 : 1) * (1 + .48 * rise), dist = radius * Math.cos(angle);
       sightline.value = radius;
       // A near orbit should face the car, not the underside of the deck.
@@ -248,9 +255,9 @@ export class View {
       c.position.set(x + dist * Math.sin(a), Math.max(minimum, y + radius * Math.sin(angle)), z - dist * Math.cos(a));
       c.lookAt(x, y, z);
     }
-    this.world.cameraView(c, d, this.mode);
+    this.world.update(d, this.mode, enclosed, Math.sin(azimuth), underground, c, this.scene.fog.far);
     const [x, y, z] = point(this.mode === 0 ? s + 15 : s - 21);
-    this.draw(x, z, underground, y);
+    this.draw(x, z, this.mode === 3 ? enclosed : underground, y);
     this.monitorBox.hidden = this.mode !== 0 || !d.platform || d.doors === 'closed';
     if (!this.monitorBox.hidden) this.drawDoorMonitor(d);
   }
