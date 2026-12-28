@@ -1,48 +1,15 @@
 import * as T from 'three';
-import { PI, TAU, Parts, faces, group, keep, lit, mix, panel, random, texture, unlit } from './gfx.js';
+import { PI, TAU, Parts, faces, group, keep, mix, panel, random, texture } from './gfx.js';
 import { project } from './geography.js';
-
-const skyMat = keep(new T.MeshBasicMaterial({
-  side: T.BackSide, fog: false, depthWrite: false,
-  map: keep(texture(3072, 1536, (c, w, h) => {
-    const r = random(159), gradient = c.createLinearGradient(0, 210, 0, h / 2);
-    for (const [t, col] of [[0, '#145ca6'], [.43, '#318cce'], [.68, '#66b8ed'],
-      [.87, '#adddf5'], [.953, '#ffecd6'], [1, '#c6dfef']]) gradient.addColorStop(t, col);
-    c.fillStyle = gradient;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 87; i++) {
-      const x = 173 + r() * (w - 346), y = 492 + r() ** .63 * 257, size = 12 + r() * 38;
-      const cloud = c.createLinearGradient(0, y - size, 0, y + 8);
-      cloud.addColorStop(0, '#fffef6');
-      cloud.addColorStop(.75, '#fff9ee');
-      cloud.addColorStop(1, '#d7e7f3');
-      c.fillStyle = cloud;
-      c.globalAlpha = .3 + .57 * r();
-      c.beginPath();
-      for (let j = 0; j < 18; j++) {
-        const u = r() * 2 - 1, a = size * (.24 + .8 * r()) * (1 - .8 * u * u);
-        c.moveTo(x + size * u * 2.2 + a * 1.56, y);
-        c.ellipse(x + size * u * 2.2, y - a * .28, a * 1.56, a * .62, 0, 0, TAU);
-      }
-      c.fill();
-    }
-    c.globalAlpha = .23;
-    c.fillStyle = '#ffffff';
-    for (let i = 0; i < 100; i++) {
-      c.beginPath();
-      c.ellipse(70 + r() * (w - 140), 418 + r() * 291, r() * 64 + 5, r() * 2 + .3, -.02, 0, TAU);
-      c.fill();
-    }
-  }))
-}));
-const dome = keep(new T.SphereGeometry(1370, 56, 30));
+import { reflective, skyDome } from './daylight.js';
+import { masonry as concrete, ballast, railSteel } from './surfaces.js';
 
 // Small, north-aligned relief inside the sky dome. The two ridges move by
 // the same geographic offset as the observer, not by the compressed track.
 function cascades(parent) {
   const range = group(parent), rng = random(981);
   range.name = 'cascades';
-  range.scale.setScalar(.007);
+  range.scale.set(.007, .007 * .67, .007);
   function ridge(points, snow) {
     const vertices = [], colors = [], edge = [];
     for (let i = 1; i < points.length; i++) {
@@ -95,17 +62,15 @@ function cascades(parent) {
     [47.24,-121.81,421],[47.1,-121.78,0]], false);
 }
 
-export function sky(parent, rainierImage) {
+export function sky(parent, { rainier, panorama }) {
   const object = group(parent);
-  const sphere = new T.Mesh(dome, skyMat);
-  sphere.renderOrder = -10;
-  object.add(sphere);
+  object.add(skyDome(panorama));
   cascades(object);
   // Face the camera from the south. Rotation and distance scaling apply
   // to this one illustration, not to the sky or the world around the player.
   const mountain = group(object);
   mountain.name = 'rainier';
-  const map = new T.Texture(rainierImage);
+  const map = new T.Texture(rainier);
   map.colorSpace = T.SRGBColorSpace;
   map.needsUpdate = true;
   const material = new T.MeshBasicMaterial({ map, fog: false, transparent: true, depthWrite: false });
@@ -113,18 +78,56 @@ export function sky(parent, rainierImage) {
   return object;
 }
 
+export const leaves = keep(new T.Texture());
+leaves.colorSpace = T.SRGBColorSpace;
+const crown = keep(new T.MeshLambertMaterial({
+  map: leaves, side: T.DoubleSide, alphaTest: .34, alphaToCoverage: true
+}));
+// The cards share an upward-facing crown normal on both sides.
+crown.onBeforeCompile = shader => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
+    'normal *= gl_FrontFacing ? 1. : -1.;');
+};
+const trees = [0,1,2,3].map(index => {
+  const shape = new T.BufferGeometry(), pos = [], uv = [], normals = [], faces = [];
+  for (let i = 0; i < 3; i++) {
+    const angle = PI*i/3, dx = Math.cos(angle), dz = Math.sin(angle);
+    for (const y of [0,1]) for (const k of [-1,1]) {
+      pos.push(k*.5*dx,y,k*.5*dz);
+      normals.push(.49*k*dx,.87,.49*k*dz);
+      uv.push((index+(k > 0 ? .996 : .004))*.25,y);
+    }
+    const j = 4*i;
+    faces.push(j,j+1,j+2,j+1,j+3,j+2);
+  }
+  shape.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  shape.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  shape.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  shape.setIndex(faces);
+  return keep(shape);
+});
+
 export function fir(b, x, y, z, h, seed) {
-  b.cyl(x, y + h * .22, z, h * .033, h * .44, 0x6c5443);
-  const cold = seed > .43;
-  b.cone(x, y + h * .427, z, h * .225, h * .535, cold ? 0x205857 : 0x2d6550);
-  b.cone(x, y + h * .655, z, h * .19, h * .49, cold ? 0x236d60 : 0x43805a);
-  b.cone(x, y + h * .842, z, h * .142, h * .393, cold ? 0x327868 : 0x5e905e);
+  const w = h*(.47+.087*seed);
+  b.layer(crown).add(trees[seed > .72 ? 1 : 0],x,y-.035,z,w,h,w,seed > .5 ? 0xfffaff : 0xccdbea,0,TAU*seed);
 }
 
 export function tree(b, x, y, z, h, seed) {
-  b.cyl(x, y + .31 * h, z, h * .046, .62 * h, 0x665141);
-  b.ball(x, y + h * .7, z, h * .37, h * .391, h * .39,
-    [0x729d48, 0x94b756, 0x549359, 0xd49739, 0x8abf69][Math.floor(seed * 5)]);
+  const w = h*(.75+.14*seed);
+  b.layer(crown).add(trees[seed > .59 ? 2 : 3],x,y-.05,z,w,h,w,seed > .81 ? 0xffdd98 : 0xffffff,0,TAU*seed);
+}
+
+export function parkingRow(b, x, y, z, count, rng) {
+  const colors = [0xc3c8ce, 0x355574, 0x913431, 0xecebe7, 0x2d343e, 0x8c989a];
+  for (let i = 0; i <= count; i++) {
+    const across = x + i * 2.24;
+    b.box(across, y + .018, z, .074, .036, 4.2, 0xf1f3f2);
+    if (i === count || rng() < .24) continue;
+    const c = colors[Math.floor(rng() * colors.length)];
+    b.box(across + 1.12, y + .48, z, 1.6, .69, 3.68, c);
+    b.box(across + 1.12, y + .99, z, 1.47, .52, 2.12, 0x293b4a);
+    b.box(across + 1.12, y + 1.28, z, 1.43, .08, 1.89, c);
+  }
 }
 
 export function parkedBus(b, x, y, z, angle, hybrid) {
@@ -159,15 +162,15 @@ function facade(dark) {
     c.fillStyle = gradient;
     c.fillRect(0, 0, w, h);
   }));
-  return keep(new T.MeshLambertMaterial({ map }));
+  return keep(dark ? reflective(new T.MeshPhongMaterial({ map, shininess: 22 }), .19) : new T.MeshLambertMaterial({ map }));
 }
 const towerGlass = facade(true), masonry = facade(false);
 
 export class Buildings {
   constructor(parent) {
-    this.glass = new Parts(parent, towerGlass);
-    this.brick = new Parts(parent, masonry);
-    this.trim = new Parts(parent);
+    this.glass = new Parts(parent, towerGlass, true);
+    this.brick = new Parts(parent, masonry, true);
+    this.trim = new Parts(parent, concrete, true);
   }
   tower(x, y, z, w, h, d, seed, glass = true) {
     const paint = glass ? [0xe1fcff, 0xa7c4e6, 0xd5edf8, 0x8eabbd, 0xfff6ef] :
@@ -372,7 +375,7 @@ export function mast(b, x, z, sign = 1) {
 
 export function titleScene(parent) {
   const root = group(parent), towers = new Buildings(root);
-  const b = new Parts(root), rail = new Parts(root, lit, true), rng = random(31441);
+  const b = new Parts(root), rail = new Parts(root, concrete, true), rng = random(31441);
   b.box(0, -11.43, 15, 1200, .51, 1200, 0x519db8);
   for (let i = 0; i < 610; i++) b.box(280 * (rng() - .5), -11.166, 135 * rng() - 31,
     .46 + rng() ** 2 * 5.1, .025, .147, i % 3 ? 0x80bed1 : 0xd4fbfc);
@@ -425,7 +428,8 @@ export function titleScene(parent) {
   }
   b.finish();
   rail.box(0, -1.14, 45, 5.57, 1.37, 146, 0x8a9ca8);
-  rail.box(0, -.33, 45, 5.42, .23, 146, 0x69737c);
+  const bed = new Parts(root, ballast), rails = new Parts(root,railSteel);
+  bed.box(0, -.33, 45, 5.42, .23, 146, 0x77726f);
   for (const x of [-2.59, 2.59]) {
     rail.box(x, -.19, 45, .37, .46, 146, 0xb6bfbe);
     rail.box(x, .064, 45, .405, .064, 146, 0xe7ebeb);
@@ -438,7 +442,7 @@ export function titleScene(parent) {
   }
   for (const x of [-.725, .725]) {
     rail.box(x, -.052, 45, .133, .104, 146, 0x624838);
-    rail.box(x, -.008, 45, .088, .058, 146, 0xe3e8ec);
+    rails.box(x, -.008, 45, .088, .058, 146, 0xe3e8ec);
   }
   for (let z = 16; z < 121; z += 26) {
     mast(rail, -2.48, z, -1);
@@ -451,6 +455,8 @@ export function titleScene(parent) {
   rail.box(0, 5.557, 39, .039, .029, 150, navyWire);
   rail.box(0, 6.147, .01, .026, .026, 32, navyWire);
   rail.finish();
+  bed.finish();
+  rails.finish();
   return root;
 }
 const navyWire = 0x324252;

@@ -62,8 +62,9 @@ function model(parent, kind) {
 }
 
 export class Landscape {
-  constructor(parent, route) {
+  constructor(parent, route, ground) {
     this.root = group(parent);
+    this.ground = ground;
     this.items = [];
     for (const p of landmarks) {
       // The Redmond campus is built into the street blocks. A second,
@@ -144,14 +145,14 @@ export class Landscape {
     if (this.sodo) this.sodo.visible = nearby;
     if (nearby) for (const part of this.cutaways) part.visible = true;
     const eastside = nearBellevue(d.route, d.s);
-    if (eastside && !this.bellevue) this.bellevue = buildBellevue(this.root, d.route);
+    if (eastside && !this.bellevue) this.bellevue = buildBellevue(this.root, d.route, this.ground);
     if (this.bellevue) this.bellevue.root.visible = eastside;
     if (eastside) {
       this.bellevue.skyline.visible = !underground;
       for (const part of this.bellevue.cutaways) part.visible = true;
     }
     const sea = d.route.line === 1 && at > 7720 && at < 9690;
-    if (sea && !this.airport) this.airport = buildAirport(this.root, d.route);
+    if (sea && !this.airport) this.airport = buildAirport(this.root, d.route, this.ground);
     if (this.airport) this.airport.root.visible = sea;
     if (sea) {
       const { plane, cutaways } = this.airport;

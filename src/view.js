@@ -2,37 +2,56 @@ import * as T from 'three';
 import { clamp } from './drive.js';
 import { DECK_HEIGHT, terrainAt } from './routes.js';
 import { inBellevue, landmarks, nearBellevue } from './geography.js';
-import { dispose, ease, group, pitch, point, setTrack, yaw } from './gfx.js';
-import { titleScene, sky } from './scenery.js';
+import { dispose, ease, group, keep, pitch, point, setTrack, yaw } from './gfx.js';
+import { leaves, titleScene, sky } from './scenery.js';
+import { reflectionLight, skyLight, sunDirection } from './daylight.js';
+import { Occlusion } from './occlusion.js';
+import { detail } from './surfaces.js';
 import { Train, LENGTH } from './train.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
 
 export const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
+const passengerEye = 11.93;
 
 export class View {
-  constructor(canvas, context, rainierImage) {
+  constructor(canvas, context, assets) {
     this.canvas = canvas;
     this.renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    // In this Three.js version only PCF, not PCFSoft, honors shadow.radius.
+    this.renderer.shadowMap.type = T.PCFShadowMap;
     this.scene = new T.Scene();
     this.scene.background = new T.Color(0xadddf5);
     this.camera = new T.PerspectiveCamera(52, 1, .049, 1560);
+    this.occlusion = new Occlusion(this.renderer, this.camera);
     this.monitor = new T.PerspectiveCamera(54, 1.6, .08, 26);
     this.monitorBox = document.getElementById('door-monitor');
-    this.sky = sky(this.scene, rainierImage);
+    this.aerial = keep(new T.Texture(assets.aerial));
+    this.aerial.colorSpace = T.SRGBColorSpace;
+    this.aerial.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    this.aerial.needsUpdate = true;
+    detail.image = assets.detail;
+    detail.needsUpdate = true;
+    leaves.image = assets.canopies;
+    leaves.needsUpdate = true;
+    this.panorama = assets.panorama;
+    this.marks = assets.marks;
+    this.sky = sky(this.scene, assets);
+    this.probe = skyLight(this.panorama);
     this.mountain = this.sky.getObjectByName('rainier');
     this.ranges = this.sky.getObjectByName('cascades');
     this.rainier = landmarks.find(p => p.kind === 'mountain').xy;
-    this.sun = new T.DirectionalLight(0xfff1da, 2.43);
+    this.sun = new T.DirectionalLight(0xfff1d8);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(innerWidth < 800 ? 768 : 1536);
-    Object.assign(this.sun.shadow.camera, { left: -39, right: 39, top: 39, bottom: -39, near: .5, far: 136 });
-    this.sun.shadow.normalBias = .021;
-    this.sun.shadow.bias = -.00016;
-    this.fill = new T.HemisphereLight(0xe5f6ff, 0xb9b9c4, 2.07);
-    this.scene.add(this.sun, this.sun.target, this.fill);
+    this.sun.shadow.mapSize.setScalar(innerWidth < 800 ? 1024 : 2048);
+    Object.assign(this.sun.shadow.camera, { left: -58, right: 58, top: 54, bottom: -54, near: .5, far: 240 });
+    this.sun.shadow.radius = this.sun.shadow.mapSize.x / 710;
+    this.sun.shadow.intensity = .89;
+    this.sun.shadow.normalBias = .026;
+    this.sun.shadow.bias = -.000115;
+    this.fill = new T.HemisphereLight(0xf4f8ff, 0xddc8ad);
+    this.scene.add(this.sun, this.sun.target, this.probe, this.fill);
     this.setCamera(0);
     this.resize();
   }
@@ -41,12 +60,17 @@ export class View {
     if (w < 1 || h < 1) return;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8, Math.sqrt(2550000 / (w * h))));
     this.renderer.setSize(w, h, false);
+    this.occlusion.resize(this.renderer);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
   release() {
     dispose(this.scene, true);
     this.sun.shadow.dispose();
+    this.occlusion.dispose();
+    this.aerial.dispose();
+    detail.dispose();
+    this.panorama.dispose();
     this.renderer.dispose();
   }
   setCamera(number, side = 1) {
@@ -71,7 +95,7 @@ export class View {
   changeTrain(route) {
     if (this.train?.route.line === route.line && this.train.route.reverse === route.reverse) return;
     if (this.train) dispose(this.train.root);
-    this.train = new Train(this.scene, route);
+    this.train = new Train(this.scene, route, this.marks);
   }
   menu(route) {
     if (this.playRoot) {
@@ -83,9 +107,8 @@ export class View {
     this.train.dashboard.visible = false;
     this.train.move(0, 0, 1, true);
     this.sky.visible = true;
-    this.sky.scale.y = 1;
     this.ranges.visible = false;
-    this.scene.fog = new T.Fog(0xc6e3f1, 65, 347);
+    this.scene.fog = new T.Fog(0xc3d9e9, 65, 347);
     this.resize();
     this.renderMenu();
   }
@@ -124,15 +147,15 @@ export class View {
     setTrack(route);
     this.changeTrain(route);
     this.playRoot = group(this.scene);
-    this.world = new World(this.playRoot, route);
-    this.riders = new Riders(this.playRoot);
+    this.world = new World(this.playRoot, route, this.aerial);
+    this.riders = new Riders(this.playRoot, this.train);
     this.scene.fog = new T.Fog(0xc6dfef, 81, 390);
     this.setCamera(0);
     this.resize();
   }
   render(d) {
     const c = this.camera, s = d.s;
-    const cameraS = s - [1.76, LENGTH + 11, 6.85, 8.2][this.mode];
+    const cameraS = s - [1.76, LENGTH + 11, passengerEye, 8.2][this.mode];
     const terrain = terrainAt(d.route, cameraS);
     const underground = terrain.area === 'tunnel';
     const marker = d.route.geo.outbound(cameraS + 24);
@@ -144,21 +167,20 @@ export class View {
     const enclosed = underground && !openPortal;
     this.sky.visible = !enclosed;
     this.scene.background.set(enclosed ? 0x112131 : 0xadddf5);
-    this.scene.fog.color.set(enclosed ? 0x1b2c3d : 0xc6dfef);
+    this.scene.fog.color.set(enclosed ? 0x1b2c3d : 0xc7d9e6);
     this.scene.fog.near = enclosed ? 49 : 81;
     const city = nearBellevue(d.route, cameraS) ? ease(clamp(Math.min(marker - 6590, 7970 - marker) / 275, 0, 1)) : 0;
     this.scene.fog.far = enclosed ? 175 : 427 + city * 338;
     const [east, south] = d.route.geo.locate(s);
     const mx = this.rainier[0] - east, mz = this.rainier[1] - south;
-    this.sky.scale.y = .67;
     this.ranges.visible = true;
     this.ranges.position.set(-east, 0, -south).multiplyScalar(this.ranges.scale.x);
     this.mountain.rotation.y = Math.atan2(mx, mz);
     const scale = 43000 / Math.hypot(mx, mz);
-    this.mountain.scale.set(scale * .83, scale, 1);
+    this.mountain.scale.set(scale * .83, scale * .67, 1);
     this.train.dashboard.visible = this.mode === 0;
     this.train.move(s, d.slide, d.stop.side);
-    this.train.setDisplay(d.stop.name);
+    this.train.info.update(d);
     const azimuth = this.pan + this.orbitSide * .718;
     this.world.update(d, this.mode, enclosed, Math.sin(azimuth), underground);
     if (!d.training) this.riders.update(d);
@@ -166,8 +188,8 @@ export class View {
     const wide = c.aspect > 2;
     if (this.mode === 0 || this.mode === 2) {
       const cab = this.mode === 0;
-      c.fov = (cab ? 65 : 78) + (c.aspect < 1 ? 11 : wide ? -6 : 0);
-      c.position.set(cab ? 0 : -.042, (cab ? 2.071 : 2.046) + vibration, (cab ? 1.759 : 6.847) - .159 * d.jolt);
+      c.fov = (cab ? 65 : 54) + (c.aspect < 1 ? 11 : wide ? -6 : 0);
+      c.position.set(0, (cab ? 2.071 : 1.824) + vibration, (cab ? 1.759 : passengerEye) - .159 * d.jolt);
       this.train.cab.localToWorld(c.position);
       // Keep the approaching nameboard and the rails together on narrow
       // phones. Fade out as the train departs, not when the doors close.
@@ -175,8 +197,8 @@ export class View {
       const halfAngle = Math.atan(c.aspect * Math.tan(c.fov * Math.PI / 360));
       const look = cab && station ? station.side * clamp(.58 - halfAngle, 0, .27) *
         ease(clamp((22 - Math.abs(station.s - s)) / 16, 0, 1)) : 0;
-      c.rotation.set(pitch(s - 6.3) + (cab ? -.037 : -.117) + this.tilt - .076 * d.jolt,
-        yaw(s - 6.3) + this.pan - (cab ? look : .291 * d.stop.side), vibration * .16, 'YXZ');
+      c.rotation.set(pitch(s - 6.3) + (cab ? -.037 : -.03) + this.tilt - .076 * d.jolt,
+        yaw(s - 6.3) + this.pan - look, vibration * .16, 'YXZ');
     } else if (this.mode === 1) {
       c.fov = wide ? 49 : 58;
       const rear = s - LENGTH;
@@ -201,9 +223,12 @@ export class View {
       const a = azimuth - yaw(s - 8.2);
       const angle = Math.max(underground ? .62 : .095 - .4 * rise, this.tilt + .275);
       const radius = this.zoom * (c.aspect < 1 ? 1.38 : 1) * (1 + .48 * rise), dist = radius * Math.cos(angle);
-      const [x, y, z] = point(s - 8.2, 0, 1.64 - 3.86 * rise);
+      // A near orbit should face the car, not the underside of the deck.
+      const low = rise * ease(clamp((dist * Math.abs(Math.sin(azimuth)) - 6) / 15, 0, 1));
+      const [x, y, z] = point(s - 8.2, 0, 1.64 - 3.86 * low);
       const plaza = bellevue ? ease(clamp(Math.min(marker - 7200, 7302 - marker) / 29, 0, 1)) : 0;
-      c.position.set(x + dist * Math.sin(a), Math.max(.79 + plaza*6, y + radius * Math.sin(angle)), z - dist * Math.cos(a));
+      const minimum = Math.max(.79 + plaza*6, y + .18 - low*6);
+      c.position.set(x + dist * Math.sin(a), Math.max(minimum, y + radius * Math.sin(angle)), z - dist * Math.cos(a));
       c.lookAt(x, y, z);
     }
     this.world.cameraView(c, d, this.mode);
@@ -232,11 +257,15 @@ export class View {
   }
   draw(x, z, underground, height = 0) {
     this.sun.target.position.set(x, height, z);
-    this.sun.position.set(x + 34, height + 51, z - 28);
-    this.sun.intensity = underground ? .34 : 2.43;
-    this.fill.intensity = underground ? 1.83 : 2.07;
+    this.sun.position.copy(this.sun.target.position).addScaledVector(sunDirection, 135);
+    this.sun.intensity = underground ? .34 : 2.23;
+    reflectionLight.value = underground ? 0 : 1;
+    this.probe.intensity = underground ? 0 : .69;
+    this.fill.color.set(underground ? 0xe5f6ff : 0xf4f8ff);
+    this.fill.groundColor.set(underground ? 0xb9b9c4 : 0xddc8ad);
+    this.fill.intensity = underground ? 1.83 : .78;
     this.sky.position.copy(this.camera.position);
     this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.camera);
+    this.occlusion.render(this.renderer, this.scene, this.camera);
   }
 }

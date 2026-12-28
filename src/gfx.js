@@ -67,6 +67,13 @@ export class Parts {
     this.batches = new Map();
     this.transform = null;
   }
+  layer(material) {
+    this.layers ??= new Map();
+    if (!this.layers.has(material)) this.layers.set(material, new Parts(this.parent, material, true));
+    const layer = this.layers.get(material);
+    layer.transform = this.transform;
+    return layer;
+  }
   mesh(shape, count) {
     const m = new T.InstancedMesh(shape, this.material, count);
     m.castShadow = this.cast;
@@ -111,6 +118,7 @@ export class Parts {
         }
       }
       this.batches.clear();
+      if (this.layers) for (const layer of this.layers.values()) layer.finish();
     }
   }
   add(shape, x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) {
@@ -158,6 +166,7 @@ export function texture(w, h, paint) {
 
 export function panel(parent, material, x, y, z, w, h, ry = 0, rx = 0, rz = 0) {
   const p = new T.Mesh(plane, material);
+  p.receiveShadow = material.isMeshLambertMaterial;
   p.position.set(x, y, z);
   p.rotation.set(rx, ry, rz, 'YXZ');
   p.scale.set(w, h, 1);
@@ -176,6 +185,20 @@ export function print(text, fg = '#ffffff', bg = '#132b42', width = 640, height 
     ctx.fillText(text, w / 2, h * .53, w * .92);
   });
   return new T.MeshBasicMaterial({ map });
+}
+
+export function ledText(c, text, x, y, w, h) {
+  c.textBaseline = 'middle';
+  c.textAlign = 'center';
+  c.fillStyle = '#ffca64';
+  c.shadowColor = '#ff8b23';
+  c.shadowBlur = 6;
+  c.font = `bold ${h * .67}px monospace`;
+  c.fillText(text.toUpperCase(), x + w / 2, y + h * .54, w - 24);
+  c.shadowBlur = 0;
+  c.fillStyle = '#07121966';
+  for (let i = 0; i < h; i += 7) c.fillRect(x, y + i, w, 1.6);
+  for (let i = 0; i < w; i += 7) c.fillRect(x + i, y + 4, 1.5, h - 8);
 }
 
 export function surface(parent, points, height, color) {

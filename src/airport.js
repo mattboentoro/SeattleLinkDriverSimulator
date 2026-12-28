@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { PI, TAU, Parts, faces, group, lit, panel, print, random, surface } from './gfx.js';
 import { airportDistrict } from './geography.js';
-import { Buildings, fir, parkedBus, tree } from './scenery.js';
+import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
 import { airportLayout, airportRoads, stationFrame } from './airport-roads.js';
 import { SEA_WALK } from './airport-stations.js';
 import { roadSign } from './wayside.js';
@@ -12,19 +12,6 @@ const blue = 0x15547d, pavement = 0x747c7e, gold = 0xf0bd50;
 function sign(parent, text, x, y, z, w, h, angle = 0, bg = '#14466b') {
   const material = print(text, '#ffffff', bg, 768, Math.round(768 * h / w));
   panel(parent, material, x, y, z, w, h, angle);
-}
-
-function parkingRow(b, x, y, z, count, rng) {
-  const colors = [0xc3c8ce, 0x355574, 0x913431, 0xecebe7, 0x2d343e, 0x8c989a];
-  for (let i = 0; i <= count; i++) {
-    const across = x + i * 2.24;
-    b.box(across, y + .018, z, .074, .036, 4.2, white);
-    if (i === count || rng() < .24) continue;
-    const c = colors[Math.floor(rng() * colors.length)];
-    b.box(across + 1.12, y + .48, z, 1.6, .69, 3.68, c);
-    b.box(across + 1.12, y + .99, z, 1.47, .52, 2.12, dark);
-    b.box(across + 1.12, y + 1.28, z, 1.43, .08, 1.89, c);
-  }
 }
 
 // The terminal garage has two angled arms and eight round ramps. Keep the
@@ -629,7 +616,7 @@ function streetDetails(root, { at, angle }) {
   b.finish();
 }
 
-export function buildAirport(parent, route) {
+export function buildAirport(parent, route, ground) {
   const root = stationFrame(parent, route, route.stops.find(st => st.code === 64));
   root.name = 'SeaTac corridor';
   const layout = airportLayout(route, root), { paths, bridges, vehicles } = airportRoads(root, layout);
@@ -640,10 +627,14 @@ export function buildAirport(parent, route) {
     cutaways.push(part);
     return part;
   };
-  const ground = new Parts(root);
-  ground.box(-3,-.74,40,735,.8,1010,0x8a9a6a);
-  ground.box(-57,-.46,-56,130,.55,478,0x929891);
-  ground.finish();
+  const terrain = new T.Mesh(new T.BoxGeometry(735,.8,1010,24,1,32).toNonIndexed().translate(-3,-.74,40),
+    new T.MeshLambertMaterial({ color: 0x8a9a6a }));
+  terrain.receiveShadow = true;
+  ground.drape(terrain, root);
+  root.add(terrain);
+  const apron = new Parts(root);
+  apron.box(-57,-.46,-56,130,.55,478,0x929891);
+  apron.finish();
   const plane = airfield(group(root));
   terminal(group(root), plot('International Arrivals'));
   parkingGarage(plot('SEA parking garage'));

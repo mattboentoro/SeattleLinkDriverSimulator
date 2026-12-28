@@ -1,4 +1,4 @@
-import { PI, Parts, faces, group, lit } from './gfx.js';
+import { PI, Parts, faces, group, lit, mix } from './gfx.js';
 import { platformAt } from './geography.js';
 import { STREET_Y } from './roads.js';
 import { roadNetwork, stationFrame, trackCoordinates } from './district-roads.js';
@@ -18,20 +18,30 @@ export function bellevueFrame(parent, route) {
 
 // The flat platform stays at its original open-cut elevation. The street
 // drops away beneath its east end into the 112th / I-405 depression.
-function terrain(root, cutaways, sixth) {
+function terrain(root, cutaways, sixth, ground) {
   const vertices = [], colors = [];
   const flush = (name, parent = root) => {
     const mesh = faces(parent, vertices, colors);
+    ground?.drape(mesh, root);
     if (name) {
       mesh.name = name;
       cutaways.push(mesh);
     }
     vertices.length = colors.length = 0;
   };
-  const strip = (a, b, from, to, color, alongZ = false) => {
-    const at = ([u, h], v) => alongZ ? p(v,u,h) : p(u,v,h);
-    vertices.push(...at(a,from), ...at(b,from), ...at(b,to), ...at(a,from), ...at(b,to), ...at(a,to));
-    colors.push(color, color);
+  // Sample the displacement field across long slopes instead of stretching
+  // one pair of triangles from East Main all the way to Wilburton.
+  const strip = ([a,lo], [b,hi], from, to, color, alongZ = false) => {
+    const cols = Math.ceil((b-a)/32), rows = Math.ceil((to-from)/32);
+    const at = (i, j) => {
+      const u = mix(a,b,i/cols), v = mix(from,to,j/rows), h = mix(lo,hi,i/cols);
+      return alongZ ? p(v,u,h) : p(u,v,h);
+    };
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const start = at(i,j), end = at(i+1,j+1);
+      vertices.push(...start, ...at(i+1,j), ...end, ...start, ...end, ...at(i,j+1));
+      colors.push(color, color);
+    }
   };
   const grass = 0x819d60, bank = 0x62835a, city = 0x999c92;
   strip([-486,-12.34], [475,-12.34], -350, 380, grass);
@@ -215,10 +225,10 @@ export function bellevueRoads(root, route) {
   return { paths, bridges, vehicles: traffic(), sixth };
 }
 
-export function bellevueStructures(root, route) {
+export function bellevueStructures(root, route, ground) {
   const { paths, bridges: cutaways, vehicles, sixth } = bellevueRoads(root, route);
   const at = trackCoordinates(route, root);
-  terrain(root, cutaways, sixth);
+  terrain(root, cutaways, sixth, ground);
   guideway(root, route, at);
   const trail = group(root);
   trail.name = 'Eastrail';

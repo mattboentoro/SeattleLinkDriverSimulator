@@ -1,0 +1,7 @@
+{
+  "north":    { "x": 0,    "y": 0,    "width": 1152, "height": 3968, "west": -3840, "north": -26624, "meters": 8 },
+  "south":    { "x": 1152, "y": 0,    "width": 1152, "height": 3968, "west": -3840, "north":   2560, "meters": 8 },
+  "east":     { "x": 2304, "y": 0,    "width": 1792, "height": 2048, "west":  3840, "north": -11264, "meters": 8 },
+  "seattle":  { "x": 2304, "y": 2048, "width": 1792, "height": 960,  "west": -2400, "north":   -176, "meters": 2 },
+  "bellevue": { "x": 2304, "y": 3008, "width": 1792, "height": 960,  "west":  8176, "north":  -2600, "meters": 2 }
+}

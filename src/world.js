@@ -8,6 +8,8 @@ import { bellevuePlatform, bellevuePortal } from './bellevue-stations.js';
 import { PI, Parts, dispose, glass, groundPoint, group, lit, panel, place, point, print, random, unlit, yaw } from './gfx.js';
 import { Buildings, fir, mast, tree } from './scenery.js';
 import { Landscape } from './landscape.js';
+import { MetroGround } from './metro.js';
+import { ballast, masonry, railSteel } from './surfaces.js';
 import { stationSigns } from './signs.js';
 import { LANE, MID, OTHER, STREET_Y, downtownFreeway, expressway, frontage, intersections, overFreeway,
   riverAt, roadCenter, roadSurface } from './roads.js';
@@ -76,7 +78,7 @@ function viaduct(deck, s, station, height, route, bellevue) {
   deck.transform = null;
 }
 
-function tracks(body, deck, overhead, light, walls, terrain, s, crossing, route) {
+function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, crossing, route) {
   const { area, station, elevated, flyover, cut, overpass } = terrain;
   const height = route.height(s);
   const at = route.geo.outbound(s + 4);
@@ -97,13 +99,17 @@ function tracks(body, deck, overhead, light, walls, terrain, s, crossing, route)
         for (const k of [-1, 1]) body.box(...point(s + j + .12, x + k * .49, -.03), .085, .016, .11, steel, 0, yaw(s + j));
       }
     } else {
-      run(x, -.239, 3.48, .07, 0x76797a);
-      for (let j = 0; j < 8; j++)
-        body.box(...point(s + j, x, -.159), 2.35, .105, .266, 0xa4a39c, 0, yaw(s + j));
+      strip(bed,s-.025,s+8.025,x,-.239,3.48,.07,0x706a60);
+      for (let j = 0; j < 8; j++) {
+        const a = s+j;
+        body.box(...point(a,x,-.159),2.35,.105,.266,0xabaaa4,0,yaw(a));
+        for (const k of [-1,1]) body.box(...point(a,x+k*.72,-.098),.391,.053,.197,0x544e46,0,yaw(a));
+      }
     }
     for (const rail of [x - .72, x + .72]) {
-      run(rail, -.074, .137, .122, 0x644a3a);
-      run(rail, -.01, .085, .041, 0xecf0f2);
+      run(rail, -.102, .162, .025, 0x564335);
+      run(rail, -.058, .065, .086, 0x765640);
+      strip(rails,s-.015,s+8.015,rail,-.01,.085,.041,0xbac2c6);
     }
     const wires = area === 'tunnel' ? overhead : body;
     strip(wires, s, s + 8, x, 5.55, .035, .031, 0x303540);
@@ -312,9 +318,10 @@ function streetBlock(b, buildings, route, terrain, side, s, junctions) {
   }
 }
 
-function neighborhood(root, route, start, junctions) {
-  const b = new Parts(root), r = random(start * 881 + 436);
-  const deck = new Parts(root, lit, true);
+function neighborhood(root, route, start, junctions, ground) {
+  const b = new Parts(root, masonry, true), r = random(start * 881 + 436);
+  const deck = new Parts(root, masonry, true);
+  const bed = new Parts(root, ballast), rails = new Parts(root,railSteel);
   const wires = group(root);
   wires.name = 'ceiling';
   const top = new Parts(wires);
@@ -323,17 +330,19 @@ function neighborhood(root, route, start, junctions) {
   for (const side of [-1, 1]) {
     const wall = group(root);
     wall.name = `wall${side}`;
-    walls[side] = new Parts(wall);
+    walls[side] = new Parts(wall, masonry);
   }
   const buildings = new Buildings(root);
-  roadSurface(root, route, start, start + CHUNK, junctions);
+  const land = [];
+  const pavement = roadSurface(root, route, start, start + CHUNK, junctions, land);
+  if (land.length) ground.drape(pavement, null, land);
   localFeatures(b, route, start, start + CHUNK);
   if (route.line === 1) airportSwitches(b, route, start, start + CHUNK);
   for (let s = start; s < start + CHUNK; s += 8) {
     const terrain = terrainAt(route, s + 4);
     const { area } = terrain;
     const crossing = junctions.find(j => Math.abs(j.s - s - 4) < (j.freeway ? 18 : 11));
-    tracks(b, deck, top, light, walls, terrain, s, crossing && !crossing.under, route);
+    tracks(b, deck, bed, rails, top, light, walls, terrain, s, crossing && !crossing.under, route);
     if (area === 'tunnel') {
       const entrance = terrainAt(route, s - 4).area !== 'tunnel';
       if (entrance || terrainAt(route, s + 12).area !== 'tunnel') {
@@ -375,6 +384,8 @@ function neighborhood(root, route, start, junctions) {
   }
   b.finish();
   deck.finish();
+  bed.finish();
+  rails.finish();
   top.finish();
   light.finish();
   for (const wall of Object.values(walls)) wall.finish();
@@ -382,7 +393,7 @@ function neighborhood(root, route, start, junctions) {
 }
 
 function station(root, st, route, index) {
-  const b = new Parts(root);
+  const b = new Parts(root, masonry, true);
   const roof = group(root);
   roof.name = 'cutaway';
   const up = new Parts(roof, lit, true), windows = new Parts(roof, glass);
@@ -627,16 +638,14 @@ function obstacle(b, d) {
 }
 
 export class World {
-  constructor(parent, route) {
+  constructor(parent, route, aerial) {
     this.root = group(parent);
     this.items = new Map();
     this.route = route;
     this.junctions = intersections(route);
     this.traffic = new Parts(this.root, lit, true, 1250);
-    this.ground = new T.Mesh(new T.PlaneGeometry(1200, 1200), new T.MeshLambertMaterial({ color: 0x789a61 }));
-    this.ground.rotation.x = -PI / 2;
-    this.root.add(this.ground);
-    this.landscape = new Landscape(this.root, route);
+    this.ground = new MetroGround(this.root, route, aerial);
+    this.landscape = new Landscape(this.root, route, this.ground);
     this.block = null;
   }
 
@@ -659,7 +668,8 @@ export class World {
     };
     const start = (block - 4) * CHUNK, end = (block + 6) * CHUNK;
     for (let c = start; c < end; c += CHUNK)
-      need(`world${c}`, o => neighborhood(o, this.route, c, this.junctions.filter(j => j.s > c - 30 && j.s < c + CHUNK + 30)));
+      need(`world${c}`, o => neighborhood(o, this.route, c,
+        this.junctions.filter(j => j.s > c - 30 && j.s < c + CHUNK + 30), this.ground));
     this.route.stops.forEach((st, i) => {
       if (st.s + 30 > start && st.s - 64 < end) need(`stop${i}`, o => station(o, st, this.route, i));
     });
@@ -675,8 +685,8 @@ export class World {
   update(d, mode, enclosed, cameraSide, underground) {
     this.stream(d.s);
     const nearby = nearBellevue(d.route, d.s);
-    this.ground.position.set(...groundPoint(d.s, 0, nearby ? -14.5 : -8.2));
-    this.ground.visible = !(nearby && enclosed);
+    this.ground.update(groundPoint(d.s, 0, nearby ? -14.5 : -8.2));
+    this.ground.mesh.visible = !(nearby && enclosed);
     const portal = mode === 3 && nearby && (underground || terrainAt(d.route, d.s).area === 'tunnel');
     const exposeTunnel = mode === 3 && (!inBellevue(d.route, d.s) || portal);
     const target = this.items.get(`stop${d.next}`);
