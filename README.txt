@@ -1,0 +1,220 @@
+LINK DRIVER | Seattle light rail
+
+Play
+Open Link-Driver.html in a browser with WebGL 2 enabled. The file is
+self-contained. A static web host can also serve it unchanged. Voice
+announcements use the browser's speech support; captions are built in.
+
+Choose a line, then select either terminal under Start from. Route map
+also lets you begin at an intermediate station. Tap Seattle for a downtown
+close-up. While driving, tap the station name for your location and history.
+On elevated sections, Chase and Orbit show the viaduct and streets below.
+Station nameboards display the serving lines and local stop number. Hanging
+signs point to destinations. The orange 2 marks the two-car stopping area,
+not the route number. Green dots beside the rails mark the stop zone.
+
+Chinatown junction
+After International District/Chinatown, both outbound lines must stop at
+the junction. Aim for the yellow marker before the red signal with the
+doors closed. Stay stopped for three seconds. The switch automatically
+sets for Stadium on the 1 Line or Judkins Park on the 2 Line. Wait for
+green before applying power. This is not a passenger stop. Passing the red
+light derails the train and ends passenger service immediately, regardless
+of score. In training the train resets at the marker instead.
+
+Stadium district
+For a view of both parks from the cab, choose the 2 Line, set Start from to
+Downtown Redmond, then pick Judkins Park on the route map. On the way to
+International District/Chinatown, look for T-Mobile Park to the left of
+Lumen Field. For a closer look, start at Stadium on the southbound 1 Line.
+Choose Orbit (4), zoom out and drag right to face the ballpark.
+
+SeaTac/Airport
+Select the southbound 1 Line and pick Tukwila International Boulevard on
+the route map. After crossing SR 518, the train descends between the Airport
+Expressway lanes, passes under S 160th Street and climbs over S 170th.
+The control tower, terminal and garage are on the right. At SeaTac/Airport
+choose Orbit (4), zoom out and drag right for the trusses and pedestrian
+bridges. Continue on the viaduct along 28th Avenue S to Angle Lake. On the
+northbound trip, start at Angle Lake and look left for the airport.
+
+Training mode
+Turn on Training mode before starting to drive an empty train. Hold Power
+to depart immediately. Intermediate stops are optional. When stopped within
+23 ft of a marker, you can practice the doors without waiting for boarding.
+Close them before applying power. Signals, speed guidance and collision
+recovery still work, but there are no points, passengers or missed-stop
+penalties. Training ends at the far terminal. Turn the switch off on the
+line selection screen to return to passenger service.
+
+Controls
+  D           Open or close doors at a stopped, aligned platform
+  Space       Hold to build power, release to coast (also W / Up)
+  Backspace   Hold to increase braking, release to coast (also S / Down)
+  C / 1-4     Cycle or select cab, chase, passenger, orbit
+  M / Esc     Map / pause
+Touch pedals build force in the same way. The brake takes priority if both
+pedals are held. Release and reapply when warned: at speed, crossing the
+80% brake mark in passenger service jolts riders and costs 5 points once
+per application.
+Drag to look around; pinch to zoom in orbit.
+
+Passenger service starts at 100. Complete each exchange and close the doors
+for +10. Watch for lower limits, leave time to coast, and stop before red
+signals. Ordinary collisions cost 50. Zero points or a derailment ends the
+run. Serve the final station with points left to win. The Game won screen
+shows your score, stations served, passengers boarded, trip time (minutes
+and seconds), missed stops, passenger jolts and crashes. Skipping the final
+station is not a win.
+
+Source build
+Use Node.js 22.12+ and npm. Run npm ci, then npm run build. Open
+dist\Link-Driver.html. Run npm test for simulation and geography checks.
+npm run smoke also exercises the game using a local Chrome installation.
+
+Netlify
+Import the GitHub repository into Netlify and select main as the production
+branch. Leave the base directory at the repository root. netlify.toml
+selects Node 22, runs npm run build, and publishes dist/site. Only the
+standalone index.html is served; no server, API keys or build-time map
+downloads are needed. For a manual deployment use the dist/site directory
+from a local build. The offline Link-Driver.html has identical content.
+
+Mount Rainier
+The northwest face is rendered from the USGS 3DEP 1 arc-second n47w122
+elevation tile (August 2025). Photographs found through Google Images
+informed the lighting and colors; no photographs are included. The normal
+build embeds src/rainier.webp. To regenerate that asset, install numpy,
+rasterio, scipy and pillow in a separate Python environment, download the
+tile below, and run python tools\render_rainier.py USGS_1_n47w122.tif.
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n47w122/USGS_1_n47w122.tif
+
+Geography and notices
+This independent game is not affiliated with Sound Transit and is not for
+navigation or operator training. The map uses real distances; the 3D route
+compresses each trip and smooths curves. Buildings and station designs are
+stylized. Timings, speeds, signal events and incidents are gameplay rules.
+
+Station service, stop codes and wayfinding references:
+https://www.soundtransit.org/ride-with-us/routes-schedules/1-line
+https://www.soundtransit.org/ride-with-us/routes-schedules/2-line
+https://www.soundtransit.org/ride-with-us/stations/link-light-rail-stations
+https://www.soundtransit.org/blog/platform/understanding-sound-transits-new-three-digit-station-codes
+https://seattletransitblog.com/2026/02/09/signs-for-two-car-link-trains-return-to-seattle/
+The game draws its own signs. Platform photos were consulted as references;
+no photographs or official sign images are embedded in the game.
+https://commons.wikimedia.org/wiki/Category:Pinehurst_station
+https://commons.wikimedia.org/wiki/Category:Westlake_station_(Sound_Transit)
+https://commons.wikimedia.org/wiki/Category:Judkins_Park_station
+https://commons.wikimedia.org/wiki/Category:Federal_Way_Downtown_Station
+
+Building scale
+The scenery represents neighborhood scale, not a survey of individual lots.
+We compared building heights and recorded floors around all 39 distinct
+stations and along the tracks. Remote estimates have gaps and can predate
+new construction. Station garages and selected mid-rises are modeled
+separately. Enclosed tunnels do not render the streetscape through the roof.
+
+Open-air scenery
+src\surface.json stores generalized corridor samples every 8 game meters
+along the real alignment, sharing the trunk and swapping sides on return.
+Each side has three bands sampled approximately 14-64, 64-184 and 184-384
+real meters from the centerline. Each band holds estimated tree cover,
+hard surface and building coverage (percent), then a land-use class. The
+last number for each side gives the outer elevation change in real meters.
+The model compresses slopes and road widths to fit the playable alignment.
+Routes, lane counts, pedestrian bridges, junctions and river widths are
+simplified; foliage, lights, traffic and individual lots are illustrative.
+
+Around Stadium, the map and 3D models share the venue locations, rail yard
+and surrounding blocks. The open ballpark roof sits over the tracks. The
+Mariners Garage and its skybridge are south of Edgar Martinez Drive. The
+separate Metro employee garage and fenced walkway flank Stadium station.
+The First Avenue storefronts, hotel, event center, bus bases and industrial
+buildings use generalized OpenStreetMap footprints and estimated heights.
+The playable alignment has wider tracks and tighter curves than the map,
+so some setbacks and ramp lengths differ. Google satellite and Street View
+were visual references only; no imagery is bundled or fetched. Mount Rainier
+is the only modeled mountain and follows its bearing from the route.
+https://www.mlb.com/mariners/ballpark/tours/faqs
+https://www.lumenfield.com/plan-your-visit/parking-transportation
+https://www.openstreetmap.org/#map=16/47.5925/-122.3318
+
+Airport corridor
+The 1 Line scenery models the three station roofs, the terminal garage's
+Level 4 connection, the east bridge to International Boulevard, the
+arrivals and departures drives, cargo buildings, airfield and hotel strip.
+The map follows OpenStreetMap positions. The game uses a shorter layout
+aligned to the platform centers so that the tracks, bridges and station
+access fit in both directions. Road curvature, heights, exits, parking
+areas, roof details, aircraft and train crossovers are illustrative.
+Google Maps satellite and Street View were used for visual comparison only.
+All models are drawn in the game; no Google images are stored or requested.
+https://www.openstreetmap.org/#map=15/47.4454/-122.2988
+https://hewittseattle.com/project/tukwila-international-boulevard-station/
+https://hewittseattle.com/project/seatac-airport-station/
+https://www.portseattle.org/sea/parking/parking-information
+https://www.portseattle.org/projects/international-arrivals-facility
+https://www.railworks.com/projects/sound-transit-south-200th-street-link-extension
+https://www.soundtransit.org/get-to-know-us/news-events/news-releases/angle-lake-light-rail-station-achieves-leed-gold
+
+Sources: OpenStreetMap (Seattle extract via BBBike and southern corridor
+via Overpass, December 2026); USDA FPAC-BC National Agriculture Imagery
+Program (Washington, 2023; vegetation and pavement estimates); USGS 3DEP
+1 arc-second elevation; Zanaga et al. (2022), ESA WorldCover 10 m 2021 v200.
+Land cover (c) ESA WorldCover project 2021 / Contains modified Copernicus
+Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0.
+https://download.bbbike.org/osm/bbbike/Seattle/
+https://planetarycomputer.microsoft.com/dataset/naip
+https://www.usgs.gov/3d-elevation-program
+https://doi.org/10.5281/zenodo.7254221
+https://creativecommons.org/licenses/by/4.0/
+
+On the 2 Line from Overlake Village, the white-canopy footbridge crosses
+SR 520 and the tracks diagonally before Redmond Technology. Its connecting
+walkway descends to the middle of the island platform. Google Street View
+and project photographs were visual references, not game assets or textures.
+https://www.hntb.com/designer/transformative-pathway/
+https://www.redmond.gov/1151/Light-Rail-Extension
+https://aiawa.org/portfolio/john-lewis-memorial-bridge/
+https://www.soundtransit.org/st_sharepoint/download/sites/PRDA/FinalRecords/2025/At-Grade%20Crossing%20Program,%20Master%20Plan_Updated%20Draft.pdf
+
+Roof heights
+src\rooflines.json contains statistics, not individual footprints, from
+Microsoft Global ML Building Footprints (November 2026 index) and mapped
+OpenStreetMap building levels and heights. Samples are spaced 160 real meters
+from Lynnwood. Each side covers 150 m along the track in each direction and
+270 m outward. A sample holds [count, percent of small footprints, 25th,
+50th, 80th, 95th percentile roof heights in meters]; [] means no observations.
+The common section is stored once. Left and right are relative to outbound
+travel. The 3D models use these statistics with neighborhood-specific limits.
+https://github.com/microsoft/GlobalMLBuildingFootprints
+https://cdla.dev/permissive-2-0/
+https://www.theurbanist.org/lynnwood-city-centers-growth-aspirations-hinge-on-two-slow-moving-megaprojects/
+https://communityrootshousing.org/projects-partnerships/copperleaf-northgate/
+https://seattletransitblog.com/2025/02/21/federal-way-link-stations-and-walkability/
+https://www.theurbanist.org/three-bellevue-stations-sitting-out-wave/
+
+Redmond's neighborhood models reflect typical buildings, not individual
+lots. Floor ranges reference mapped building levels near the four stations
+and descriptions of existing development:
+https://www.redmond.gov/386/Microsoft-Redmond-Campus-Refresh
+https://www.theurbanist.org/downtown-redmonds-building-boom-shows-no-signs-of-slowing/
+https://www.theurbanist.org/redmond-sees-new-neighborhood-burgeon-around-marymoor-park-as-light-rail-arrives/
+https://seattletransitblog.com/2025/03/07/redmond-link-stations-and-walkability/
+
+The data in src\map-data.json, src\rooflines.json, src\surface.json, the
+landmarks and district layouts in src\geography.js, and locations in
+src\roads.js, src\stadiums.js, src\junction.js, src\airport.js,
+src\airport-stations.js and src\airport-roads.js include data
+(c) OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Rail geometry: OpenStreetMap relations 5517060 and 17499740. The game also
+provides a copy of the adapted data in How to play > Download map data.
+Roads and water: U.S. Census Bureau, 2025 TIGER/Line.
+https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+
+Three.js, Inter, and Barlow Condensed are bundled with their license notices
+in the exported HTML. The train, scenery, interface and sound effects are
+created in code; no map tiles, external images or online accounts are needed.

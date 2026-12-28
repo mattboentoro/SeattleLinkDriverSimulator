@@ -1,0 +1,200 @@
+import { airportAt, geography } from './geography.js';
+
+// Station name, published two-digit stop code, scenery, platform level,
+// door side and inbound game leg. Codes 59 and 62 are skipped on the 1 Line.
+const trunk = [
+  ['Lynnwood City Center', 40, 'lynnwood', 'Elevated', -1],
+  ['Mountlake Terrace', 41, 'forest', 'Elevated', -1, 425, 40],
+  ['Shoreline North/185th', 42, 'north', 'At grade', 1, 510, 45, 'work'],
+  ['Shoreline South/148th', 43, 'forest', 'Elevated', -1, 390, 40],
+  ['Pinehurst', 44, 'north', 'Elevated', 1, 345, 35],
+  ['Northgate', 45, 'northgate', 'Elevated', -1, 335, 35],
+  ['Roosevelt', 46, 'city', 'Underground', -1, 465, 40, 'work'],
+  ['U District', 47, 'city', 'Underground', -1, 345, 35],
+  ['University of Washington', 48, 'city', 'Underground', -1, 340, 35],
+  ['Capitol Hill', 49, 'city', 'Underground', -1, 490, 45],
+  ['Westlake', 50, 'city', 'Underground', 1, 405, 40, 'work'],
+  ['Symphony', 51, 'city', 'Underground', 1, 265, 30],
+  ['Pioneer Square', 52, 'city', 'Underground', 1, 285, 30],
+  ['International District/Chinatown', 53, 'city', 'Underground · partial lid', 1, 315, 35]
+];
+
+const south = [
+  ['Stadium', 54, 'stadium', 'At grade', -1, 340, 30],
+  ['SODO', 55, 'industry', 'At grade', 1, 400, 35, 'traffic'],
+  ['Beacon Hill', 56, 'street', 'Underground', -1, 395, 35],
+  ['Mount Baker', 57, 'street', 'Elevated', 1, 390, 35],
+  ['Columbia City', 58, 'street', 'At grade', 1, 430, 35, 'traffic'],
+  ['Othello', 60, 'street', 'At grade', 1, 380, 35],
+  ['Rainier Beach', 61, 'street', 'At grade', -1, 390, 30, 'traffic'],
+  ['Tukwila International Boulevard', 63, 'forest', 'Elevated', 1, 630, 55],
+  ['SeaTac/Airport', 64, 'airport', 'Elevated', -1, 475, 45],
+  ['Angle Lake', 65, 'airport', 'Elevated', -1, 380, 40],
+  ['Kent Des Moines', 66, 'forest', 'Elevated', -1, 560, 50, 'work'],
+  ['Star Lake', 67, 'north', 'Elevated', 1, 475, 45],
+  ['Federal Way Downtown', 68, 'federal', 'Elevated', -1, 465, 40]
+];
+
+const east = [
+  ['Judkins Park', 54, 'street', 'At grade', -1, 370, 35],
+  ['Mercer Island', 55, 'island', 'Open cut', -1, 710, 55],
+  ['South Bellevue', 56, 'forest', 'Elevated', -1, 600, 50],
+  ['East Main', 57, 'eastMain', 'At grade', 1, 365, 35, 'work'],
+  ['Bellevue Downtown', 58, 'bellevue', 'Open cut', 1, 310, 30],
+  ['Wilburton', 59, 'wilburton', 'Elevated', -1, 345, 35],
+  ['Spring District', 60, 'spring', 'Open cut', 1, 390, 40],
+  ['BelRed', 61, 'street', 'At grade', 1, 390, 35, 'traffic'],
+  ['Overlake Village', 62, 'overlake', 'At grade', 1, 455, 45],
+  ['Redmond Technology', 63, 'campus', 'At grade', -1, 360, 35],
+  ['Marymoor Village', 64, 'marymoor', 'At grade', -1, 490, 45, 'work'],
+  ['Downtown Redmond', 65, 'redmond', 'Elevated', -1, 405, 40]
+];
+
+export const lines = {
+  1: { color: '#008b58', bright: '#35d897', short: 'Federal Way', stops: [...trunk, ...south] },
+  2: { color: '#1377d4', bright: '#53bcff', short: 'Redmond', stops: [...trunk, ...east] }
+};
+
+export function makeRoute(line, reverse = false) {
+  const data = lines[line];
+  const stops = [], legs = [];
+  let s = 0;
+  for (let i = 0; i < data.stops.length; i++) {
+    const id = reverse ? data.stops.length - 1 - i : i;
+    const [name, code, area, level, side] = data.stops[id];
+    if (i) {
+      const [, , , , , length, limit, hazard] = data.stops[reverse ? id + 1 : id];
+      const start = s;
+      s += length;
+      // The two legs have different distance compression. Both signals
+      // protect the same junction just south of the Chinatown portals.
+      const junction = !reverse && i === trunk.length;
+      const signal = junction ? start + (line === 1 ? 123 : 40) : Math.round(start + length * .52);
+      legs.push({
+        start, end: s, length, limit, hazard: junction ? 'switch' : hazard,
+        signal, stopAt: signal - 5, obstacle: junction ? signal : signal + 12,
+        slowAt: s - 76, from: stops[i - 1].area, to: area
+      });
+    }
+    const services = id < trunk.length ? [1, 2] : [line];
+    const stop = { name, code, services, area, level, s, id, side, underground: level.startsWith('Underground') };
+    if (name === 'Redmond Technology') {
+      // The stopping point is 24 m past the middle of the 80 m island.
+      // The bridge always approaches the platform from its physical south end.
+      const direction = reverse ? -1 : 1, foot = s - 24;
+      stop.ramp = { direction, top: foot - direction * 36, foot };
+    }
+    stops.push(stop);
+  }
+  const route = {
+    line, reverse, stops, legs, geo: geography(line, stops, reverse), color: data.color, bright: data.bright,
+    destination: stops.at(-1).name, sign: reverse ? 'Lynnwood' : data.short
+  };
+  route.height = elevationProfile(route);
+  return route;
+}
+
+export function platformDestinations(stop, towardLynnwood) {
+  return stop.services.map(line => {
+    const stops = lines[line].stops;
+    const north = stop.code === stops.at(-1)[1] || (towardLynnwood && stop.code !== stops[0][1]);
+    const [name, code] = stops.at(north ? 0 : -1);
+    return { name, line, code, airport: line === 1 && (north ? stop.code > 64 : stop.code < 64) };
+  });
+}
+
+export const DECK_HEIGHT = 9.4;
+
+// The road stays at street level. Smooth the compressed rail heights over
+// 128 m, with flat buffers at platforms, grade crossings and the lake bridges.
+function elevationProfile(route) {
+  const length = route.stops.at(-1).s;
+  const heights = new Float64Array(length + 1);
+  const fill = (a, b, h) => heights.fill(h, Math.max(0, Math.floor(a)), Math.ceil(b) + 1);
+  const flats = [];
+  for (const { start, end, kind } of route.geo.sections) {
+    if (kind === 'bridge') fill(start, end, DECK_HEIGHT);
+    if (kind === 'tunnel') fill(start, end, -3.7);
+    if (kind === 'lake') flats.push({ a: Math.floor(start / 8) * 8, b: Math.ceil(end / 8) * 8, h: 0 });
+  }
+  // Clear both carriageways of I-5, including the longer northbound ramp
+  // where the station's flat section ends before the freeway crossing.
+  const freeway = route.geo.outbound(366);
+  flats.push({ a: freeway - 24, b: freeway + 24, h: DECK_HEIGHT });
+  // Keep the East Link flyover above I-5. Smoothing this short bridge
+  // against Chinatown's below-grade platform used to flatten it inbound.
+  if (route.line === 2) {
+    const crossing = route.geo.outbound(5074);
+    flats.push({ a: crossing - 16, b: crossing + 16, h: DECK_HEIGHT });
+    const approach = route.geo.outbound(5210);
+    flats.push({ a: approach, b: approach, h: 0 });
+  } else {
+    // From the SR 518 flyover, descend into the expressway median under
+    // S 160th and the return ramp, then climb over S 170th to the mezzanine.
+    const at = marker => airportAt(route, marker);
+    const [a, b] = [at(8430), at(8546)].sort((a, b) => a - b);
+    flats.push({ a, b, h: 0 });
+    flats.push({ a: at(8633), b: at(8633), h: DECK_HEIGHT });
+    flats.push({ a: Math.min(at(8880), at(9050)), b: Math.max(at(8880), at(9050)), h: DECK_HEIGHT });
+  }
+  const radii = [48, 16], buffer = radii[0] + radii[1];
+  for (const st of route.stops) {
+    const deck = st.name === 'Tukwila International Boulevard' ? 15.4 : st.name === 'SeaTac/Airport' ? 13.6 : DECK_HEIGHT;
+    const h = st.level === 'Elevated' ? deck : st.underground || st.level === 'Open cut' ? -3.7 : 0;
+    flats.push({ a: st.s - 72, b: st.s + 22, h });
+  }
+  for (const leg of route.legs)
+    if (leg.hazard === 'traffic') flats.push({ a: leg.obstacle - 10, b: leg.obstacle + 10, h: 0 });
+  flats.sort((a, b) => a.a - b.a);
+  for (const { a, b, h } of flats) fill(a - buffer, b + buffer, h);
+
+  for (const radius of radii) {
+    const samples = heights.slice();
+    const at = s => samples[Math.max(0, Math.min(length, s))];
+    let sum = 0;
+    for (let i = -radius; i <= radius; i++) sum += at(i);
+    for (let s = 0; s <= length; s++) {
+      heights[s] = sum / (2 * radius + 1);
+      sum += at(s + radius + 1) - at(s - radius);
+    }
+  }
+  // On short links the smoothing margins can overlap. Fit the ramp strictly
+  // between the two level sections instead of tilting a platform or crossing.
+  for (const [i, { a, b, h }] of flats.entries()) {
+    fill(a, b, h);
+    const next = flats[i + 1];
+    if (!next || next.a - b > 2 * buffer) continue;
+    for (let s = b + 1; s < next.a; s++) {
+      const t = (s - b) / (next.a - b);
+      heights[s] = h + (next.h - h) * t * t * (3 - 2 * t);
+    }
+  }
+  return s => {
+    const i = Math.max(0, Math.min(length - 1, Math.floor(s)));
+    return heights[i] + (heights[i + 1] - heights[i]) * Math.max(0, Math.min(1, s - i));
+  };
+}
+
+export function terrainAt(route, s) {
+  const station = route.stops.find(stop => s >= stop.s - 72 && s < stop.s + 22);
+  const section = route.geo.sections.find(range => s >= range.start && s < range.end);
+  const leg = route.legs.find(l => s >= l.start && s < l.end);
+  let area = station?.area ?? (leg ? (s < leg.start + leg.length * .5 ? leg.from : leg.to) :
+    s < 0 ? route.stops[0].area : route.stops.at(-1).area);
+  let elevated = route.height(s) > 2;
+  const partial = station?.underground && station.level !== 'Underground';
+  const cut = station?.level === 'Open cut' || partial;
+  const covered = partial ? s > station.s - 48 && s < station.s - 18 :
+    station ? station.underground : section?.kind === 'tunnel';
+  if (covered) {
+    area = 'tunnel';
+    elevated = false;
+  } else if (!station && section?.kind === 'lake') {
+    area = 'lake';
+    elevated = true;
+  } else if (leg?.hazard === 'traffic' && Math.abs(s - leg.obstacle) < 62) {
+    area = 'street';
+    elevated = false;
+  }
+  return { area, station, elevated, cut, overpass: !station && section?.kind === 'underpass' };
+}

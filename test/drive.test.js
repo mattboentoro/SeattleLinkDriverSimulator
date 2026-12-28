@@ -1,0 +1,291 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Drive, ZONE } from '../src/drive.js';
+import { makeRoute } from '../src/routes.js';
+
+function run(d, seconds, power = false, brake = false) {
+  for (let i = 0; i < seconds * 60; i++) d.tick(1 / 60, power, brake);
+}
+
+function serve(d) {
+  assert.ok(d.platform, `off platform at ${d.stop.name}, error ${d.distance} m`);
+  d.toggleDoors();
+  run(d, 10);
+  assert.equal(d.doors, 'ready');
+  d.toggleDoors();
+  run(d, 2);
+  assert.equal(d.doors, 'closed');
+}
+
+test('interlocks hold the train and the service reward is paid once, after sealing', () => {
+  const d = new Drive(makeRoute(1));
+  d.toggleDoors();
+  run(d, 2, true);
+  d.toggleDoors();
+  assert.equal(d.doors, 'boarding');
+  run(d, 9, true);
+  assert.equal(d.s, 0);
+  assert.equal(d.score, 100);
+  d.toggleDoors();
+  run(d, 2);
+  assert.equal(d.score, 110);
+  assert.equal(d.onboard, 16);
+  d.toggleDoors();
+  assert.equal(d.doors, 'closed');
+  run(d, 6, true);
+  d.toggleDoors();
+  assert.equal(d.doors, 'closed');
+  assert.equal(d.score, 110);
+});
+
+test('power builds while held, coasts on release and restarts gently', () => {
+  const d = new Drive(makeRoute(2));
+  serve(d);
+  run(d, 1, true);
+  const light = d.accel;
+  run(d, 2, true);
+  assert.ok(d.accel > 2 * light);
+  const moving = d.v;
+  run(d, .5);
+  assert.equal(d.traction, 'Coast');
+  assert.ok(d.v < moving && d.v > moving * .95);
+  run(d, .5, true);
+  assert.ok(d.accel > 0 && d.accel < light);
+});
+
+test('sustained braking builds force, warns, then jolts passengers once per application', () => {
+  const d = new Drive(makeRoute(2));
+  serve(d);
+  run(d, 12, true);
+  const distance = d.brakingDistance;
+  const start = d.s;
+  run(d, 1, true, true);
+  const mild = d.accel;
+  assert.ok(mild < 0);
+  assert.equal(d.powerLevel, 0);
+  run(d, 3, false, true);
+  assert.ok(d.accel < mild);
+  assert.ok(d.joltRisk);
+  assert.equal(d.score, 110);
+  run(d, 1, false, true);
+  assert.ok(d.jolt > 0);
+  assert.equal(d.score, 105);
+  run(d, 8, false, true);
+  assert.equal(d.stopped, true);
+  assert.equal(d.score, 105);
+  assert.equal(d.jolts, 1);
+  assert.ok(Math.abs(d.s - start - distance) < .1);
+});
+
+test('releasing a brake resets its force and lets passengers avoid a jolt', () => {
+  const d = new Drive(makeRoute(1));
+  serve(d);
+  run(d, 13, true);
+  run(d, 4, false, true);
+  const strong = d.accel;
+  run(d, .2);
+  assert.equal(d.traction, 'Coast');
+  run(d, 1.5, false, true);
+  assert.ok(d.accel < 0 && d.accel > strong);
+  assert.equal(d.score, 110);
+  assert.equal(d.jolt, 0);
+  run(d, 1);
+  assert.ok(d.v > 0);
+});
+
+test('red block causes one 50-point crash then recovers, or ends the run at zero', () => {
+  for (const score of [100, 40]) {
+    const d = new Drive(makeRoute(1), 1);
+    serve(d);
+    d.score = score;
+    d.s = d.leg.obstacle - 3;
+    d.v = 10;
+    run(d, 5);
+    assert.equal(d.crashes, 1);
+    assert.equal(d.score, Math.max(0, score - 50));
+    assert.equal(d.state, score > 50 ? 'driving' : 'lost');
+    if (score > 50) assert.equal(d.red, false);
+    else {
+      const s = d.s;
+      run(d, 8, true);
+      d.toggleDoors();
+      assert.equal(d.s, s);
+      assert.equal(d.score, 0);
+    }
+  }
+});
+
+test('only outbound trains must stop at the Chinatown switch, which clears after three continuous seconds', () => {
+  for (const line of [1, 2]) {
+    const route = makeRoute(line), index = route.stops.findIndex(st => st.code === 53);
+    const d = new Drive(route, index);
+    serve(d);
+    const { stopAt, signal } = d.leg;
+    assert.equal(d.stop.name, line === 1 ? 'Stadium' : 'Judkins Park');
+    assert.ok(stopAt > d.s + ZONE && stopAt < signal && signal < d.stop.s);
+    run(d, 5);
+    assert.ok(d.red, 'Waiting at Chinatown must not count toward the switch stop');
+    d.s = stopAt - 2;
+    d.toggleDoors();
+    assert.equal(d.doors, 'closed');
+    run(d, 2);
+    run(d, .5, true);
+    assert.equal(d.holdTime, 0);
+    run(d, 1, false, true);
+    assert.ok(d.stopped);
+    run(d, 2);
+    assert.ok(d.red);
+    run(d, 1);
+    assert.equal(d.red, false);
+    assert.equal(d.target, d.distance);
+    run(d, 7, true);
+    assert.ok(d.s > signal);
+    assert.equal(d.next, index + 1);
+    assert.deepEqual([d.served, d.missed, d.score, d.onboard, d.crashes], [1, 0, 110, 16, 0]);
+    assert.equal(d.events.filter(e => e.type === 'clear').length, 1);
+    assert.ok(!makeRoute(line, true).legs.some(l => l.hazard === 'switch'));
+  }
+});
+
+test('entering the switch on red ends service with points left but resets training at the marker', () => {
+  for (const line of [1, 2]) for (const training of [false, true]) {
+    const r = makeRoute(line), d = new Drive(r, r.stops.findIndex(st => st.code === 53), { training });
+    if (training) run(d, .1, true);
+    else serve(d);
+    d.s = d.leg.signal - .05;
+    d.v = 12;
+    d.tick(1 / 60, false, false);
+    assert.equal(d.crashes, 1);
+    assert.ok(d.stopped && d.red && !d.won);
+    if (training) {
+      assert.equal(d.s, d.leg.stopAt);
+      assert.equal(d.state, 'driving');
+      run(d, 3.5);
+      assert.equal(d.red, false);
+      run(d, 6, true);
+      assert.ok(d.s > d.leg.signal);
+      assert.equal(d.score, null);
+    } else {
+      assert.equal(d.state, 'lost');
+      assert.ok(d.derailed);
+      assert.equal(d.score, 110);
+      run(d, 6, true);
+      assert.equal(d.s, d.leg.signal);
+      assert.ok(d.red);
+    }
+  }
+});
+
+test('a missed terminal is not a win even if the player still has points', () => {
+  const route = makeRoute(1);
+  const d = new Drive(route, route.stops.length - 2);
+  serve(d);
+  d.s = d.stop.s + ZONE;
+  d.v = 2;
+  run(d, .25);
+  assert.equal(d.state, 'finished');
+  assert.equal(d.missed, 1);
+  assert.ok(d.score > 0 && !d.won);
+});
+
+test('a short service wins only after unloading and closing the final doors', () => {
+  const route = makeRoute(2);
+  const d = new Drive(route, route.stops.length - 2);
+  serve(d);
+  const passengers = d.onboard;
+  d.s = d.stop.s;
+  d.toggleDoors();
+  run(d, 10);
+  assert.equal(d.onboard, 0);
+  d.toggleDoors();
+  run(d, 1);
+  assert.equal(d.won, false);
+  run(d, 1);
+  assert.equal(d.won, true);
+  assert.deepEqual([d.score, d.served, d.missed, d.boarded], [120, 2, 0, passengers]);
+  const duration = d.time;
+  run(d, 5, true);
+  assert.equal(d.time, duration);
+});
+
+test('speeding costs points and skipping a stop is charged once', () => {
+  const d = new Drive(makeRoute(2));
+  serve(d);
+  d.v = 20;
+  run(d, 2);
+  assert.equal(d.score, 106);
+  d.s = d.stop.s + ZONE;
+  d.v = 3;
+  run(d, .5);
+  assert.equal(d.missed, 1);
+  assert.equal(d.next, 2);
+  assert.equal(d.score, 86);
+});
+
+test('training can pass every station and recover from collisions without a score or passengers', () => {
+  const d = new Drive(makeRoute(1), 0, { training: true });
+  run(d, 1, true);
+  assert.ok(d.s > 0);
+  assert.equal(d.next, 1);
+  run(d, 600, true);
+  assert.equal(d.state, 'finished');
+  assert.equal(d.stop.name, d.route.destination);
+  assert.equal(d.won, false);
+  assert.ok(d.crashes > 1);
+  assert.equal(d.score, null);
+  assert.equal(d.events.some(e => e.type === 'points'), false);
+  assert.equal(d.missed, 0);
+  assert.equal(d.boarded, 0);
+  assert.equal(d.onboard, 0);
+});
+
+test('training doors are optional, interlocked and immediately ready without boarding', () => {
+  const route = makeRoute(2, true);
+  const origin = route.stops.length - 2;
+  const d = new Drive(route, origin, { training: true });
+  for (let i = 0; i < 2; i++) {
+    d.toggleDoors();
+    run(d, 1.2, true);
+    assert.equal(d.doors, 'ready');
+    assert.equal(d.blocked, true);
+    assert.equal(d.onboard, 0);
+    assert.equal(d.s, route.stops[origin].s);
+    d.toggleDoors();
+    run(d, 2);
+    assert.equal(d.doors, 'closed');
+    assert.equal(d.blocked, false);
+    assert.equal(d.next, origin);
+  }
+  run(d, 1, true);
+  assert.equal(d.next, origin + 1);
+  d.s = d.stop.s;
+  run(d, 1, false, true);
+  assert.equal(d.state, 'finished');
+  assert.equal(d.served, 0);
+  assert.equal(d.score, null);
+});
+
+for (const line of [1, 2]) for (const reversed of [false, true]) {
+  test(`a clean, full ${line} Line run (${reversed ? 'northbound' : 'outbound'}) can earn every reward`, () => {
+    const d = new Drive(makeRoute(line, reversed));
+    const n = line === 1 ? 27 : 26;
+    for (let i = 0; i < n; i++) {
+      assert.equal(d.next, i);
+      serve(d);
+      assert.equal(d.score, 100 + (i + 1) * 10);
+      if (i === n - 1) break;
+      // React to the same cues as a player, four times a second.
+      for (let j = 0; j < 120 * 4 && !d.platform; j++) {
+        const [cue] = d.guidance();
+        const power = cue === 'Approach slowly' ? d.mph < 4 :
+          /^(Hold power|Proceed|Ease forward|Crossing blocked|Work train|Switch ahead)/.test(cue) && d.mph < d.limit - 1;
+        run(d, .25, power, /^(Brake|Hold brake|Slow to)/.test(cue));
+      }
+    }
+    assert.equal(d.state, 'finished');
+    assert.equal(d.won, true);
+    assert.equal(d.served, n);
+    assert.equal(d.boarded > 30, true);
+    assert.equal(d.onboard, 0);
+  });
+}

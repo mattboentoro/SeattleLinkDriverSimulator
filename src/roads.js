@@ -1,0 +1,320 @@
+import { Color } from 'three';
+import { faces } from './gfx.js';
+import { terrainAt } from './routes.js';
+import { inAirport } from './geography.js';
+
+export const OTHER = -6.9;
+export const STREET_Y = -.21;
+const WATER_Y = -3.355;
+export const MID = OTHER / 2, INNER = 7.5 - MID;
+export const roadCenter = side => MID + side * (INNER + 5.5);
+export const LANE = 3.25;
+const OUTER = 82, RIM = 68;
+const asphalt = 0x485666, paint = 0xf9f7e6, gold = 0xf3b83f, sidewalk = 0xc7c7bc;
+
+export function downtownFreeway(route) {
+  // Different stop buffers on the two tracks shift the playable bend.
+  return route.geo.track.point(route.geo.outbound(route.reverse ? 5094 : 5076), MID);
+}
+
+export function overFreeway([x, , z], [cx, , cz], radius = 0) {
+  return Math.abs(x - cx) < 12.1 + radius && z > cz - 104 - radius && z < cz + 208 + radius;
+}
+
+// OSM motorway transects simplified to bends in the compressed alignment.
+// Offsets are from the track median, positive to the right from Lynnwood.
+// I-5 passes *under* the guideway just north of Mountlake Terrace.
+const i5North = [[-600,-66],[12,-66],[36,-52],[72,-32],[198,-30],[244,-47],[288,-35],
+  [328,-30],[346,-25],[366,0],[386,30],[412,64],[458,64],[496,38],[602,35],[734,30],
+  [932,30],[1030,34],[1150,32],[1250,30],[1378,37],[1468,31],[1820,30],[1944,39],
+  [2008,48],[2076,34],[2130,32]];
+const i5South = [[9260,-66],[9300,-52],[9356,-37],[9576,-39],[9622,-48],[9650,-64],
+  [9748,-66],[9800,-47],[9860,-32],[10080,-32],[10148,-40],[10252,-31],[10554,-32],[10626,-65],[11250,-66]];
+const sr520 = [[8504,-66],[8540,-54],[8580,-32],[8650,-28],[8768,-32],[8920,-27],
+  [9090,-28],[9152,-34],[9220,-38],[9296,-28],[9364,-34],[9432,-29],[9654,-27],[9702,-43],[9774,-66]];
+
+function paired(path, at, reverse, number, lanes) {
+  let i = 1;
+  while (i < path.length - 1 && at > path[i][0]) i++;
+  const [a, u] = path[i - 1], [b, v] = path[i];
+  const slope = (v - u) / (b - a);
+  const offset = (reverse ? -1 : 1) * (u + (at - a) * slope);
+  return { number, lanes, offset, slope, median: .5, edge: lanes * LANE + 2.7 };
+}
+
+export function expressway(route, s) {
+  const at = route.geo.outbound(s);
+  if (at <= 2130) return paired(i5North, at, route.reverse, 5, 4);
+  if (route.line === 1 && at >= 9260) return paired(i5South, at, route.reverse, 5, 4);
+  if (route.line === 2 && at >= 8504 && at <= 9774) return paired(sr520, at, route.reverse, 520, 3);
+  if (route.line !== 2 || at < 5144 || at > 6468) return null;
+  return { number: 90, lanes: 4, offset: 0, slope: 0,
+    median: INNER, edge: INNER + 4 * LANE + 2.2, split: true };
+}
+
+export function riverAt(route, s) {
+  const at = route.geo.outbound(s);
+  return route.line === 1 ? Math.abs(at - 7860) < 11 :
+    Math.abs(at - 9545) < 8 || Math.abs(at - 9851) < 5;
+}
+
+export function frontage(route, s, side, hwy = expressway(route, s)) {
+  const at = route.geo.outbound(s), out = route.reverse ? -side : side;
+  if (hwy?.split) return 'freeway';
+  if (hwy?.number === 520 && out < 0 && at >= 9080 && at <= 9280) return 'freeway';
+  if (hwy && (Math.abs(hwy.offset) < hwy.edge + INNER + 2 || side * hwy.offset > 0))
+    return Math.abs(hwy.offset) - hwy.edge > INNER + 12 ? 'street' : 'freeway';
+  if (riverAt(route, s)) return 'bank';
+  if (inAirport(route, s)) return 'bank';
+  if (route.line === 1) {
+    if (at >= 5020 && at < 5184) return 'bank';
+    if (at >= 5184 && at < 5712) return out > 0 ? 'busway' : 'trail';
+    if (at >= 6478 && at < 7746) return 'median';
+  } else {
+    if ((at >= 5054 && at < 5100) || (out > 0 && at >= 4870 && at < 5144)) return 'bank';
+    if (out > 0 && at >= 6468 && at <= 6782) return 'trail';
+    if (out > 0 && at >= 9424 && at < 9672) return 'trail';
+  }
+  if (at >= 100 && at < 1900 && !terrainAt(route, s).station) return 'bank';
+  if (route.line === 1 && at >= 9290 && at < 10540 && !terrainAt(route, s).station) return 'bank';
+  return 'street';
+}
+
+// Major cross streets, snapped between supports on viaducts. The simulated
+// conflict at a red signal is always kept at the exact obstacle position.
+const sharedCrossings = [140, 250, 422, 596, 1054, 1384, 1676, 1916, 1965];
+const branchCrossings = [
+  [5184, 5456, 5695, 5772, 5857, 6477, 6556, 6786, 7020, 7110, 7274, 7316, 7548,
+    7754, 7821, 7889, 9635, 9997, 10176, 10236, 10475],
+  [5036, 5074, 7454, 7572, 8340, 8406, 8474, 8601, 8697, 9948]
+];
+
+export function intersections(route) {
+  const roads = route.legs.filter(l => l.hazard === 'traffic').map(l => ({
+    s: 2 * Math.round(l.obstacle / 2), under: false
+  }));
+  for (const anchor of sharedCrossings.concat(branchCrossings[route.line - 1])) {
+    const at = route.geo.outbound(anchor);
+    const under = route.height(at) > 6;
+    const s = under ? Math.floor(at / 24) * 24 + 12 : 2 * Math.round(at / 2);
+    if (roads.some(j => Math.abs(j.s - s) < 28) || riverAt(route, s)) continue;
+    const t = terrainAt(route, s);
+    if (t.area === 'tunnel' || t.overpass || expressway(route, s)?.split) continue;
+    if (under) {
+      if (Math.min(route.height(s - 6), route.height(s + 6)) <= 6) continue;
+    } else if ((t.station && s + 6 >= t.station.s - 64) ||
+      Math.max(Math.abs(route.height(s - 6)), Math.abs(route.height(s + 6))) > .001) continue;
+    const crossing = { s, under };
+    if (route.line === 2 && anchor === 5074) {
+      // The return alignment bends farther south. Fit the freeway between
+      // the piers, running north-south instead of fanning out with the bend.
+      crossing.freeway = downtownFreeway(route);
+    }
+    roads.push(crossing);
+  }
+  return roads;
+}
+
+function tint([trees, hard, , use]) {
+  if (use === 'water') return new Color(0x467e93);
+  if (use === 'marsh') return new Color(0x5d8369);
+  if (use === 'pitch') return new Color(0x698f47);
+  const lawn = new Color(0xa4a767).lerp(new Color(0x416a47), Math.min(1, trees / 76));
+  const sealed = ['lot', 'works', 'apron', 'shops'].includes(use);
+  return lawn.lerp(new Color(sealed ? 0x8a9192 : 0x9d9d8e), Math.min(1, (hard / 100) ** 2 * (sealed ? 1.4 : .88)));
+}
+
+function bank(route, s, side) {
+  const [near, block, far, height] = route.geo.surfaceAt(s, side);
+  const at = route.geo.outbound(s);
+  const yard = at >= 4870 && (route.line === 2 ? (route.reverse ? -side : side) > 0 && at < 5170 : at < 5456);
+  // The outer terrain band can double back over the fixed I-5 lanes on
+  // the tight approach to the stadium district. Keep that strip level.
+  const crossing = route.line === 2 && at > 4800 && at < 5400 &&
+    overFreeway(route.geo.track.point(s, MID + side * OUTER), downtownFreeway(route), OUTER - RIM + 5);
+  const rise = yard || crossing || inAirport(route, s) ? 0 :
+    (route.geo.surfaceAt(s - 12, side)[3] + height * 2 + route.geo.surfaceAt(s + 12, side)[3]) / 4;
+  return { near: tint(near), block: tint(block), far: tint(far), rise: Math.max(-5, Math.min(14, rise * .32)) };
+}
+
+// Adjacent triangles use exactly the same cross-section, even where a curve
+// or chunk ends. Paint is part of the surface, not a second plane above it.
+export function roadSurface(root, route, start, end, junctions) {
+  const ground = route.geo.track.point;
+  const vertices = [], colors = [];
+  const quad = (a, b, c, d, color) => {
+    vertices.push(...a, ...b, ...c, ...a, ...c, ...d);
+    colors.push(color, color);
+  };
+  const sections = [-1, 1].map(side => bank(route, start, side));
+  for (let s = start; s < end; s += 2) {
+    const t = s + 2, mid = s + 1;
+    const sample = Math.floor(s / 8) * 8 + 4;
+    const { area } = terrainAt(route, sample);
+    const lake = area === 'lake';
+    const river = riverAt(route, mid);
+    const hwy = expressway(route, mid);
+    const cross = junctions.find(j => !j.freeway && Math.abs(j.s - mid) < 6);
+    const stopBar = junctions.some(j => !j.freeway && Math.abs(j.s - mid) === 7);
+    const at = route.geo.outbound(mid);
+    const yard = route.line === 2 && at >= 4980 && at < 5090;
+    const grass = river ? 0x427d8b : area === 'industry' || area === 'stadium' || yard ? 0x8e9997 : 0x789a61;
+    const band = (x1, x2, color, y1 = STREET_Y, y2 = y1, a = s, b = t) =>
+      quad(ground(a, x1, y1), ground(a, x2, y2), ground(b, x2, y2), ground(b, x1, y1), color);
+    const across = (x1, x2) => {
+      const offset = mid - cross.s;
+      if (Math.abs(offset) === 5) band(x1, x2, sidewalk);
+      else if (Math.abs(offset) === 1) {
+        const a = offset < 0 ? t - .19 : s + .06;
+        band(x1, x2, asphalt, STREET_Y, STREET_Y, s, a);
+        band(x1, x2, gold, STREET_Y, STREET_Y, a, a + .13);
+        band(x1, x2, asphalt, STREET_Y, STREET_Y, a + .13, t);
+      } else band(x1, x2, asphalt);
+    };
+    const left = hwy && (expressway(route, s) ?? hwy).offset;
+    const right = hwy && (expressway(route, t) ?? hwy).offset;
+    const crossing = hwy && !hwy.split && Math.min(Math.abs(left), Math.abs(right)) < hwy.edge + INNER;
+    if (hwy) {
+      const stripe = (a, b, color) => quad(ground(s, MID + left + a, STREET_Y), ground(s, MID + left + b, STREET_Y),
+        ground(t, MID + right + b, STREET_Y), ground(t, MID + right + a, STREET_Y), color);
+      if (!hwy.split) stripe(-hwy.median, hwy.median, 0x757f88);
+      for (const side of [-1, 1]) {
+        const mark = (a, b, c) => stripe(side * a, side * b, c);
+        const first = hwy.median + 1, last = first + hwy.lanes * LANE;
+        mark(hwy.median, first - .08, 0x606b74);
+        mark(first - .08, first + .08, gold);
+        for (let i = 0; i < hwy.lanes; i++) {
+          const edge = first + (i + 1) * LANE;
+          mark(edge - LANE + .08, edge - .08, i % 2 ? 0x515b66 : 0x535e69);
+          mark(edge - .08, edge + .08, i === hwy.lanes - 1 || s % 8 === 0 ? paint : 0x525d68);
+        }
+        mark(last + .08, hwy.edge, 0x656d74);
+      }
+    }
+    const inner = MID + INNER;
+    if (crossing) {
+      // The two carriageways share the full ground plane below the viaduct.
+    } else if (lake) {
+      band(OTHER - inner, inner, 0x909ea5, -.3);
+      // Use a single cross-lake bearing for the far edges. Following each
+      // curve hundreds of meters out would fold the water back on itself.
+      const span = route.geo.sections.find(r => r.kind === 'lake' && sample >= r.start && sample < r.end);
+      const angle = route.geo.track.yaw((span.start + span.end) / 2);
+      for (const side of [-1, 1]) {
+        const edge = MID + side * hwy.edge;
+        const a = ground(s, edge, WATER_Y), b = ground(t, edge, WATER_Y);
+        const far = p => [p[0] + side * 340 * Math.cos(angle), WATER_Y, p[2] - side * 340 * Math.sin(angle)];
+        quad(a, b, far(b), far(a), 0x4897b9);
+        for (const [at, adjacent] of [[s, s - 4], [t, t + 4]]) {
+          if (at % 8 || terrainAt(route, adjacent).area === 'lake') continue;
+          const limit = MID + side * OUTER;
+          quad(ground(at, edge, STREET_Y), ground(at, limit, STREET_Y),
+            ground(at, limit, WATER_Y), ground(at, edge, WATER_Y), 0x778978);
+        }
+      }
+    } else if (cross?.under) {
+      across(OTHER - inner, inner);
+    } else if (cross) {
+      // Bring the pavement up to the rail heads only between the curbs.
+      band(OTHER - inner, OTHER - 3, asphalt, STREET_Y, -.037);
+      band(OTHER - 3, 3, asphalt, -.037);
+      band(3, inner, asphalt, -.037, STREET_Y);
+    } else {
+      const y1 = Math.min(STREET_Y, route.height(s) - .31), y2 = Math.min(STREET_Y, route.height(t) - .31);
+      quad(ground(s, OTHER - inner, y1), ground(s, inner, y1), ground(t, inner, y2),
+        ground(t, OTHER - inner, y2), area === 'tunnel' ? 0x222c36 : grass);
+      if (y1 < STREET_Y || y2 < STREET_Y) for (const x of [OTHER - inner, inner]) {
+        quad(ground(s, x, y1), ground(t, x, y2), ground(t, x, STREET_Y), ground(s, x, STREET_Y), 0x84929c);
+      }
+    }
+    for (const [i, side] of [-1, 1].entries()) {
+      const a = sections[i], b = sections[i] = bank(route, t, side);
+      if (lake) continue;
+      const at = (along, u, rise = 0) => ground(along, MID + side * u, STREET_Y + rise);
+      const land = (u, v, toU, toV, from, to, hill = false) => {
+        const y = hill ? a.rise * Math.min(1, (OUTER - u) / 12) : 0;
+        const z = hill ? b.rise * Math.min(1, (OUTER - v) / 12) : 0;
+        quad(at(s, u), at(s, toU, y), at(t, toV, z), at(t, v), grass);
+        if (!river) {
+          colors[colors.length - 2] = [a[from], a[to], b[to]];
+          colors[colors.length - 1] = [a[from], b[to], b[from]];
+        }
+      };
+      const beyond = (u, v) => {
+        const x = Math.max(RIM, u), y = Math.max(RIM, v);
+        if (u < x || v < y) land(u, v, x, y, 'block', 'far');
+        land(x, y, OUTER, OUTER, 'far', 'far', true);
+      };
+      if (crossing || hwy?.split) {
+        beyond(side * left + hwy.edge, side * right + hwy.edge);
+        continue;
+      }
+      const adjacent = hwy && side * hwy.offset > 0;
+      const kind = frontage(route, mid, side, hwy);
+      const x = roadCenter(side);
+      const lane = (left, right, c) => band(x + left * side, x + right * side, c);
+      if (adjacent) beyond(side * left + hwy.edge, side * right + hwy.edge);
+      if (kind === 'freeway') {
+        if (adjacent) land(INNER, INNER, side * left - hwy.edge, side * right - hwy.edge, 'near', 'block');
+        else beyond(INNER, INNER);
+        continue;
+      }
+      if (kind === 'bank' && !cross) {
+        land(INNER, INNER, INNER + 11, INNER + 11, 'near', 'block');
+      } else if (kind === 'trail' && !cross) {
+        land(INNER, INNER, INNER + 2, INNER + 2, 'near', 'near');
+        lane(-3.5, -1.88, 0x7e8587);
+        lane(-1.88, -1.78, s % 6 === 0 ? gold : 0x7e8587);
+        lane(-1.78, -.16, 0x7e8587);
+        land(INNER + 5.34, INNER + 5.34, INNER + 11, INNER + 11, 'near', 'block');
+      } else if (cross) lane(-5.5, 5.5, asphalt);
+      else if (stopBar) {
+        lane(-5.5, -4, sidewalk);
+        lane(4, 5.5, sidewalk);
+        for (let i = -4; i < 4; i++) {
+          lane(i, i + .5, paint);
+          lane(i + .5, i + 1, asphalt);
+        }
+      } else {
+        lane(-5.5, -4.25, sidewalk);
+        lane(-4.25, -3.86, asphalt);
+        lane(-3.86, -3.71, gold);
+        const pavement = kind === 'busway' ? 0x555c60 : asphalt;
+        lane(-3.71, -.083, pavement);
+        lane(-.083, .083, kind === 'median' ? (s % 8 === 0 ? paint : asphalt) : gold);
+        lane(.083, 3.71, pavement);
+        lane(3.71, 3.86, paint);
+        lane(3.86, 4.25, asphalt);
+        lane(4.25, 5.5, sidewalk);
+      }
+      if (adjacent) {
+        land(INNER + 11, INNER + 11, side * left - hwy.edge, side * right - hwy.edge, 'block', 'block');
+      } else {
+        if (cross) across(x + 5.5 * side, MID + 54 * side);
+        else land(INNER + 11, INNER + 11, 54, 54, 'block', 'block');
+        beyond(54, 54);
+      }
+    }
+  }
+  for (const j of junctions) {
+    if (!j.freeway || j.s < start || j.s >= end) continue;
+    const [x, , z] = j.freeway;
+    const strip = (left, right, color, a, b) => {
+      const p = (u, v) => [x + u, STREET_Y + .115, z + v];
+      quad(p(left, a), p(right, a), p(right, b), p(left, b), color);
+    };
+    for (const side of [-1, 1]) {
+      for (let a = -104; a < 208; a += 4) {
+        strip(0, side * .44, sidewalk, a, a + 4);
+        strip(side * .44, side * .61, gold, a, a + 4);
+        for (let i = 0; i < 3; i++) {
+          const edge = .61 + 3.6 * (i + 1);
+          strip(side * (edge - 3.6), side * (edge - .14), asphalt, a, a + 4);
+          strip(side * (edge - .14), side * edge, i === 2 || a % 12 === 0 ? paint : asphalt, a, a + 4);
+        }
+        strip(side * 11.41, side * 12.1, 0x636b71, a, a + 4);
+      }
+    }
+  }
+  return faces(root, vertices, colors);
+}

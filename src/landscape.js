@@ -1,0 +1,176 @@
+import { Raycaster } from 'three';
+import { PI, Parts, groundPoint, group, point, random } from './gfx.js';
+import { landmarks } from './geography.js';
+import { Buildings, fir, needle, tree, wheel } from './scenery.js';
+import { buildStadiumDistrict } from './stadiums.js';
+import { junction } from './junction.js';
+import { LENGTH } from './train.js';
+import { buildAirport } from './airport.js';
+
+const sightline = new Raycaster();
+
+function huskyStadium(b) {
+  const roof = 0x594984;
+  b.box(0, 3, 0, 166, 8, 202, 0x879497);
+  b.box(0, 7, 0, 96, 1, 120, 0x70ad5a);
+  for (const sign of [-1, 1]) {
+    b.box(65 * sign, 19, 0, 41, 36, 192, 0xa59d94);
+    b.box(64 * sign, 37, 0, 46, 8, 208, 0x435769);
+    b.box(63 * sign, 42, 0, 61, 4, 210, roof);
+    b.box(0, 12, sign * 87, 111, 19, 28, 0x36495b);
+    const at = (i, h) => [53 * sign, 42 + h + 34 * Math.sin(PI * i / 18), 102 - i * 204 / 18];
+    for (let i = 0; i < 18; i++) {
+      b.rod(at(i, 0), at(i + 1, 0), 1.55, roof);
+      b.rod(at(i, -8), at(i + 1, -8), 1.03, roof);
+      b.rod(at(i, -8), at(i + 1, 0), .74, roof);
+    }
+  }
+}
+
+function model(parent, kind) {
+  const obj = group(parent), b = new Parts(obj), city = new Buildings(obj);
+  const rng = random(7182);
+  if (kind === 'needle') needle(b, 0, 0, 0, 184);
+  if (kind === 'wheel') wheel(b, 0, 28, 0, 26.5);
+  if (kind === 'husky') {
+    huskyStadium(b);
+    obj.rotation.y = PI / 2;
+  }
+  if (kind === 'tower') {
+    for (let i = 0; i < 3; i++) city.tower(i * 17 - 17, 0, i * 11, 26, 286 - i * 10, 38, .73);
+    for (let i = 0; i < 28; i++) city.tower(123 - rng() * 569, 0, -38 - rng() * 627, 41, 74 + 144 * rng(), 44, rng());
+  }
+  if (kind === 'smith' || kind === 'clock') {
+    const smith = kind === 'smith';
+    city.tower(0, 0, 0, 28, smith ? 83 : 23, 41, .4, false);
+    b.box(0, smith ? 99 : 37, 0, 14, 44, 14, smith ? 0xf2dfc5 : 0xb8754d);
+    b.cone(0, smith ? 136 : 67, 0, 11, 31, 0x708d8b);
+    if (!smith) b.cyl(0, 51, 7.1, 5, .61, 0xfff2d2, PI / 2);
+  }
+  if (kind === 'market') {
+    b.box(0, 9, 0, 43, 19, 95, 0xd8b697);
+    b.box(0, 19, 0, 45, 6, 103, 0xaa5241);
+  }
+  if (kind === 'cityHall') city.lowRise(0, 0, 0, 0, 49, 67, 6, true, .48, 24);
+  if (kind === 'park' || kind === 'bellevue') {
+    b.box(0, .1, 0, 266, 1, 218, 0x6c9048);
+    for (let i = 0; i < 30; i++) (i % 2 ? fir : tree)(b, 247 * rng() - 120, 0, 193 * rng() - 95, 17 + rng() * 18, rng());
+    if (kind === 'bellevue') for (let i = 0; i < 17; i++) city.tower(110 + rng() * 446, 0, -110 - rng() * 619, 45, 69 + rng() * 76, 50, rng());
+  }
+  b.finish();
+  city.finish();
+  return obj;
+}
+
+export class Landscape {
+  constructor(parent, route) {
+    this.root = group(parent);
+    this.items = [];
+    for (const p of landmarks) {
+      // The Redmond campus is built into the street blocks. A second,
+      // distance-scaled copy would slide across SR 520 and the bridge.
+      if (p.kind === 'mountain' || p.kind === 'campus') continue;
+      if (p.kind === 'football' || p.kind === 'ballpark' || p.kind === 'airport') continue;
+      if (p.kind === 'cityHall') {
+        // This block adjoins the station. Keep it fixed on the far side of
+        // the road instead of compressing it into a lane on the tunnel curve.
+        const station = route.stops.find(st => st.name === 'Bellevue Downtown');
+        if (!station) continue;
+        const [x, , z] = groundPoint(station.s);
+        const obj = model(this.root, p.kind);
+        obj.scale.setScalar(.21);
+        obj.position.set(x + (p.xy[0] - station.xy[0]) * .4, -.23, z + (p.xy[1] - station.xy[1]) * .4);
+      } else this.items.push({ ...p, obj: model(this.root, p.kind) });
+    }
+  }
+  cutaway(camera, s, items, mode) {
+    if (!this.root.visible || !(this.sodo?.visible || this.airport?.root.visible)) return;
+    // The camera can pass inside a deck or garage. Cast from the train out
+    // so we still hit front faces, and cut away just that obstruction.
+    const { origin, direction } = sightline.ray;
+    const aim = offset => {
+      origin.set(...point(s - offset, 0, 1.64));
+      direction.subVectors(camera.position, origin);
+      sightline.far = direction.length() + .45;
+      direction.normalize();
+    };
+    if (this.airport?.root.visible) {
+      const { cutaways } = this.airport;
+      // Cut away an overpass only while it screens the train. Traffic on
+      // that deck uses the same visibility, as do the bridge piers.
+      const offsets = mode === 1 ? [LENGTH - 4] : [8.2, LENGTH - 7];
+      for (const offset of offsets) {
+        aim(offset);
+        for (const part of cutaways) {
+          if (part.visible && sightline.intersectObject(part).length) part.visible = false;
+        }
+        for (const { airportRoof } of items.values()) {
+          if (airportRoof?.visible && sightline.intersectObject(airportRoof).length) airportRoof.visible = false;
+        }
+      }
+      return;
+    }
+    if (mode !== 3) return;
+    aim(8.2);
+    for (const part of this.cutaways) part.visible = !sightline.intersectObject(part).length;
+    // At either end of the garage the center ray can miss a wall that
+    // still covers one of the two cars.
+    if (this.garage?.visible) {
+      for (const offset of [1, LENGTH - 1]) {
+        aim(offset);
+        if (sightline.intersectObject(this.garage).length) {
+          this.garage.visible = false;
+          break;
+        }
+      }
+    }
+  }
+  update(d, underground) {
+    this.root.visible = !underground;
+    if (underground) return;
+    const [east, south] = d.route.geo.locate(d.s);
+    const [x, , z] = point(d.s);
+    const at = d.route.geo.outbound(d.s);
+    const nearby = at >= 4600 && at <= (d.route.line === 1 ? 5890 : 5400);
+    if (nearby && !this.district) {
+      this.sodo = group(this.root);
+      this.district = buildStadiumDistrict(this.sodo, d.route);
+      this.cutaways = junction(this.sodo, d.route, this.district);
+      this.garage = this.sodo.getObjectByName('Metro employee garage');
+    }
+    if (this.sodo) this.sodo.visible = nearby;
+    if (nearby) for (const part of this.cutaways) part.visible = true;
+    const sea = d.route.line === 1 && at > 7720 && at < 9690;
+    if (sea && !this.airport) this.airport = buildAirport(this.root, d.route);
+    if (this.airport) this.airport.root.visible = sea;
+    if (sea) {
+      const { plane, cutaways } = this.airport;
+      for (const part of cutaways) part.visible = true;
+      // Runway-relative takeoff, independent of train position or direction.
+      const run = (d.time * 19 + 45) % 1200;
+      plane.position.z = 239 - run;
+      plane.position.y = .11 + Math.max(0, run - 274) * .155;
+      plane.rotation.x = Math.min(.14, Math.max(0, (run - 251) / 160));
+    }
+    for (const { obj, xy, kind } of this.items) {
+      const dx = xy[0] - east, dz = xy[1] - south;
+      const distance = Math.hypot(dx, dz);
+      obj.visible = distance < 8500;
+      if (!obj.visible) continue;
+      if (nearby && ['clock', 'smith', 'tower', 'wheel', 'market', 'needle'].includes(kind)) {
+        const { position, scale, userData } = this.district;
+        const [cx, cz] = userData.origin;
+        const dx = xy[0] - cx, dz = xy[1] - cz;
+        const k = kind === 'clock' ? scale.x : Math.min(scale.x, .23 / (1 + Math.hypot(dx, dz) / 2000));
+        obj.position.set(position.x + cx * scale.x + dx * k, position.y, position.z + cz * scale.z + dz * k);
+        obj.scale.setScalar(k);
+        continue;
+      }
+      // Compress range and size together: bearings and angular sizes survive
+      // both the reduced running distance and the renderer's far plane.
+      const scale = .225 / (1 + distance / 2550);
+      obj.position.set(x + dx * scale, -1.2, z + dz * scale);
+      obj.scale.setScalar(scale);
+    }
+  }
+}

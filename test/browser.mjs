@@ -1,0 +1,198 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+
+const url = pathToFileURL(resolve(process.argv[2] || 'dist/Link-Driver.html')).href;
+const browser = await chromium.launch({ channel: 'chrome' });
+const errors = [];
+
+async function play(mobile) {
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 768 };
+  const page = await browser.newPage({ viewport, hasTouch: mobile, isMobile: mobile });
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => { if (/^https?:/.test(r.url())) errors.push(r.url()); });
+  page.on('console', m => {
+    if (m.type() === 'error' || m.text().includes('INVALID_OPERATION')) errors.push(m.text().slice(0, 200));
+  });
+  const click = selector => mobile ? page.tap(selector) : page.click(selector);
+  const get = selector => page.locator(selector).textContent();
+  const screenshot = async file => {
+    if (!process.env.CAPTURE) return;
+    await page.screenshot({ path: resolve('dist', `${mobile ? 'mobile' : 'wide'}-${file}.png`) });
+  };
+  await page.goto(url);
+  await page.waitForFunction(() => document.querySelector('#views button') && document.querySelector('#notice').hidden);
+  assert.ok(!await page.isChecked('#training'));
+  await screenshot('home');
+  if (mobile) await click('[data-line="2"]');
+  const north = 'Lynnwood City Center', far = mobile ? 'Downtown Redmond' : 'Federal Way Downtown';
+  for (const [end, start, destination] of [['other', far, north], ['north', north, far]]) {
+    const button = `[data-terminal="${end}"]`;
+    assert.equal(await get(button), start);
+    await click(button);
+    assert.equal(await page.getAttribute(button, 'aria-pressed'), 'true');
+    await click('#start');
+    assert.equal(await get('#station'), start);
+    assert.ok(await page.isHidden('#setting'));
+    await click('#view-button');
+    await click('#views button:nth-child(2)');
+    await screenshot(`elevated-${end}`);
+    await click('#stations');
+    assert.equal(await get('#direction'), `To ${destination}`);
+    assert.ok((await get('#stop-list button:last-child')).startsWith(destination));
+    await click('#map-done');
+    await click('#pause-btn');
+    await click('#pause-panel [data-home]');
+  }
+  await click('#map-button');
+  assert.equal(await page.locator('#stop-list button').count(), mobile ? 26 : 27);
+  assert.equal(await page.locator('#stop-list .underground').count(), mobile ? 8 : 9);
+  assert.doesNotMatch(await page.innerText('#stop-list'), /Elevated|At grade|Underground|Open cut/i);
+  await screenshot('route');
+  await click('#downtown');
+  await screenshot('city');
+  await click('#stop-list button:last-child');
+  assert.ok((await get('#stop-list button:first-child')).includes(mobile ? 'Downtown Redmond' : 'Federal Way Downtown'));
+  assert.equal(await page.getAttribute('[data-terminal="other"]', 'aria-pressed'), 'true');
+  await click('#reverse');
+  const station = mobile ? 'Bellevue Downtown' : 'Beacon Hill';
+  const stop = page.locator('#stop-list button').filter({ hasText: station });
+  if (mobile) await stop.tap();
+  else await stop.click();
+  await screenshot('station-map');
+  await click('#map-done');
+  assert.equal(await get('#map-origin'), station);
+  assert.equal(await page.locator('[data-terminal][aria-pressed=true]').count(), 0);
+  await click('#start');
+  assert.equal(await get('#station'), station);
+  assert.ok(await page.isHidden('#setting'));
+  await screenshot('platform');
+  await click('#door');
+  await page.waitForFunction(() => Number(document.querySelector('#onboard').textContent) > 3);
+  assert.ok(await page.isVisible('#door-monitor'));
+  await screenshot('transfer');
+  await click('#view-button');
+  await click('#views button:nth-child(3)');
+  assert.equal(await get('#view-name'), 'Passenger');
+  await page.waitForFunction(() => document.querySelector('#door').textContent.includes('Close'));
+  assert.equal(await get('#onboard'), '16');
+  await screenshot('riders');
+  await click('#door');
+  await page.waitForFunction(() => document.querySelector('#points').textContent === '110');
+  assert.deepEqual(await page.locator('#views button').allTextContents(), ['Cab1', 'Chase2', 'Passenger3', 'Orbit4']);
+  for (const [code, name] of [['2', 'Chase'], ['4', 'Orbit'], ['5', 'Orbit'], ['c', 'Cab']]) {
+    await page.keyboard.press(code);
+    assert.equal(await get('#view-name'), name);
+    await screenshot(name);
+  }
+  assert.equal(await page.locator('.controller button').count(), 2);
+  const session = mobile ? await page.context().newCDPSession(page) : null;
+  async function pedal(name, down) {
+    if (!mobile) {
+      const key = name === 'power' ? 'Space' : 'Backspace';
+      return down ? page.keyboard.down(key) : page.keyboard.up(key);
+    }
+    const { x, y, width, height } = await page.locator(`#${name}-btn`).boundingBox();
+    await session.send('Input.dispatchTouchEvent', {
+      type: down ? 'touchStart' : 'touchEnd',
+      touchPoints: down ? [{ x: x + width / 2, y: y + height / 2 }] : []
+    });
+  }
+  await pedal('power', true);
+  await page.waitForFunction(() => parseInt(document.querySelector('#power-btn .percent').textContent) > 20);
+  assert.equal(await get('#traction'), 'Power');
+  await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 18);
+  assert.equal(await get('#power-btn .percent'), '100%');
+  await pedal('power', false);
+  await page.waitForFunction(() => document.querySelector('#traction').textContent === 'Coast');
+  await pedal('brake', true);
+  await page.waitForFunction(() => parseInt(document.querySelector('#brake-btn .percent').textContent) >= 15);
+  await pedal('brake', false);
+  await page.waitForFunction(() => document.querySelector('#traction').textContent === 'Coast');
+  assert.equal(await get('#points'), '110');
+  assert.equal(await get('#brake-btn .percent'), '0%');
+  await pedal('brake', true);
+  await page.waitForSelector('#brake-btn.risk');
+  await screenshot('braking');
+  await page.waitForFunction(() => document.querySelector('#points').textContent === '105');
+  await screenshot('jolt');
+  await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
+  await pedal('brake', false);
+  assert.equal(await get('#points'), '105');
+  assert.equal(page.url(), url);
+  await click('#pause-btn');
+  assert.ok(await page.isVisible('#pause-panel'));
+  await click('#pause-panel [data-home]');
+  assert.ok(await page.isVisible('#start'));
+  await click('#training');
+  await click('[data-terminal="other"]');
+  await screenshot('training-menu');
+  await click('#start');
+  assert.equal(await get('#station'), far);
+  assert.ok(await page.isVisible('#training-badge'));
+  assert.ok(await page.isHidden('#points'));
+  assert.ok(await page.isHidden('#onboard'));
+  assert.ok(await page.isEnabled('#power-btn'));
+  await screenshot('training');
+  await pedal('power', true);
+  await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 2);
+  await pedal('power', false);
+  assert.notEqual(await get('#station'), far);
+  await click('#stations');
+  assert.doesNotMatch(await page.innerText('#map-panel'), /served|missed|\+10/i);
+  await click('#map-done');
+  await click('#pause-btn');
+  assert.doesNotMatch(await get('#pause-note'), /points/i);
+  await click('#pause-panel [data-home]');
+  await click('#training');
+  await click('#start');
+  assert.ok(await page.isVisible('#points'));
+  assert.equal(await get('#points'), '100');
+  assert.ok(await page.isVisible('#onboard'));
+  assert.ok(await page.isDisabled('#power-btn'));
+  // The fixed stadium district is streamed in only near these stations.
+  await click('#pause-btn');
+  await click('#pause-panel [data-home]');
+  await click('#map-button');
+  const district = mobile ? 'Judkins Park' : 'Stadium';
+  const start = page.locator('#stop-list button').filter({ hasText: district });
+  if (mobile) await start.tap();
+  else await start.click();
+  await click('#map-done');
+  await click('#start');
+  assert.equal(await get('#station'), district);
+  await click('#view-button');
+  await click('#views button:nth-child(4)');
+  await page.waitForFunction(() => document.querySelector('#view-name').textContent === 'Orbit');
+  await screenshot('stadium-district');
+  await click('#pause-btn');
+  await click('#pause-panel [data-home]');
+  if (mobile) await click('[data-line="1"]');
+  await click(`[data-terminal="${mobile ? 'other' : 'north'}"]`);
+  await click('#map-button');
+  const airport = page.locator('#stop-list button').filter({ hasText: 'SeaTac/Airport' });
+  if (mobile) await airport.tap();
+  else await airport.click();
+  await screenshot('airport-map');
+  await click('#map-done');
+  await click('#start');
+  assert.equal(await get('#station'), 'SeaTac/Airport');
+  await page.keyboard.press('4');
+  await page.waitForFunction(() => document.querySelector('#view-name').textContent === 'Orbit');
+  await click('#door');
+  await page.waitForFunction(() => Number(document.querySelector('#onboard').textContent) > 0);
+  await screenshot('airport');
+  assert.ok(await page.isHidden('#notice'));
+  assert.equal(await page.evaluate(() => document.querySelector('#scene').getContext('webgl2').getError()), 0);
+  await page.close();
+}
+
+try {
+  await play(false);
+  await play(true);
+  assert.deepEqual(errors.slice(0, 3), []);
+  console.log('Desktop and mobile journeys passed with no network requests.');
+} finally {
+  await browser.close();
+}

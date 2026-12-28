@@ -1,0 +1,28 @@
+import { build } from 'esbuild';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const output = process.argv[2] ?? 'dist';
+const read = file => readFile(file, 'utf8');
+const font = async file => (await readFile(`node_modules/${file}`)).toString('base64');
+const [html, css, code, ui, display, licenses] = await Promise.all([
+  read('src/index.html'), read('src/style.css'),
+  build({ entryPoints: ['src/app.js'], bundle: true, minify: true, write: false, loader: { '.webp': 'dataurl' },
+    format: 'iife', target: 'es2020', legalComments: 'none' }),
+  font('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
+  font('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2'),
+  Promise.all(['three', '@fontsource-variable/inter', '@fontsource/barlow-condensed'].map(
+    async name => `${name}\n${await read(`node_modules/${name}/LICENSE`)}`
+  ))
+]);
+const page = html.replace('<!-- style -->', () =>
+  `<style>${css.replace('INTER_DATA', ui).replace('BARLOW_DATA', display)}</style>`)
+  .replace('<!-- bundle -->', () => `<script>${code.outputFiles[0].text}</script>`)
+  .replace('<!-- licenses -->', () => `<!--\n${licenses.join('\n\n').replaceAll('-->', '-- >')}\n-->`);
+const site = join(output, 'site');
+await mkdir(site, { recursive: true });
+await Promise.all([
+  writeFile(join(output, 'Link-Driver.html'), page),
+  writeFile(join(site, 'index.html'), page)
+]);
+console.log(`Built Link-Driver.html and site/index.html (${Math.round(Buffer.byteLength(page) / 1024)} KiB each)`);

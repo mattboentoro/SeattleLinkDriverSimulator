@@ -1,0 +1,673 @@
+import * as T from 'three';
+import { PI, Parts, faces, group, panel, random, texture } from './gfx.js';
+import { landmarks, stadiumDistrict } from './geography.js';
+import { MID, STREET_Y, downtownFreeway } from './roads.js';
+import { Buildings, parkedBus, tree } from './scenery.js';
+
+const white = 0xf5f7f6, navy = 0x123660, steel = 0x273b40, brick = 0xb7725d;
+const concrete = 0xbcb7ab, shadow = 0x1c2b32;
+
+function letters(text, color = '#ffffff') {
+  const map = texture(768, 112, (c, w, h) => {
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = 'bold 88px Arial';
+    c.strokeStyle = '#242d3d';
+    c.lineWidth = 11;
+    c.strokeText(text, w / 2, h * .54, w - 20);
+    c.strokeStyle = 'white';
+    c.lineWidth = 4;
+    c.strokeText(text, w / 2, h * .54, w - 20);
+    c.fillStyle = color;
+    c.fillText(text, w / 2, h * .54, w - 20);
+  });
+  return new T.MeshBasicMaterial({ map, alphaTest: .31 });
+}
+
+// Each pair of edge vertices carries the texture around the roof or facade.
+function ribbon(root, sections, material) {
+  const positions = [], uv = [], indices = [];
+  for (const [i, [a, b]] of sections.entries()) {
+    const u = i / (sections.length - 1), j = i * 2;
+    positions.push(...a, ...b);
+    uv.push(u, 0, u, 1);
+    if (i) indices.push(j - 2, j - 1, j, j, j - 1, j + 1);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  root.add(new T.Mesh(geo, material));
+}
+
+function wingMaterial() {
+  const map = texture(1024, 384, (c, w, h) => {
+    c.fillStyle = '#164585';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#4391c650';
+    for (let i = 0; i < w; i += 12) c.fillRect(i, 0, 1.5, h);
+    c.fillStyle = 'white';
+    c.textAlign = 'center';
+    c.font = 'bold 116px Arial';
+    c.fillText('L U M E N', w / 2, 186);
+    c.font = 'bold 63px Arial';
+    c.fillText('F I E L D', w / 2, 259);
+  });
+  return new T.MeshLambertMaterial({ map, side: T.DoubleSide });
+}
+
+function curtainWall() {
+  const map = texture(1536, 192, (c, w, h) => {
+    const r = random(55), tint = c.createLinearGradient(0, 0, 0, h);
+    for (const [y, color] of [[0, '#243b48'], [.26, '#487689'], [.62, '#62878c'], [1, '#253a42']])
+      tint.addColorStop(y, color);
+    c.fillStyle = tint;
+    c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      c.fillStyle = r() < .5 ? '#bce6dc29' : '#091e3130';
+      c.fillRect(x, 0, 16, h);
+      c.fillStyle = '#c2d1c8';
+      c.fillRect(x, 0, x % 64 ? 1.1 : 2.4, h);
+    }
+    for (const y of [4, 57, 131, 187]) c.fillRect(0, y, w, 3);
+  });
+  return new T.MeshBasicMaterial({ map, side: T.DoubleSide });
+}
+
+function field(root, baseball) {
+  const map = texture(768, 768, (c, w) => {
+    for (let i = 0; i < 16; i++) {
+      c.fillStyle = i % 2 ? '#39814e' : '#428e58';
+      c.fillRect(0, i * 48, w, 48);
+    }
+    if (baseball) {
+      c.fillStyle = '#b36d48';
+      c.beginPath();
+      c.moveTo(219, 564);
+      c.arc(219, 564, 225, -PI / 2, 0);
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#35834e';
+      c.fillRect(231, 439, 112, 112);
+      c.fillStyle = '#c87c55';
+      c.beginPath();
+      c.arc(287, 495, 20, 0, PI * 2);
+      c.fill();
+      c.fillStyle = 'white';
+      c.fillRect(217, 81, 4, 503);
+      c.fillRect(195, 562, 500, 4);
+      for (const x of [219, 355]) for (const y of [427, 564]) c.fillRect(x - 4, y - 4, 8, 8);
+    } else {
+      c.fillStyle = '#173953';
+      for (const y of [58, 650]) c.fillRect(240, y, 289, 55);
+      c.fillStyle = 'white';
+      for (const x of [236, 529]) c.fillRect(x, 58, 4, 652);
+      for (let i = 0; i <= 100; i++) {
+        const y = 114 + i * 5.4;
+        if (i % 5 === 0) c.fillRect(240, y, 289, 2);
+        for (const x of [353, 409]) c.fillRect(x, y, 6, 1.4);
+      }
+    }
+  });
+  const size = baseball ? 158 : 132;
+  panel(root, new T.MeshBasicMaterial({ map }), 0, 4.72, 0, size, size, 0, -PI / 2);
+}
+
+function seating(root, baseball) {
+  const vertices = [], colors = [];
+  const span = (a, b, c, d, color) => {
+    vertices.push(...a, ...b, ...c, ...a, ...c, ...d);
+    colors.push(color, color);
+  };
+  const tiers = baseball ? [0x1b4546, 0x335658] : [0x1e4161, 0x345879];
+  const edge = (j, row, y) => {
+    const a = j * PI / 24;
+    const corner = v => Math.sign(v) * Math.abs(v) ** (baseball ? .81 : .54);
+    return [(baseball ? 67 + 1.19 * row : 35 + 2.16 * row) * corner(Math.cos(a)),
+      y, (baseball ? 64 + row : 65 + 1.27 * row) * corner(Math.sin(a))];
+  };
+  for (let i = 0; i < 48; i++) {
+    const angle = (i + .5) * PI / 24;
+    const upper = baseball ? Math.cos(angle) < -.28 || Math.sin(angle) > .48 : Math.sin(angle) > -.81;
+    for (let row = 0; row < (upper ? 26 : 10); row++) {
+      const y = 4.9 + row * 1.1 + (row > 10 ? 2.4 : 0);
+      const next = row === 10 ? y + 3.5 : y + 1.1;
+      const c = row === 10 || row === 18 ? 0xa7b2b7 : tiers[row % 2];
+      span(edge(i, row, y), edge(i + 1, row, y), edge(i + 1, row + 1, next), edge(i, row + 1, next), c);
+    }
+    const h = upper ? 35.9 : 15.9, row = upper ? 26 : 10;
+    span(edge(i, row, h), edge(i + 1, row, h), edge(i + 1, row, 0), edge(i, row, 0), shadow);
+  }
+  faces(root, vertices, colors);
+}
+
+function lumenField(root) {
+  const b = new Parts(root), roof = wingMaterial(), wall = curtainWall(), sign = letters('LUMEN FIELD');
+  b.box(0, 2, 0, 169, 5, 190, 0x706a61);
+  field(root, false);
+  seating(root, false);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      b.box(side * 56, 20, end * 109, 12, 40, 12, brick);
+      b.box(side * 56, 40, end * 109, 14, 3.4, 14, concrete);
+      b.box(side * 56, 48, end * 109, 4.3, 14, 4.3, brick);
+      b.box(side * 56, 55, end * 109, 5.4, 1.2, 5.4, white);
+      b.box(side * 74, 15, end * 85, 20, 30, 33, shadow, 0, end * side * .55);
+      for (let i = 0; i < 6; i++) {
+        const x = 65 + i * 5.65, z = end * (106 - i * 4.45);
+        b.box(side * x, 16, z, 4.2, 32, 3.9, brick, 0, side * end * .54);
+        for (let y = 4; y < 33; y += 6.8)
+          b.box(side * x, y, z, 8.4, 1.42, 5.1, 0xc38771, 0, side * end * .64);
+      }
+    }
+    // The roof is a pair of crescent-shaped blue wings with a white
+    // bowstring truss along each inner edge, not a full-width dome.
+    const wing = [], glazing = [];
+    const section = i => {
+      const t = i / 14 - 1, rise = 1 - t * t, z = t * 110;
+      const x = side * (56 + 58 * Math.sqrt(rise));
+      const post = side * (54 + 51 * Math.sqrt(rise));
+      return {
+        top: [side * 55, 41 + 38 * rise, z],
+        inner: [side * 55, 41 + 17 * rise, z],
+        outer: [x, 41 + 10 * rise, z],
+        frame: [post, 32, z], base: [post, 0, z]
+      };
+    };
+    for (let i = 0; i <= 28; i++) {
+      const s = section(i);
+      wing.push([s.outer, s.inner]);
+      if (i >= 5 && i <= 23) {
+        const x = s.frame[0] + side * 3.15;
+        glazing.push([[x, 18, s.frame[2]], [x, 31.6, s.frame[2]]]);
+      }
+    }
+    ribbon(root, side > 0 ? wing.reverse() : wing, roof);
+    ribbon(root, glazing, wall);
+    for (let i = 0; i < 28; i++) {
+      const a = section(i), c = section(i + 1);
+      b.beam(a.top, c.top, 3, 2.9, white);
+      b.beam(a.inner, c.inner, 2.3, 2, white);
+      b.beam(a.outer, c.outer, 1.5, 2.8, 0x102d51);
+      if (i % 2 === 0) b.beam(a.top, a.inner, 1, 1.05, white);
+      b.beam(i % 2 ? a.top : a.inner, i % 2 ? c.inner : c.top, 1.12, .97, white);
+      b.beam(a.inner, a.outer, .72, 1.3, concrete);
+      b.beam(a.outer, a.frame, .86, .88, white);
+      b.beam(a.outer, c.frame, .72, .72, white);
+      b.beam(a.frame, c.outer, .72, .72, white);
+      b.beam(a.frame, a.base, 2.6, 2.5, i % 3 ? concrete : brick);
+      const band = (y, width, height, color) =>
+        b.beam([a.frame[0], y, a.frame[2]], [c.frame[0], y, c.frame[2]], width, height, color);
+      band(4.3, 3.3, 8.6, 0x958573);
+      band(9, 5, .88, 0xd8d1bb);
+      band(17.6, 6.8, 1.8, 0xcabda9);
+      band(24.6, 3.4, 12, i < 5 || i >= 23 ? brick : shadow);
+      band(32, 7, 1.3, 0xc5c6b9);
+      if (i > 3 && i < 25) b.beam([a.frame[0] - 5 * side, 10, a.frame[2]],
+        [c.frame[0] - 5 * side, 10, c.frame[2]], 6, 11, shadow);
+    }
+    for (const z of [-43, 43]) {
+      b.box(side * 106, 24, z, 6, 5, 13, shadow);
+      b.box(side * 106, 27, z, 7, 1, 14, concrete);
+    }
+    panel(root, sign, side * 109, 25, 0, 58, 8.8, side * PI / 2);
+  }
+  for (let i = 0; i < 17; i++)
+    b.box(0, 9 + i * 1.65, -70 - 2.15 * i, 60 - 2 * i, 1.7, 2.28, i % 2 ? 0x526371 : 0x293856);
+  b.box(0, 26, -110, 13, 52, 13, brick);
+  b.box(0, 42, -110, 37, 20, 9, navy);
+  b.box(0, 52, -110, 38, 1.8, 10, white);
+  b.box(0, 28, 102, 61, 14, 8, 0x263d52);
+  for (const k of [-1, 1]) b.box(k * 27, 14, 103, 4.8, 28, 5.6, steel);
+  b.finish();
+}
+
+function ballpark(root) {
+  const b = new Parts(root);
+  b.box(0, 2, 0, 184, 5, 177, 0x665f52);
+  field(root, true);
+  seating(root, true);
+  for (const dir of [-1, 1]) {
+    const end = dir > 0 ? 144 : 173;
+    b.box(-7, 14, dir * 95, 184, 28, 7, 0x96533f);
+    for (let x = -90; x < 85; x += 9) {
+      for (const y of [6, 15, 23]) b.box(x, y, dir * 99, 6.45, 5.4, 1.1, 0x283d43);
+      b.box(x, 28, dir * 99, 9.1, 1.6, 2.5, concrete);
+    }
+    b.box((end - 98) / 2, 43.5, dir * 100, end + 98, 3.1, 4.8, steel);
+    b.box((end - 98) / 2, 45.5, dir * 100, end + 98, .8, 5.2, 0x919ca1);
+    for (let x = -94; x < 90; x += 18) {
+      b.box(x, 35, dir * 100, 1.9, 17, 2.8, steel);
+      b.beam([x, 28, dir * 100], [x + 18, 42, dir * 100], 1.3, .96, steel);
+    }
+  }
+  b.box(-100, 16, 0, 10, 32, 182, brick);
+  b.cyl(-96, 18, 87, 17, 36, 0x9b5847);
+  b.cyl(-96, 36, 87, 18, 1.7, concrete);
+  b.box(-18, 30, -83, 65, 22, 5, 0x142b36);
+  b.box(-18, 42, -83, 67, 2.7, 6, steel);
+  for (const [x, z] of [[-34, -60], [63, 38]]) b.cyl(x, 28, z, .68, 47, 0xffc748);
+  for (let i = -4; i <= 4; i++) {
+    const z = i * 17;
+    b.box(86, 10, z, 2.3, 20, 2.3, steel);
+    for (const y of [5, 11, 17]) {
+      b.box(82, y, z, 13, 1.15, 17.04, 0x616561);
+      b.box(89, y + 1.36, z, .67, .74, 17.08, 0x365550);
+      if (i % 3 === 0) b.beam([89, y - 5.4, z - 7], [89, y, z + 7], 2.5, .81, concrete);
+    }
+  }
+  b.finish();
+  const roof = group(root);
+  roof.position.set(117, 0, 0);
+  roof.rotation.y = -.14;
+  retractableRoof(roof);
+}
+
+function retractableRoof(root) {
+  const b = new Parts(root);
+  const arc = (x, i, lift = 0) => {
+    const t = i / 16 - 1;
+    return [x, 46 + 20 * (1 - t * t) + lift, t * 101];
+  };
+  // Two smaller panels tuck under the middle span over the railway.
+  for (let i = 0; i < 32; i++) {
+    for (const [x, w, y, color] of [[-6, 88, 0, 0xb9bfc1], [-27, 49, -5, 0x828787], [19, 50, -5, 0x767f82]])
+      b.beam(arc(x, i, y), arc(x, i + 1, y), w, 1.25, color);
+    for (const x of [-49, -19, 10, 39]) {
+      const top = j => arc(x, j, 3 + 10 * (1 - (j / 16 - 1) ** 2));
+      b.beam(arc(x, i), arc(x, i + 1), 1.24, 1.34, steel);
+      b.beam(top(i), top(i + 1), 1.08, 1.12, steel);
+      b.beam(arc(x, i), top(i + 1), .72, .72, steel);
+      b.beam(top(i), arc(x, i + 1), .72, .72, steel);
+      b.beam(arc(x, i, -8), arc(x, i + 1, -8), 1.1, 1.2, steel);
+      b.beam(arc(x, i, i % 2 ? 0 : -8), arc(x, i + 1, i % 2 ? -8 : 0), .93, .93, steel);
+    }
+    b.beam(arc(44, i, -7), arc(44, i + 1, -7), 1, 9.5, i % 2 ? 0xa6a399 : 0xb4afa3);
+    b.beam(arc(44, i, -12), arc(44, i + 1, -12), 1.5, 1.38, steel);
+    b.beam(arc(44, i, -2.1), arc(44, i + 1, -2.1), 1.36, .88, steel);
+    b.box(...arc(0, i, -9), 88, .85, 1.1, steel);
+  }
+  for (const dir of [-1, 1]) {
+    for (const x of [-46, -18, 9, 36]) {
+      b.box(x, 22.8, dir * 98, 2.94, 45.6, 3.32, steel);
+      for (const y of [0, 15, 30]) {
+        b.box(x, y + 14.5, dir * 87, 2, 1.7, 23, steel);
+        b.beam([x, y, dir * 98], [x, y + 15, dir * 75], 1.3, 1.3, steel);
+        b.beam([x, y + 15, dir * 98], [x, y, dir * 75], 1.3, 1.3, steel);
+      }
+      b.box(x, 22.8, dir * 75, 2.32, 45.6, 2.32, steel);
+      b.box(x, 45, dir * 97, 10, 4.7, 7, 0x455558);
+      b.beam([x, 31, dir * 75], [x, 48, dir * 49], 1.6, 1.8, steel);
+    }
+  }
+  panel(root, letters('T-MOBILE PARK', '#e64a8e'), 45.2, 59.3, 0, 74, 10.2, PI / 2);
+  b.finish();
+}
+
+function yard(root) {
+  const b = new Parts(root);
+  b.box(-1142, -20.6, 1130, 848, 40, 2320, 0x888e8c);
+  b.box(-927, 11, 751, 96, 22, 159, 0xc2b9a6);
+  b.box(-927, 22, 751, 100, 3, 160, 0xe3dfd6);
+  for (let z = 690; z < 820; z += 21) b.box(-924, 23.8, z, 78, .97, 5.6, 0xbfc5c5);
+  b.transform = new T.Matrix4().makeRotationY(-.16).setPosition(-834, 0, 744);
+  garage(b, 0, 0, 68, 155, 8, 3.13, 0xd2c8ac);
+  for (const k of [-1, 1]) {
+    b.box(30, 13.6, k * 67, 11, 27.2, 15, 0xc1b699);
+    b.box(35.7, 14, k * 67, .6, 26, 6, 0x54636c);
+    b.box(30, 27.4, k * 67, 12, .8, 16, 0xe1dbc3);
+  }
+  b.transform = null;
+  const rail = stadiumDistrict.railway;
+  for (let i = 1; i < rail.length; i++) {
+    const [x, z] = rail[i - 1], [u, v] = rail[i];
+    b.beam([x, .35, z], [u, .35, v], 58, .6, 0x73695e);
+    for (let track = -2; track <= 2; track++) {
+      const dx = 9.2 * track;
+      b.beam([x + dx, .78, z], [u + dx, .78, v], 6.3, .34, 0x47403b);
+      for (const k of [-1.58, 1.58]) b.beam([x + dx + k, 1, z], [u + dx + k, 1, v], .63, .36, 0xc8c7bd);
+    }
+  }
+  // South Royal Brougham Way separates the event center and the ballpark.
+  b.box(-941, 3.5, 844, 389, 1.9, 17, 0x6b7379);
+  for (const z of [836, 852]) b.box(-941, 4.91, z, 389, 1.54, .86, concrete);
+  for (let i = 0; i < 6; i++) {
+    b.box(-738, 3.52, 283 + 34 * i, 5.2, 5.4, 32, 0xbcc6ca);
+    b.box(-735.25, 4, 283 + 34 * i, .32, 1.9, 31, navy);
+  }
+  // Coach yard immediately south of the open roof.
+  for (let i = 0; i < 4; i++) {
+    const x = -837 - i * 8;
+    b.box(x, .24, 1324, 7.8, .79, 439, 0x6c665e);
+    for (const k of [-1, 1]) b.box(x + 1.42 * k, .72, 1324, .36, .21, 439, 0xc3bfb1);
+    for (let j = 0; j < 7; j++) {
+      const z = 1152 + i * 29 + j * 32;
+      b.box(x, 2.9, z, 4.16, 4.2, 30.8, 0xbdc2be);
+      b.box(x, 5.21, z, 3.36, .56, 30.5, 0xe7e6e2);
+      b.box(x, 3.34, z, 4.27, 1.46, 28, 0x284259);
+    }
+  }
+  for (let z = 879; z < 1240; z += 47) {
+    b.cyl(-739, 6, z, .19, 12, steel);
+    b.box(-739, 12, z, 5, .5, .68, concrete);
+    for (const k of [-1, 1]) b.box(-739 + 2 * k, 11.64, z, 1.6, .46, .82, white);
+  }
+  b.finish();
+}
+
+function garage(b, x, z, w, d, levels, step, color) {
+  const h = step * levels;
+  b.box(x, h / 2, z, w - 4, h, d - 3, 0x353a41);
+  for (let i = 0; i <= levels; i++) {
+    b.box(x, .44 + step * i, z, w, 1.1, d, color);
+    b.box(x, 1.15 + step * i, z, w + .36, .33, d + .4, 0xe1dacf);
+  }
+  const bays = Math.round(d / 13), posts = Math.round(w / 10);
+  for (const k of [-1, 1]) {
+    for (let i = 0; i <= bays; i++)
+      b.box(x + k * w / 2, h / 2, z + d * (i / bays - .5), 1.66, h + 4.7, 1.53, color);
+    for (let i = 1; i < posts; i++)
+      b.box(x + w * (i / posts - .5), h / 2, z + k * d / 2, 1.6, h + 4.6, 1.48, color);
+    b.box(x + k * (w / 2 - .55), h + 1.84, z, .59, 1, d, color);
+    b.box(x, h + 1.84, z + k * (d / 2 - .55), w, 1, .59, color);
+  }
+  b.box(x, h + 1.28, z, w - 2.1, .22, d - 2.1, 0x878684);
+}
+
+// Both lines see the same west-facing screens and fenced staff crossing.
+// The 1 Line needs a longer span to clear the full-size tracks and wires.
+export function metroGarage(b, x, z, w, d, step, crossing, stairs) {
+  garage(b, x, z, w, d, 5, step, 0xb9b6aa);
+  const face = x - w / 2, top = 5 * step + 2.35;
+  for (const [a, end] of [[z - d / 2 + 2, crossing - 2], [crossing + 2, z + d / 2 - 2]]) {
+    for (let y = step + 1; y < top; y += .38)
+      b.box(face - .9, y, (a + end) / 2, .12, .24, end - a, 0xa49f91);
+    for (let i = a; i <= end; i += 2.7)
+      b.box(face - 1, (top + step) / 2, i, .15, top - step, .12, 0xd0c9bc);
+  }
+  const y = 3 * step + 1, center = (face + stairs) / 2, span = face - stairs + 2;
+  b.box(center, y - .44, crossing, span, .82, 2.56, concrete);
+  b.box(center, y - .92, crossing, span, .24, 1.88, steel);
+  for (const k of [-1, 1]) {
+    const edge = crossing + 1.18 * k;
+    for (let i = stairs - 1; i <= face; i += 1.36) b.box(i, y + 1, edge, .057, 2.1, .055, steel);
+    for (const h of [.37, 1, 1.96]) b.box(center, y + h, edge, span, .055, .055, steel);
+    for (let i = stairs + 3; i < face; i += 4.08) b.cyl(i, y + 1.2, edge, .28, .068, 0xc65045, PI / 2);
+    const side = stairs + 1.02 * k;
+    b.cyl(side, (y - 1) / 2, crossing, .34, y - .8, concrete);
+    b.beam([side, y - .29, crossing + 1], [side, -.29, crossing + 19], .22, .49, steel);
+    b.beam([side, y + 1, crossing + 1], [side, 1, crossing + 19], .09, .09, steel);
+    for (let i = 0; i <= 8; i++) b.box(side, y * (1 - i / 8) + .42, crossing + 1 + 2.25 * i, .076, 1.21, .074, steel);
+  }
+  for (let i = 0; i < 48; i++)
+    b.box(stairs, y * (47.5 - i) / 48, crossing + 1.19 + i * .375, 2.1, y / 48 + .07, .42, concrete);
+}
+
+function marinersGarage(b, x, z, w, d, levels) {
+  garage(b, x, z, w, d, levels, 3.6, 0xb5b0aa);
+  for (let i = 0; i < levels; i++) {
+    const a = i % 2 ? 1111 : 1124, end = i % 2 ? 1124 : 1111;
+    b.beam([-906, i * 3.6, a], [-906, (i + 1) * 3.6, end], 3.2, .65, concrete);
+    b.box(-906, i * 3.6, a, 4.1, .6, 3.2, concrete);
+  }
+  for (const end of [1110, 1126]) b.box(-904, 9, end, 1.24, 19, 1.24, steel);
+  b.box(-970, 11, 1117, 11, 22, 14, 0x435864);
+  b.box(-970, 22, 1117, 13, .94, 15, steel);
+  for (const y of [11.4, 15, 18.6, 19.5]) b.box(-972, y, 1086, 7.2, .76, 52, steel);
+  for (const k of [-1, 1]) {
+    const x = -972 + k * 3.4;
+    for (let i = 0; i < 8; i++) {
+      const a = 1060 + 6.5 * i;
+      b.box(x, 15.28, a, .55, 8.16, .55, steel);
+      b.beam([x, 11.4, a], [x, 18.6, a + 6.5], .46, .48, steel);
+      b.beam([x, 18.6, a], [x, 11.4, a + 6.5], .46, .48, steel);
+    }
+  }
+}
+
+function districtBlock(b, rng, x, z, w, d, n, type) {
+  if (type === 'garage') return marinersGarage(b, x, z, w, d, n);
+  const glass = type === 'glass' || n > 9, shed = type === 'shed';
+  const h = n * (glass ? 3.86 : 3.6) + (shed ? 2 : 0);
+  const color = glass ? 0x57737c : type === 'hotel' || type === 'brick' ? 0x985947 :
+    type === 'office' ? 0xa8b7bf : shed ? [0x9ba7a6, 0xb1a28e, 0xa9b2b8][Math.floor(rng() * 3)] :
+    [0xb48465, 0x8e5240, 0xc6ac94, 0x875b46][Math.floor(rng() * 4)];
+  b.box(x, h / 2 - .35, z, w, h + .7, d, color);
+  if (shed) {
+    for (let i = 8; i <= d - 5; i += 16) {
+      b.box(x, h + .5, z - d / 2 + i, w * .62, .65, 2.4, 0x749399);
+      for (const k of [-1, 1]) {
+        const edge = x + k * w * .5, door = z - d / 2 + i;
+        b.box(edge, 2.4, door, .63, 4.8, 9.1, 0x404f56);
+        b.box(edge + .34 * k, 2.19, door, .18, 4.38, 8.3, 0x849299);
+        b.box(edge + .47 * k, 3.16, door, .15, .65, 7.65, steel);
+      }
+    }
+    b.box(x, h - 1.88, z, w + .86, 1.12, d + .86, 0x586b70);
+  } else {
+    const pitch = h / n;
+    for (let i = 0; i < n; i++) b.box(x, pitch * (i + .5), z, w + .44, pitch * (glass ? .84 : .58), d + .42,
+      glass ? 0x386275 : type === 'hotel' ? 0x9fb6c0 : 0x334550);
+    for (let u = 0; u < d; u += 5.7) b.box(x, h / 2, z + u - d / 2, w + .91, h, glass ? .32 : 1.47, color);
+    for (let u = 0; u < w; u += 6) b.box(x + u - w / 2, h / 2, z, glass ? .32 : 1.46, h, d + .87, color);
+    b.box(x, 3.57, z, w + 1.72, .6, d + 1.93, 0x626661);
+    b.box(x - .21 * w, h + 2.2, z, w * .24, 3.8, d * .26, 0x79858b);
+    if (type === 'office') {
+      b.box(x, .64, z, w + 1.17, 1.32, d + 1.05, 0x697886);
+      b.box(x, h - .27, z, w + 2, .65, d + 2, concrete);
+    }
+    if (type === 'hotel') {
+      b.box(x + 5, h + 1.02, z, 10, 1, 21, 0xdbddcf);
+      b.box(x + 5, h + 1.57, z, 8, .14, 19, 0x4bb9cc);
+    }
+  }
+  b.box(x, h, z, w + 1.4, .67, d + 1.4, glass ? steel : 0xddd7c7);
+  b.box(x, h + .4, z, w - 1.35, .25, d - 1.4, shed ? 0xb7c2c4 : 0x8e9796);
+}
+
+// The same street-side blocks seen from East Link, in geographic meters
+// instead of the larger playable 1 Line platform scale.
+function stadiumFrontage(root, b, lots, route, rng) {
+  const roadX = (downtownFreeway(route)[0] - root.position.x) / root.scale.x;
+  for (const [x, z, w, d, n] of stadiumDistrict.industrial) {
+    if (Math.abs(x - roadX) - w / 2 > 54) districtBlock(b, rng, x, z, w, d, n, 'shed');
+  }
+  districtBlock(b, rng, -622, 1021, 65, 59, 2, 'shed');
+  districtBlock(b, rng, -649, 1103, 18, 24, 2);
+  districtBlock(b, rng, -647, 1165, 19, 24, 1);
+  districtBlock(b, rng, -488, 1041, 44, 30, 2);
+  districtBlock(b, rng, -509, 1161, 28, 28, 2);
+  // The southbound aerial approach crosses the east end of the office
+  // parcel. Set its wall back from the cross street in that direction.
+  districtBlock(b, rng, route.reverse ? -625 : -638, 818, route.reverse ? 81 : 55, 21, 3, 'office');
+  if (!route.reverse) {
+    garage(b, -650, 486, 26, 74, 7, 3, 0xb8bcb9);
+    districtBlock(b, rng, -645, 556, 43, 28, 4, 'office');
+    districtBlock(b, rng, -497, 883, 52, 16, 1, 'glass');
+    districtBlock(b, rng, -408, 1076, 52, 46, 2, 'shed');
+    districtBlock(b, rng, -484, 766, 44, 65, 2, 'shed');
+    districtBlock(b, rng, -411, 756, 42, 95, 2, 'shed');
+  }
+  metroGarage(b, -495, route.reverse ? 982 : 946, 52, 77, 3.45, stadiumDistrict.metroBridge[1][1], -550);
+  b.box(-647, -.46, 748, 41, 1, 111, 0x777d7c);
+  for (const z of [725, 748, 770, 793]) {
+    for (const x of [-656, -635, -614]) {
+      if (route.reverse && x === -614 && z < 770) continue;
+      if (!route.reverse && ((x === -614 && z > 725) || (x === -635 && z === 770))) continue;
+      lots.lot(x, .06, z, 0, rng);
+    }
+  }
+  b.box(-619, -.4, 1032, 99, .92, 335, 0x848481);
+  b.box(-497, -.4, 1114, 61, .92, 170, 0x828786);
+  b.box(-686, .02, 979.5, 21, .28, 1911, 0x49545e);
+  b.box(-686, .22, 979.5, .54, .13, 1911, 0xe0b355);
+  for (const k of [-1, 1]) {
+    b.box(-686 + k * 11.5, .23, 979.5, 1.9, .42, 1911, concrete);
+    for (let z = 24; z < 1935; z += 24) b.box(-686 + k * 5.2, .22, z, .39, .12, 8, white);
+  }
+  const east = roadX - 53;
+  b.box((-686 + east) / 2, .31, 845, east + 686, .34, 16, 0x505d66);
+  b.box((-686 + east) / 2, .52, 845, east + 686, .15, .47, 0xe7bc65);
+  b.beam([-749, 4.23, 844], [-686, .3, 845], 16, .49, 0x6b7379);
+  // The busway and the tracks jog west together around the Metro shops.
+  const alignment = [[-540, 845], [-540, 1100], [-557, 1250], [-557, 1482]];
+  for (let i = 1; i < alignment.length; i++) {
+    const [x, z] = alignment[i - 1], [u, v] = alignment[i];
+    const strip = (dx, y, w, h, color) => b.beam([x + dx, y, z], [u + dx, y, v], w, h, color);
+    strip(-17, .02, 11, .28, 0x49545e);
+    strip(-17, .22, .54, .13, 0xe0b355);
+    for (const k of [-1, 1]) {
+      strip(-17 + 6.5 * k, .23, 1.9, .42, concrete);
+      strip(k * 6.3, .09, 4.45, .36, 0x726454);
+      for (const offset of [-.92, .92]) strip(k * 6.3 + offset, .4, .27, .29, white);
+    }
+  }
+  for (const k of [-1, 1]) {
+    for (let z = 932; z <= 1045; z += 8) b.cyl(-540 + k * 1.55, 3.12, z, .16, 5, steel);
+  }
+  b.box(-540, .63, 987, 8, 1.31, 116, 0xeec777);
+  b.box(-540, 5.6, 987, 5.55, .45, 114, 0xa44a43);
+  for (let i = 0; i < 14; i++) {
+    const x = -659 + 5.4 * i;
+    for (const z of [945, 972, 1136]) if (rng() > .19) parkedBus(b, x, .11, z, 0, i % 2);
+  }
+  for (let z = 580; z < 1430; z += 16) {
+    if (Math.abs(z - 845) < 23 || Math.abs(z - 1080) < 17) continue;
+    tree(b, -670, 0, z, 7 + rng() * 5, rng() * .58);
+    b.box(-669, 1, z, 2.49, 2.2, 15.7, 0x4a663f);
+    if (z % 32 === 4) {
+      b.cyl(-699, 4.1, z, .21, 8.4, steel);
+      b.box(-697, 8.4, z, 4.25, .37, .75, white);
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    const z = 1068 + i * 14;
+    if (Math.abs(z - 1161) > 16) parkedBus(b, -503, .12, z, PI / 2, i % 3);
+    b.box(-625, .21, z, 58, .19, .31, 0xfde3af);
+  }
+}
+
+function southBlocks(root, route) {
+  const b = new Parts(root), lots = new Buildings(root), rng = random(7422);
+  // Continue the urban ground under both the rail yard and the approaches.
+  // Stop short of the recessed Chinatown portal and the active tracks.
+  b.box(-675, -21, 1489, 97, 40, 1515, 0x9b9c92);
+  if (route.line === 2) {
+    b.box(-693, -21, 373, 58, 40, 739, 0x8c928d);
+    b.box(-324, -21.4, 1530, 625, 40, 1310, 0x92999a);
+    b.box(-439, -21.7, 792, 407, 40, 174, 0x8b9194);
+    stadiumFrontage(root, b, lots, route, rng);
+  } else {
+    b.box(-286, -20.9, 951, 383, 40, 932, 0x91958d);
+    for (const [x, z, w, d, n] of stadiumDistrict.industrial) {
+      if (x - w / 2 > -380 || (x < -580 && z + d / 2 < 1430))
+        districtBlock(b, rng, x, z, w, d, n, 'shed');
+    }
+    for (const [x, z, w, d] of [[-273, 918, 39, 66], [-255, 986, 16, 24]])
+      districtBlock(b, rng, x, z, w, d, 2, 'shed');
+  }
+  for (const lot of stadiumDistrict.buildings) districtBlock(b, rng, ...lot);
+  // Lumen's North Lot leaves the plaza open between the long brick blocks.
+  b.box(-881, -.27, 332, 193, .65, 68, 0x8c9092);
+  for (const z of [314, 349]) {
+    for (let x = -961; x <= -800; x += 23) lots.lot(x, .06, z, 0, rng);
+  }
+  for (const x of [-990, -774])
+    for (let z = 320; z < 416; z += 19) tree(b, x, 0, z, 8 + rng() * 3, rng());
+  // The garage roof and the narrow lots between the garage and the coach
+  // yard read as separate parcels from the elevated railway.
+  for (const z of [1128, 1164, 1200, 1236, 1263]) {
+    for (const x of [-958, -922]) lots.lot(x, 19.41, z, 0, rng);
+    if (z > 1128) lots.lot(-894, 0, z, 0, rng);
+  }
+  for (const [x, z] of [[-1094, 877], [-1093, 986], [-1160, 1016], [-1029, 772], [-1029, 1485], [-720, 1310]])
+    lots.lot(x, 0, z, 0, rng);
+  lots.finish();
+  const pavement = 0x4a565f;
+  for (const [x, north, w] of [[-1067, 132, 21], [-1137, 1090, 13], [-996, 1080, 13], [-750, 1085, 9]]) {
+    const length = 1935 - north, z = north + length / 2;
+    b.box(x, 0, z, w, .39, length, pavement);
+    b.box(x, .21, z, .52, .09, length, 0xe7c468);
+    for (const k of [-1, 1]) {
+      b.box(x + k * (w / 2 + 1.36), .17, z, 2.72, .52, length, concrete);
+      for (let a = north; a < 1930; a += 29) {
+        b.box(x + k * w * .26, .22, a, .31, .1, 9, white);
+        if (x === -1067 || x === -996) tree(b, x + k * (w / 2 + 1.5), .36, a, 8.4 + rng() * 5.1, rng());
+      }
+    }
+  }
+  for (const [z, x1, x2] of [[1080, -1284, -978], [1312, -1250, -873], [1541, -996, -716]]) {
+    b.box((x1 + x2) / 2, .31, z, x2 - x1, .39, 19.4, pavement);
+    b.box((x1 + x2) / 2, .55, z, x2 - x1, .1, .48, 0xe1aa42);
+  }
+  // Edgar Martinez Drive climbs over the train yard, below the skybridge.
+  const deck = [[-980, .54], [-926, 4.5], [-868, 8.7], [-752, 8.7], [-710, 7.9]];
+  for (let i = 1; i < deck.length; i++) {
+    const [x, y] = deck[i - 1], [u, v] = deck[i];
+    const span = (z, h, w, depth, color) => b.beam([x, y + h, z], [u, v + h, z], w, depth, color);
+    span(1080, -.79, 24, 1.53, 0x677178);
+    span(1080, .05, .54, .16, 0xf4b857);
+    for (const k of [-1, 1]) {
+      span(1080 + k * 11.5, .21, 1.1, 2.2, concrete);
+      span(1080 + k * 8.88, .05, .32, .16, white);
+    }
+    b.box(u, v / 2 - .65, 1080, 2.5, v - 1, 11.3, concrete);
+  }
+  b.finish();
+}
+
+function waterfront(root) {
+  const b = new Parts(root);
+  for (let i = 0; i < 2; i++) {
+    const z = 1100 + i * 350;
+    b.box(-1607, -4.8, z, 242, 8, 360, 0x747d82);
+  }
+  b.box(-2100, -8, 639, 1170, 9, 2110, 0x578eab);
+  b.box(-1524, -7, 800, 290, 13, 1170, 0x777c80);
+  for (let i = 0; i < 70; i++) {
+    const h = 4 + 3 * (i % 3);
+    b.box(-1260 - 27 * (i % 7), h / 2, 319 + Math.floor(i / 7) * 69, 19, h, 47,
+      [0x7d9697, 0xab633f, 0x354859, 0xc3c7c4, 0x5b7781][i % 5]);
+  }
+  for (const [x, z] of [[-1517, 228], [-1571, 415], [-1578, 460], [-1653, 744], [-1686, 890]]) {
+    const color = 0x436b7e;
+    for (const k of [-1, 1]) {
+      const a = [x, 75, z + k * 7];
+      b.beam([x, 0, z + k * 17], a, 4, 4, color);
+      b.beam([x + 32, 0, z + k * 17], [x + 30, 42, z + k * 10], 4, 4, color);
+      b.beam([x - 65, 45, z + k * 5], [x + 56, 45, z + k * 5], 3.7, 4.5, color);
+      for (const u of [-61, -37, 40]) b.beam(a, [x + u, 45, z + k * 5], 1.14, 1.14, steel);
+    }
+    b.box(x, 75, z, 6, 5, 19, color);
+    b.box(x + 39, 49, z, 22, 7, 13, 0xcfcbb3);
+  }
+  b.finish();
+}
+
+export function buildStadiumDistrict(parent, route) {
+  const station = route.stops.find(st => st.code === 53);
+  const [x, , z] = route.geo.track.point(station.s, MID);
+  const root = group(parent);
+  // One fixed local projection keeps the two venues, the open roof and
+  // the tracks together as the train sweeps around the compressed curve.
+  const scale = route.line === 1 ? .43 : .24;
+  root.userData.origin = station.xy;
+  root.scale.setScalar(scale);
+  root.position.set(x - station.xy[0] * scale, STREET_Y + .065, z - station.xy[1] * scale);
+  for (const { xy, name, kind } of landmarks) {
+    if (kind !== 'football' && kind !== 'ballpark') continue;
+    const site = group(root);
+    site.name = name;
+    site.position.set(xy[0], 0, xy[1]);
+    if (kind === 'football') {
+      // The pitch is south of the site center because of the north plaza.
+      site.position.z += 21;
+      lumenField(site);
+    } else ballpark(site);
+  }
+  yard(root);
+  southBlocks(root, route);
+  waterfront(root);
+  return root;
+}

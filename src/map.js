@@ -1,0 +1,421 @@
+import { airportDistrict, basemap, landmarks, project, stadiumDistrict } from './geography.js';
+import { clamp } from './drive.js';
+
+const places = [
+  ['SEATTLE', 47.612, -122.331], ['BELLEVUE', 47.612, -122.19],
+  ['REDMOND', 47.678, -122.128], ['LYNNWOOD', 47.827, -122.307],
+  ['SHORELINE', 47.755, -122.35], ['KIRKLAND', 47.682, -122.198],
+  ['RENTON', 47.48, -122.21], ['BURIEN', 47.47, -122.35],
+  ['KENT', 47.38, -122.235], ['FEDERAL WAY', 47.313, -122.335],
+  ['Mercer Island', 47.552, -122.228], ['Lake Washington', 47.616, -122.261],
+  ['Puget Sound', 47.545, -122.461], ['Lake Sammamish', 47.609, -122.091],
+  ['Lake Union', 47.64, -122.335], ['Elliott Bay', 47.601, -122.376],
+  ['Green Lake', 47.678, -122.338], ['Union Bay', 47.65, -122.277]
+].map(([name, lat, lon]) => ({ name, xy: project(lat, lon) }));
+
+const line = (ctx, pts) => {
+  ctx.moveTo(...pts[0]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
+};
+
+function drawAirport(c, scale, stroke) {
+  const { runways, terminal, north, south, arrivals, walkway, garage, spirals, curb, links, lots, roads,
+    tower, bowLake, angleLake } = airportDistrict;
+  const shape = (points, fill) => {
+    c.beginPath();
+    line(c, points);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  shape(bowLake, '#0b293e');
+  shape(angleLake, '#0b293e');
+  for (const [x, z, u, v] of runways) {
+    stroke([[x,z],[u,v]], '#6a828e', 46 * scale);
+    c.setLineDash([22,22]);
+    stroke([[x,z],[u,v]], '#c9d9dd', Math.max(.6, 3 * scale));
+    c.setLineDash([]);
+  }
+  for (const lot of lots) shape(lot, '#4c6677');
+  for (const path of roads) stroke(path, '#58727e', Math.max(1.1, 13 * scale));
+  for (const building of [terminal, north, south, arrivals]) shape(building, '#72909d');
+  stroke(curb, '#9aa5a2', 12 * scale);
+  stroke(walkway, '#b7ccd7', Math.max(1.4, 11 * scale));
+  shape(garage, '#576e83');
+  c.fillStyle = '#8ca4ad';
+  for (const p of spirals) {
+    c.beginPath();
+    c.arc(...p, 13, 0, 2 * Math.PI);
+    c.fill();
+  }
+  c.fillRect(tower[0] - 10, tower[1] - 10, 20, 20);
+  for (const path of links) stroke(path, '#b2d9da', Math.max(1.3, 5 * scale));
+}
+
+function drawStadiums(c, scale, stroke) {
+  const shape = (points, fill, outline) => {
+    c.beginPath();
+    line(c, points);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+    if (outline) {
+      c.strokeStyle = outline;
+      c.lineWidth = .95 / scale;
+      c.stroke();
+    }
+  };
+  const { football, ballpark, roof, garage, eventCenter, railway, busway, trail, ramps, parks, blocks, royalBrougham } = stadiumDistrict;
+  for (const p of parks) shape(p, '#28564e');
+  for (const p of blocks) shape(p, '#395662');
+  for (const lots of [stadiumDistrict.buildings, stadiumDistrict.industrial]) {
+    for (const [x, y, w, h, , type] of lots) {
+      c.fillStyle = type === 'garage' ? '#637984' : '#405d67';
+      c.fillRect(x - w / 2, y - h / 2, w, h);
+    }
+  }
+  stroke([[-1067,120],[-1067,1820]], '#576e7a', scale * 21);
+  stroke([[-996,1080],[-996,1540]], '#526973', scale * 10);
+  stroke([[-1250,1078],[-680,1080]], '#687a82', scale * 18);
+  stroke([[-973,1062],[-972,1104],[-964,1114]], '#92b8c4', scale * 7);
+  for (const p of [eventCenter, garage]) shape(p, '#536773', '#637b86');
+  stroke(railway, '#142c3e', 37 * scale);
+  for (const offset of [-13, 0, 13])
+    stroke(railway.map(([x, z]) => [x + offset, z]), '#788994', Math.max(.68, 3.5 * scale));
+  stroke(royalBrougham, '#7c8585', scale * 14);
+  stroke(busway, '#a2715b', 9 * scale);
+  stroke(trail, '#61b78b', Math.max(1.3, scale * 6));
+  for (const ramp of ramps) stroke(ramp, '#647d85', Math.max(.95, scale * 10));
+  shape(football, '#306195', '#8ea8c9');
+  shape([[-924,431],[-822,431],[-822,648],[-924,648]], '#172b40');
+  shape([[-904,483],[-845,483],[-845,595],[-904,595]], '#53935b');
+  shape(ballpark, '#283b42', '#93a4a9');
+  shape([[-988,904],[-903,904],[-865,947],[-865,1006],[-988,1006]], '#42815c');
+  shape([[-988,966],[-948,966],[-948,1006],[-988,1006]], '#bd8057');
+  shape(roof, '#8e9ba5', '#b0bdc2');
+}
+
+export class RailMap {
+  constructor(canvas, select) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.select = select;
+    this.pointers = new Map();
+    this.roads = [basemap.streets, basemap.arterials, basemap.roads].map(lines => {
+      const path = new Path2D();
+      for (const pts of lines) line(path, pts);
+      return path;
+    });
+    this.bind();
+    new ResizeObserver(() => {
+      if (this.route && canvas.clientWidth) this.resize();
+    }).observe(canvas);
+  }
+
+  show(route, drive, index) {
+    this.route = route;
+    this.drive = drive;
+    this.index = index;
+    this.focused = null;
+    this.center = null;
+    this.resize();
+    if (drive) {
+      const at = route.geo.outbound(drive.s);
+      if (at >= 4915 && at <= (route.line === 1 ? 5255 : 5285)) this.focusDistrict();
+      else if (route.line === 1 && at >= 8190 && at <= 9200)
+        this.focus(route.geo.locate(drive.s), Math.min(this.w / 2310, this.h / 2220, .21));
+      else this.focus(route.geo.locate(drive.s), .05);
+    } else if (index) this.focusStop(route.stops[index]);
+  }
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (!w || !h) return;
+    this.w = w;
+    this.h = h;
+    this.dpr = Math.min(devicePixelRatio, 2.5);
+    this.canvas.width = Math.round(w * this.dpr);
+    this.canvas.height = Math.round(h * this.dpr);
+    const xs = this.route.geo.points.map(p => p[0]), ys = this.route.geo.points.map(p => p[1]);
+    this.base = Math.max(.001, Math.min((w - 91) / (Math.max(...xs) - Math.min(...xs)),
+      (h - 81) / (Math.max(...ys) - Math.min(...ys))));
+    this.middle = [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2];
+    if (!this.center || this.overview) this.fit();
+    else this.draw();
+  }
+  fit() {
+    this.overview = true;
+    this.focused = null;
+    this.center = this.middle.slice();
+    this.scale = this.base;
+    this.draw();
+  }
+  focus(xy, scale = .085) {
+    this.center = xy.slice();
+    this.overview = false;
+    this.scale = Math.max(this.scale, scale);
+    this.draw();
+  }
+  focusStop(stop) {
+    if (stop.code === 53 || stop.code === 54) this.focusDistrict();
+    else if (this.route.line === 1 && stop.code >= 63 && stop.code <= 65) {
+      const [x, y] = stop.xy;
+      this.scale = this.base;
+      this.focus([x + (stop.code === 65 ? 250 : -210), y],
+        Math.min(this.w / 1520, this.h / 1420, .35));
+    } else this.focus(stop.xy);
+  }
+  focusDistrict() {
+    const east = this.route.line === 2;
+    this.scale = this.base;
+    this.focus(east ? [-20, 705] : [-700, 705],
+      Math.min((this.w - 140) / (east ? 2340 : 1490), (this.h - 75) / 1230, .38));
+  }
+  zoom(factor, x = this.w / 2, y = this.h / 2) {
+    const old = this.scale;
+    this.scale = clamp(old * factor, this.base, .59);
+    this.center[0] += (x - this.w / 2) * (1 / old - 1 / this.scale);
+    this.center[1] += (y - this.h / 2) * (1 / old - 1 / this.scale);
+    this.overview = false;
+    this.draw();
+  }
+  xy([x, y]) {
+    return [this.w / 2 + (x - this.center[0]) * this.scale, this.h / 2 + (y - this.center[1]) * this.scale];
+  }
+  bind() {
+    const canvas = this.canvas, pts = this.pointers;
+    const pos = e => {
+      const rect = canvas.getBoundingClientRect();
+      return [e.clientX - rect.left, e.clientY - rect.top];
+    };
+    const distance = () => {
+      const [a, b] = pts.values();
+      return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+    };
+    canvas.onwheel = e => {
+      e.preventDefault();
+      this.zoom(Math.exp(-e.deltaY * .0028), ...pos(e));
+    };
+    canvas.onpointerdown = e => {
+      canvas.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, pos(e));
+      this.click = pts.size === 1 ? pos(e) : null;
+    };
+    canvas.onpointermove = e => {
+      const prev = pts.get(e.pointerId);
+      if (!prev) return;
+      const [x, y] = pos(e), before = pts.size === 2 ? distance() : 0;
+      pts.set(e.pointerId, [x, y]);
+      if (before) {
+        const [a, b] = pts.values();
+        this.zoom(distance() / before, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        return;
+      }
+      if (this.click && Math.hypot(x - this.click[0], y - this.click[1]) > 5) this.click = null;
+      this.center[0] = clamp(this.center[0] - (x - prev[0]) / this.scale, -17200, 22500);
+      this.center[1] = clamp(this.center[1] - (y - prev[1]) / this.scale, -27500, 36000);
+      this.overview = false;
+      this.draw();
+    };
+    canvas.onpointerup = e => {
+      pts.delete(e.pointerId);
+      if (!this.click) return;
+      const [x, y] = pos(e);
+      let nearest = null, radius = 16;
+      for (const mark of this.hits) {
+        const d = Math.hypot(mark.x - x, mark.y - y);
+        if (d < radius) { radius = d; nearest = mark; }
+      }
+      if (nearest?.stop !== undefined) this.select(nearest.stop);
+      else if (nearest) {
+        this.focused = nearest.pin;
+        this.focus(nearest.pin.xy, .136);
+      }
+    };
+    canvas.onpointercancel = canvas.onlostpointercapture = e => pts.delete(e.pointerId);
+    document.getElementById('zoom-in').onclick = () => this.zoom(1.75);
+    document.getElementById('zoom-out').onclick = () => this.zoom(1 / 1.75);
+    document.getElementById('zoom-fit').onclick = () => this.fit();
+    document.getElementById('downtown').onclick = () => {
+      this.focused = null;
+      this.scale = this.base;
+      this.focus(project(47.6061, -122.3361), Math.min(this.h / (this.w < 420 ? 5100 : 4500), this.w / 4570));
+    };
+  }
+
+  draw() {
+    const { ctx: c, w, h, dpr, route, scale } = this;
+    const color = route.bright;
+    this.hits = [];
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#233f4b';
+    c.fillRect(0, 0, w, h);
+    c.save();
+    c.translate(...this.xy([0, 0]));
+    c.scale(scale, scale);
+    c.lineJoin = c.lineCap = 'round';
+    c.fillStyle = '#0b293e';
+    c.strokeStyle = '#315368';
+    c.lineWidth = 1 / scale;
+    for (const rings of basemap.water) {
+      c.beginPath();
+      for (const pts of rings) {
+        line(c, pts);
+        c.closePath();
+      }
+      c.fill('evenodd');
+      c.stroke();
+    }
+    if (scale > .027) {
+      c.strokeStyle = '#314e59';
+      c.lineWidth = clamp(7 * scale, .68, 2.2) / scale;
+      c.stroke(this.roads[0]);
+    }
+    c.strokeStyle = '#3c5964';
+    c.lineWidth = Math.min(2.9, .55 + 14 * scale) / scale;
+    c.stroke(this.roads[1]);
+    c.strokeStyle = '#506b74';
+    c.lineWidth = Math.min(4.2, 1 + 19 * scale) / scale;
+    c.stroke(this.roads[2]);
+    const stroke = (pts, col, width) => {
+      c.beginPath();
+      line(c, pts);
+      c.strokeStyle = col;
+      c.lineWidth = width / scale;
+      c.stroke();
+    };
+    if (scale > .04) drawStadiums(c, scale, stroke);
+    if (route.line === 1 && scale > .017) drawAirport(c, scale, stroke);
+    stroke(basemap.routes[2 - route.line].points, route.line === 1 ? '#397bb5' : '#24846e', 2.35);
+    stroke(route.geo.points, '#071c2d', 7.3);
+    stroke(route.geo.points, color, 4.3);
+    if (scale > .09) stroke(stadiumDistrict.metroBridge, '#b0c7ce', Math.max(1.2, scale * 3));
+    for (const section of route.geo.sections) {
+      if (section.kind !== 'tunnel') continue;
+      stroke(section.points, '#272a47', 5);
+      c.setLineDash([5 / scale, 5 / scale]);
+      stroke(section.points, '#d5b5ff', 3);
+      c.setLineDash([]);
+    }
+    c.restore();
+    const reserved = [[w - 50, 0, w, 135], [0, 0, 120, 44], [0, h - 32, 100, h], [w - 221, h - 19, w, h]];
+    const visible = (x, y) => x >= -6 && x <= w + 6 && y >= -6 && y <= h + 6;
+    const dot = (x, y, radius, inner, outer, strokeWidth) => {
+      c.beginPath();
+      c.arc(x, y, radius, 0, Math.PI * 2);
+      c.fillStyle = inner;
+      c.fill();
+      c.strokeStyle = outer;
+      c.lineWidth = strokeWidth;
+      c.stroke();
+    };
+    const label = (name, x, y, fill, size, side = 1, dy = 0, weight = 600) => {
+      c.font = `${weight} ${size}px Inter, sans-serif`;
+      c.textBaseline = 'middle';
+      c.textAlign = 'left';
+      const width = c.measureText(name).width;
+      const positions = side ? [side, -side] : [0];
+      for (const dir of positions) {
+        const left = dir > 0 ? x + 10 : dir < 0 ? x - width - 10 : x - width / 2;
+        const rect = [left - 3, y - size * .65 + dy - 2, left + width + 3, y + size * .65 + dy + 2];
+        const [a, b, u, v] = rect;
+        if (a < 4 || b < 4 || u > w - 4 || v > h - 4) continue;
+        if (reserved.some(r => a < r[2] && u > r[0] && b < r[3] && v > r[1])) continue;
+        c.lineWidth = 3.6;
+        c.lineJoin = 'round';
+        c.strokeStyle = '#102938';
+        c.strokeText(name, left, y + dy);
+        c.fillStyle = fill;
+        c.fillText(name, left, y + dy);
+        reserved.push(rect);
+        return true;
+      }
+      return false;
+    };
+    const dots = [];
+    const radius = clamp(2.4 + scale * 95, 2.8, 5);
+    for (const [i, st] of route.stops.entries()) {
+      const [x, y] = this.xy(st.xy);
+      if (!visible(x, y)) continue;
+      const current = i === this.index;
+      const tone = st.underground ? '#d5b5ff' : color;
+      if (current) dot(x, y, radius + 6, '#07182899', '#ffffffae', 1.75);
+      dot(x, y, current ? radius + 1.4 : radius, current ? '#fff' : '#0b2231', tone, 2.1);
+      reserved.push([x - 5, y - 5, x + 5, y + 5]);
+      this.hits.push({ x, y, stop: i });
+      dots.push({ x, y, st, i, current });
+    }
+    const pins = [];
+    for (const pin of landmarks) {
+      const [x, y] = this.xy(pin.xy);
+      if (!visible(x, y)) continue;
+      if (scale < .025 && !['needle', 'football', 'campus', 'airport', 'bellevue', 'husky'].includes(pin.kind)) continue;
+      if (scale < .012 && !['needle', 'football', 'campus', 'airport'].includes(pin.kind)) continue;
+      const r = scale < .02 ? 3.5 : 4.5;
+      c.save();
+      c.translate(x, y);
+      c.rotate(Math.PI / 4);
+      c.fillStyle = '#ffcd75';
+      c.strokeStyle = '#3d3326';
+      c.lineWidth = 1.4;
+      c.fillRect(-r, -r, r * 2, r * 2);
+      c.strokeRect(-r, -r, r * 2, r * 2);
+      c.restore();
+      reserved.push([x - 4, y - 4, x + 4, y + 4]);
+      this.hits.push({ x, y, pin });
+      pins.push({ pin, x, y });
+    }
+    const stationLabel = ({ st, current, x, y }) => {
+      const name = w < 420 ? st.name.replace('International District/Chinatown', 'Intl. District').replace('International Boulevard', 'Int’l Blvd') : st.name;
+      return label(name, x, y, current ? '#fff' : '#e2f0fa', current ? 12 : 10.8, 1, 0, current ? 790 : 580);
+    };
+    const main = dots.filter(d => d.current || d.i === 0 || d.i === route.stops.length - 1);
+    for (const dot of main) stationLabel(dot);
+    pins.sort((a, b) => Number(b.pin === this.focused) - Number(a.pin === this.focused));
+    for (const { pin, x, y } of pins) {
+      const stadium = pin.kind === 'football' || pin.kind === 'ballpark';
+      const dx = stadium ? Math.max(0, 115 * scale - 6) : 0;
+      if (dx && label(pin.name, x - dx, y, '#ffd683', 10.4, -1)) continue;
+      if (!label(pin.name, x, y, '#ffd683', 10.4, -1) && (stadium || pin === this.focused))
+        label(pin.name, x, y, '#ffd683', 11, 0, -22);
+    }
+    for (const dot of dots) if (!main.includes(dot)) stationLabel(dot);
+    if (route.line === 1 && scale > .088) {
+      for (const [name, xy] of [['Control tower', airportDistrict.tower], ['Angle Lake Park', [1945,19165]],
+        ['Bow Lake', [2016,17972]], ['Rental cars', [2008,15425]], ['SEA garage', [1550,17410]]]) {
+        label(name, ...this.xy(xy), '#bed6dc', 10.3, 0);
+      }
+    }
+    for (const item of places) {
+      const [x, y] = this.xy(item.xy);
+      if (visible(x, y)) label(item.name, x, y, item.name === item.name.toUpperCase() ? '#9bb8c6' : '#7badcf', 10.4, 0, 0, 650);
+    }
+    if (this.drive) {
+      const [x, y] = this.xy(route.geo.locate(this.drive.s));
+      c.save();
+      c.translate(x, y);
+      c.rotate(-route.geo.direction(this.drive.s, 5));
+      c.beginPath();
+      c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(0, 5); c.lineTo(-8, 9); c.closePath();
+      c.fillStyle = '#fff';
+      c.strokeStyle = '#072136';
+      c.lineWidth = 2;
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    const miles = [5, 2, 1, .5, .25, .1, .05].find(m => m * scale * 1609 < Math.min(86, w / 3)) ?? .05;
+    const bar = miles * 1609.344 * scale;
+    c.fillStyle = '#ecf9ff';
+    c.font = '600 10px Inter, sans-serif';
+    c.textAlign = 'center';
+    c.fillText('N', 104, 20);
+    c.beginPath();
+    c.moveTo(104, 24); c.lineTo(109, 38); c.lineTo(104, 35); c.lineTo(99, 38); c.closePath();
+    c.fill();
+    c.fillText(`${miles} mi`, 15 + bar / 2, h - 21);
+    c.fillRect(15, h - 13, bar, 1.5);
+    c.fillRect(15, h - 17, 1.5, 5);
+    c.fillRect(15 + bar, h - 17, 1.5, 5);
+  }
+}

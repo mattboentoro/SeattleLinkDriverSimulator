@@ -1,0 +1,343 @@
+import { CatmullRomCurve3, Matrix4, Vector3 } from 'three';
+import { PI, Parts, ease, faces, groundPoint, group, lit, mix, panel, point, print, random, yaw } from './gfx.js';
+import { stadiumDistrict } from './geography.js';
+import { MID, STREET_Y, downtownFreeway, overFreeway } from './roads.js';
+import { Buildings, parkedBus, tree } from './scenery.js';
+import { metroGarage } from './stadiums.js';
+
+const concrete = 0xabaeab, beam = 0x77808a, pale = 0xd0cec5, dark = 0x344858;
+const whiteRail = 0xd4d9dd;
+
+// Each ramp follows its own centerline. Offset the edges along its local
+// normal, not the active train's, especially where East Link turns away.
+function ramp(parent, points, rail, supports, freeway) {
+  const root = group(parent), b = new Parts(root, lit, true);
+  const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
+  const subdivisions = rail ? 1 : 4;
+  const path = curve.getPoints((points.length - 1) * subdivisions).map(p => p.toArray());
+  const half = rail ? 2.39 : 4.48;
+  const vertices = [], colors = [];
+  const quad = (a, p, q, c, color) => {
+    vertices.push(...a, ...p, ...q, ...a, ...q, ...c);
+    colors.push(color, color);
+  };
+  const edges = path.map(([x, y, z], i) => {
+    const a = path[Math.max(0, i - 1)], c = path[Math.min(path.length - 1, i + 1)];
+    const dx = c[0] - a[0], dz = c[2] - a[2], length = Math.hypot(dx, dz);
+    return (offset, h) => [x + offset * dz / length, y + h, z - offset * dx / length];
+  });
+  for (const [i, p] of edges.entries()) {
+    if (supports.includes(i / subdivisions) && !(freeway && overFreeway(path[i], freeway, 1.6))) {
+      const height = path[i][1] - STREET_Y - 1.4;
+      b.cyl(...p(0, -1.4 - height / 2), rail ? .82 : 1.18, height, concrete);
+      b.beam(p(.82 * half, -1.39), p(-.82 * half, -1.39), 2.62, .88, concrete);
+    }
+    if (i === 0) continue;
+    const prev = edges[i - 1];
+    const run = (x, y, w, h, color) => b.beam(prev(x, y), p(x, y), w, h, color);
+    quad(prev(-half, 0), prev(half, 0), p(half, 0), p(-half, 0), rail ? 0x907864 : 0x737879);
+    quad(prev(-half, -.44), p(-half, -.44), p(half, -.44), prev(half, -.44), 0x797875);
+    run(0, -.9, 1.66 * half, .99, 0x969692);
+    for (const k of [-1, 1]) {
+      const u = k * half;
+      quad(prev(u, -.44), prev(u, .62), p(u, .62), p(u, -.44), concrete);
+      run(k * (half - .14), .3, .28, .64, concrete);
+      run(k * (half - .14), .65, .28, .08, pale);
+      if (rail) {
+        run(k * .72, .064, .138, .135, 0x7f5643);
+        run(k * .72, .14, .106, .038, whiteRail);
+        run(k * 1.49, -.92, .31, 1.04, 0x737979);
+      } else run(k * (half - .51), .016, .129, .027, k < 0 ? 0xf8efcf : 0xe6bc5c);
+    }
+    if (!rail) {
+      const len = Math.hypot(...path[i].map((v, j) => v - path[i - 1][j]));
+      const line = t => path[i].map((v, j) => path[i - 1][j] + (v - path[i - 1][j]) * t + (j === 1 ? .023 : 0));
+      for (let x = 0; x < len; x += 8)
+        b.beam(line(x / len), line(Math.min(1, (x + 2.9) / len)), .135, .031, 0xeee9d0);
+      continue;
+    }
+    run(0, 5.65, .043, .041, dark);
+    run(0, 6.31, .032, .034, dark);
+    if (i % 5 === 0) {
+      b.cyl(...p(2.16, 3.47), .091, 6.94, dark);
+      b.rod(p(2.16, 6.51), p(-.48, 6.36), .058, dark);
+      b.rod(p(2.16, 5.18), p(.33, 6.34), .052, dark);
+    }
+  }
+  faces(root, vertices, colors).castShadow = true;
+  b.finish();
+}
+
+// The driven track is always continuous. Join its turnout to the other
+// alignment: the flyover on a 1 Line run, the Stadium tracks on a 2 Line run.
+const flyoverStart = 5077;
+function turnout(b, route, signal, mapped) {
+  const start = signal + 1;
+  const south = route.line === 1;
+  const points = [point(start)];
+  if (south) {
+    for (let i = 1; i <= 10; i++) points.push(point(mix(start, flyoverStart, i / 10), 5.76 * ease(i / 10)));
+  } else {
+    points.push(point(start + 5, .18), point(start + 13, 1.35), point(start + 22, 3.69),
+      mapped([-606, 501], -.08), mapped([-587, 605], -.08), mapped([-555, 738], -.08),
+      mapped([-546.3, 845], -.025));
+  }
+  const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
+  const n = Math.ceil(curve.getLength()), path = curve.getSpacedPoints(n);
+  const at = (i, x, h) => {
+    const a = path[Math.max(0, i - 1)], c = path[Math.min(n, i + 1)], p = path[i];
+    const angle = Math.atan2(c.x - a.x, c.z - a.z);
+    const scale = south ? 1 : mix(.31, 1, ease(Math.min(1, (n - i) / 36)));
+    return [p.x + scale * x * Math.cos(angle), p.y + h * scale, p.z - scale * x * Math.sin(angle)];
+  };
+  for (let i = 1; i <= n; i++) {
+    const rail = (x, y, w, h, color) => b.beam(at(i - 1, x, y), at(i, x, y), w, h, color);
+    if (i > 6) {
+      rail(0, -.27, 2.8, .11, 0x726a62);
+      b.beam(at(i, -1.15, -.156), at(i, 1.15, -.156), .25, .1, concrete);
+    }
+    for (const x of [-.72, .72]) {
+      rail(x, -.065, .137, .12, 0x745243);
+      rail(x, .004, .09, .031, whiteRail);
+    }
+    rail(0, 5.55, .031, .031, dark);
+  }
+}
+
+function eastLink(parent, pos, branch) {
+  for (const side of [-1, 1]) {
+    const path = [];
+    const join = branch && side > 0;
+    const first = join ? 10 : 0;
+    for (let i = first; i <= 20; i++) {
+      const t = join ? (i - first) / (20 - first) : Math.min(1, i / 18);
+      const s = join ? mix(flyoverStart, 5134, t) : 5020 + 5.7 * i;
+      path.push(pos(s, side * 9.21, mix(join ? -.22 : .13, 11.38, ease(t))));
+    }
+    const radius = side > 0 ? 37 : 30;
+    for (let i = 1; i <= 12; i++) {
+      const a = i * PI / 24;
+      path.push(pos(5134 + radius * Math.sin(a), side * 9.21 - radius * (1 - Math.cos(a)), 11.38));
+    }
+    for (let i = 1; i <= 16; i++) {
+      const d = 8 * i;
+      path.push(pos(5134 + radius - .0016 * d * d, side * 9.21 - radius - d, 11.38 - i * .18));
+    }
+    const supports = [6, 11, 16, 20, 32, 38, 43, 48].filter(i => i > first + 2);
+    ramp(parent, path, true, supports.map(i => i - first));
+  }
+}
+
+function royalBrougham(root, b, pos, at, branch) {
+  const crossing = 5184;
+  for (const side of [-1, 1]) {
+    const x = 7.1 * side, s = crossing + 6.2 * side;
+    b.cyl(...pos(s, x, 2.85), .117, 6.12, beam);
+    b.beam(pos(s, x, 5.45), pos(s, side * 3.4, 5.45), .14, .14, beam);
+    b.beam(pos(s, x, 5.45), pos(s, side * 18.7, 5.45), .135, .15, beam);
+    for (const u of [10, 16]) {
+      b.box(...pos(s, u * side, 5.18), .38, 1.11, .41, 0x253134, 0, yaw(at(s)));
+      for (const dir of [-1, 1])
+        b.cyl(...pos(s + .218 * dir, u * side, 5.5), .13, .031, 0xf14322, PI / 2, yaw(at(s)));
+    }
+    for (const dx of [-.36, .36]) {
+      b.cyl(...pos(s, x + dx, 2.64), .29, .21, 0x202834, PI / 2);
+      b.cyl(...pos(s + .12 * side, x + dx, 2.64), .18, .038, 0x7d302e, PI / 2);
+    }
+    b.box(...pos(s, x, 1.04), .36, 2.31, .37, 0xf4c949);
+    for (const k of [-1, 1])
+      b.beam(pos(s, x - .98, 4.03 + k * .49), pos(s, x + .98, 4.03 - k * .49), .19, .08, whiteRail);
+    const sign = group(root);
+    sign.position.set(...pos(s, x - 1.98 * side, 5.13));
+    sign.rotation.y = yaw(at(s)) + (at(s + side) < at(s) ? PI : 0);
+    b.box(...sign.position, 3.25, .59, .11, 0x286254, 0, sign.rotation.y);
+    panel(sign, print('S Royal Brougham Way', '#ffffff', '#186446', 512, 83), 0, 0, .06, 3.18, .52);
+    for (const k of [-1, 1]) {
+      const u = 5.77 * k;
+      b.cyl(...pos(s, u, .48), .14, 1.36, 0xf3c431);
+      b.box(...pos(s + side * 1.6, u, .45), .88, .94, 1.91, 0x383c37, 0, yaw(at(s)));
+      for (let i = 0; i < 3; i++) {
+        const start = u - .42 + i * .29, z = s + side * .625;
+        b.beam(pos(z, start, .04), pos(z, start + .24, .84), .151, .049, 0xedb844);
+      }
+    }
+    for (let a = 5028; a < 5176; a += 4) {
+      if (branch && side > 0 && a + 4 > branch.signal && a < flyoverStart) continue;
+      b.beam(pos(a, side * 6.31, .29), pos(a + 4, side * 6.31, .29), .34, 1, concrete);
+      b.beam(pos(a, side * 6.31, .84), pos(a + 4, side * 6.31, .84), .36, .11, pale);
+    }
+  }
+}
+
+function busBase(b, pos, heading) {
+  b.box(...pos(5272, -65.7, STREET_Y - .017), 20.7, .061, 86, 0x828786, 0, heading(5272));
+  for (let s = 5238; s < 5310; s += 14) for (let i = 0; i < 5; i++) {
+    const u = -57.5 - 4.1 * i;
+    if ((s + i) % 6 === 1) continue;
+    parkedBus(b, ...pos(s, u, STREET_Y + .015), heading(s), i % 2);
+  }
+  // Ryerson Base is west of the busway. Leave its central drive aisle
+  // open and put the coaches in rows rather than filling it with houses.
+  b.box(...pos(5266, 38.4, STREET_Y - .017), 29.4, .061, 119, 0x827f78, 0, heading(5266));
+  for (const s of [5234, 5252, 5298, 5316]) {
+    for (let i = 0; i < 6; i++) {
+      const u = 28 + i * 4.3;
+      if (s === 5298 && i >= 4) continue;
+      b.box(...pos(s, u - 2, STREET_Y + .024), .15, .028, 13.6, 0xf5ead0, 0, heading(s));
+      if ((s + i) % 5) parkedBus(b, ...pos(s, u, STREET_Y + .015), heading(s), i % 3);
+    }
+  }
+  for (let s = 5223; s < 5321; s += 8) {
+    b.box(...pos(s, 54, .57), 1.4, 1.49, 7.84, 0x476342, 0, heading(s));
+    b.cyl(...pos(s, 52.7, 1.02), .064, 2.42, beam);
+    b.beam(pos(s, 52.7, 2.21), pos(s + 8, 52.7, 2.21), .082, .074, dark);
+  }
+  for (const s of [5218, 5261]) {
+    const x = 10.34;
+    b.box(...pos(s, x, 1.14), .12, 2.44, 4.96, 0x77939b, 0, heading(s));
+    b.box(...pos(s, x, .44), .64, .16, 4.76, 0x45615f, 0, heading(s));
+    b.box(...pos(s, x, 2.49), 1.74, .18, 5.33, 0x173a50, 0, heading(s));
+    for (const k of [-2.4, 0, 2.4]) b.cyl(...pos(s + k, x, 1.1), .069, 2.77, dark);
+  }
+}
+
+function sodo(root, b, route, pos, cutaways, branch) {
+  const at = route.geo.outbound, city = new Buildings(group(cutaways)), rng = random(67332);
+  const heading = s => yaw(at(s));
+  // Union Station parking and the four-story Inscape building flank the
+  // south portal. The bus terminal and Metro garage are east of the island.
+  const union = group(cutaways), stalls = new Buildings(union);
+  union.position.set(...pos(5035, 19.2));
+  union.rotation.y = heading(5035);
+  union.scale.set(.67, .8, 1.25);
+  stalls.garage(0, 0, 0, 0, 7);
+  stalls.finish();
+  city.lowRise(...pos(5064, 20.5), heading(5064), 14, 15, 4, false, .94);
+  city.lowRise(...pos(5067, -32), heading(5067) + .64, 13, 30, 4, false, .72, 13);
+  city.warehouse(...pos(5111, -34), heading(5111) + PI / 2, 1, 6.8, rng);
+  city.finish();
+  const west = new Buildings(group(cutaways));
+  for (const s of [5092, 5116, 5140]) west.lot(...pos(s, 23.5), heading(s), rng);
+  west.lowRise(...pos(5167, 34), heading(5167) + PI / 2, 10.2, 30, 3, false, .9, 8.3);
+  west.warehouse(...pos(5275, 37), heading(5275), 1, 7.1, rng);
+  for (const s of [5300, 5329])
+    west.lowRise(...pos(s, 49), heading(s), 7.6, 9.9, s === 5300 ? 2 : 1, false, .61);
+  west.lot(...pos(5339, 34), heading(5339), rng);
+  west.finish();
+  const depot = group(cutaways), garages = new Buildings(depot);
+  garages.lowRise(...pos(5215, -28), heading(5215) + PI / 2, 7, 23, 1, true, .34, 5.7);
+  garages.finish();
+  const parking = group(cutaways), garage = new Parts(parking, lit, true);
+  parking.name = 'Metro employee garage';
+  garage.transform = new Matrix4().makeRotationY(heading(5243) + (route.reverse ? 0 : PI))
+    .setPosition(...pos(5243, -27.25));
+  metroGarage(garage, 0, 0, 19.8, 42.8, 3, -6, -36.55);
+  garage.finish();
+  busBase(b, pos, heading);
+  for (const s of [5066, 5074, 5082, 5090, 5142, 5150, 5160]) tree(b, ...pos(s, -20), 5.3 + rng() * 2, rng());
+  for (let s = 5083; s < 5320; s += 9) {
+    if (s > 5154 && s < 5217) continue;
+    const u = s < 5110 ? 33 : s < 5180 ? 38.2 : 53;
+    tree(b, ...pos(s, u), 5.1 + rng() * 2, rng() * .58);
+    b.ball(...pos(s, u + .9, .62), 1.7, 1.14, 1.65, 0x4f7140);
+  }
+  for (const side of [-1, 1]) {
+    const u = side > 0 ? 23.4 : -15.8;
+    for (let a = 5194; a < 5326; a += 4) {
+      b.cyl(...pos(a, u, .82), .047, 2, beam);
+      for (const h of [.39, 1.7]) b.beam(pos(a, u, h), pos(a + 4, u, h), .058, .053, dark);
+    }
+  }
+  const label = group(depot);
+  label.position.set(...pos(5215, -23.78, 3.1));
+  label.rotation.y = heading(5215) + (route.reverse ? -PI : PI) / 2;
+  panel(label, print('GREYHOUND', '#ffffff', '#16375e', 512, 77), 0, 0, .11, 11, 1.38);
+  eastLink(cutaways, pos, branch);
+  royalBrougham(root, b, pos, at, branch);
+}
+
+function rizalBridge(parent, pos, freeway) {
+  const b = new Parts(group(parent), lit, true);
+  const green = 0x526b5a, rail = 0x88a372, s = 5111, h = 23;
+  b.beam(pos(s, -80, h), pos(s, 80, h), 11.4, .94, concrete);
+  b.beam(pos(s, -80, h + .49), pos(s, 80, h + .49), 9.44, .1, 0x5d656c);
+  for (const k of [-1, 1]) {
+    const edge = s + 5.35 * k;
+    for (const y of [-4.66, -.48, .84, 1.62])
+      b.beam(pos(edge, -80, h + y), pos(edge, 80, h + y), .26, y < 0 ? .46 : .15, y < 0 ? green : rail);
+    for (let x = -80; x < 80; x += 4) {
+      b.beam(pos(edge, x, h - 4.66), pos(edge, x + 4, h - .46), .2, .21, green);
+      b.beam(pos(edge, x, h - .46), pos(edge, x + 4, h - 4.66), .2, .21, green);
+      b.cyl(...pos(edge, x, h + 1.03), .097, 1.34, rail);
+    }
+    for (const x of [-66, -30, 30, 66]) {
+      const base = pos(edge, x, 9.1);
+      if (!overFreeway(base, freeway, 1.2)) b.box(...base, 1.84, 19, 1.84, concrete);
+    }
+  }
+  b.finish();
+}
+
+function streets(b, pos, mapped) {
+  // Connect the grade crossing to the two arterials and the short bridge
+  // over the railway. These streets do not bend with the Link tracks.
+  const lane = (p, q, width, color, height = .032) => b.beam(p, q, width, height, color);
+  const asphalt = 0x5c646a;
+  for (const [x, end] of [[-685, 1440], [-424, 1156]]) {
+    const p = (dx, z, h = .044) => mapped([x + dx, z], STREET_Y + h);
+    lane(p(0, 344), p(0, end), 11.9, asphalt);
+    for (const k of [-1, 1]) {
+      lane(p(k * 15.8, 344), p(k * 15.8, end), 1.8, 0xb9b5aa, .14);
+      for (const [a, z] of [[344, 829], [858, end]]) {
+        lane(p(k * .48, a, .073), p(k * .48, z, .073), .124, 0xeeb64a);
+        for (let i = a; i < z; i += 21) lane(p(k * 7.6, i, .073), p(k * 7.6, i + 7, .073), .126, pale);
+      }
+    }
+  }
+  for (const [side, x] of [[1, -685], [-1, -424]]) {
+    const start = pos(5184, 53.6 * side, STREET_Y + .026);
+    const end = mapped([x, 845], STREET_Y + .091);
+    lane(start, end, 8.18, asphalt);
+    for (const k of [-1, 1])
+      lane(pos(5184 + k * 5, 53.6 * side, STREET_Y + .046), mapped([x - side * 15, 845 + k * 11], STREET_Y + .108), 1.9, 0xc1beb4);
+  }
+  lane(mapped([-685, 845], STREET_Y + .09), mapped([-751, 844], 1.78), 8.1, asphalt, .22);
+}
+
+export function junction(parent, route, district) {
+  const b = new Parts(parent, lit, true);
+  const cutaways = group(parent);
+  const at = route.geo.outbound, sign = route.reverse ? -1 : 1;
+  const pos = (s, u, h = STREET_Y) => groundPoint(at(s), MID + u * sign, h);
+  const mapped = ([x, z], y) => [district.position.x + x * district.scale.x, y, district.position.z + z * district.scale.z];
+  const branch = route.legs.find(leg => leg.hazard === 'switch');
+  if (branch) turnout(b, route, branch.signal, mapped);
+  if (route.line === 1) {
+    sodo(parent, b, route, pos, cutaways, branch);
+    streets(b, pos, mapped);
+    for (const [i, pts] of stadiumDistrict.ramps.slice(0, 2).entries()) {
+      const end = i ? district.position.y + 8.7 * district.scale.y : 0;
+      const road = pts.map((p, j) => mapped(p, end + ((i ? 10.65 : 8.47) - end) * Math.min(1, (pts.length - j - 1) / 6)));
+      road.unshift(mapped([32, 649 + i * 24], 10 + i * 2), mapped([-114, 711 + i * 20], 9 + i * 2));
+      ramp(cutaways, road, false, i ? [0, 2, 6, 8, 9] : [1, 3, 6, 10, 12]);
+    }
+  } else {
+    const freeway = downtownFreeway(route);
+    rizalBridge(cutaways, pos, freeway);
+    const lots = new Buildings(parent), rng = random(1768);
+    for (const s of route.reverse ? [5046] : [5011, 5046]) {
+      lots.lot(...pos(s, 0), yaw(at(s)), rng);
+    }
+    lots.finish();
+    const approach = [[5144, 16.5, 0], [5124, 14.4, 3.7], [5104, 13, 5.6],
+      [5084, 12.8, 6.1], [5064, 13.2, 6.1]].map(p => pos(...p));
+    if (!route.reverse) {
+      approach.push(mapped([-448, 738], 6.1), pos(5035, 32, 6.1), pos(5027, 52, 6.1));
+    }
+    const exit = stadiumDistrict.ramps[0].slice(5).map((p, i) => mapped(p, Math.max(0, 6.1 - i * .685)));
+    ramp(cutaways, [...approach, ...exit], false, [1, 2, 5, approach.length + 3, approach.length + 6], freeway);
+  }
+  b.finish();
+  cutaways.updateMatrixWorld(true);
+  return cutaways.children;
+}

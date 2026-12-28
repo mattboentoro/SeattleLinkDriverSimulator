@@ -1,0 +1,230 @@
+import * as T from 'three';
+import { clamp } from './drive.js';
+import { DECK_HEIGHT, terrainAt } from './routes.js';
+import { landmarks } from './geography.js';
+import { dispose, ease, group, pitch, point, setTrack, yaw } from './gfx.js';
+import { titleScene, sky } from './scenery.js';
+import { Train, LENGTH } from './train.js';
+import { World } from './world.js';
+import { Riders } from './riders.js';
+
+export const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
+
+export class View {
+  constructor(canvas, context, rainierImage) {
+    this.canvas = canvas;
+    this.renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.scene = new T.Scene();
+    this.scene.background = new T.Color(0xadddf5);
+    this.camera = new T.PerspectiveCamera(52, 1, .049, 1560);
+    this.monitor = new T.PerspectiveCamera(54, 1.6, .08, 26);
+    this.monitorBox = document.getElementById('door-monitor');
+    this.sky = sky(this.scene, rainierImage);
+    this.mountain = this.sky.getObjectByName('rainier');
+    this.rainier = landmarks.find(p => p.kind === 'mountain').xy;
+    this.sun = new T.DirectionalLight(0xfff1da, 2.43);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.setScalar(innerWidth < 800 ? 768 : 1536);
+    Object.assign(this.sun.shadow.camera, { left: -39, right: 39, top: 39, bottom: -39, near: .5, far: 136 });
+    this.sun.shadow.normalBias = .021;
+    this.sun.shadow.bias = -.00016;
+    this.fill = new T.HemisphereLight(0xe5f6ff, 0xb9b9c4, 2.07);
+    this.scene.add(this.sun, this.sun.target, this.fill);
+    this.setCamera(0);
+    this.resize();
+  }
+  resize() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (w < 1 || h < 1) return;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8, Math.sqrt(2550000 / (w * h))));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+  release() {
+    dispose(this.scene, true);
+    this.sun.shadow.dispose();
+    this.renderer.dispose();
+  }
+  setCamera(number, side = 1) {
+    this.mode = number;
+    this.pan = 0;
+    this.tilt = 0;
+    this.orbitSide = side;
+    this.zoom = 17;
+  }
+  drag(dx, dy) {
+    const s = 2.5 / Math.min(this.canvas.clientWidth, this.canvas.clientHeight);
+    if (this.mode === 3) {
+      this.pan -= dx * s;
+      this.tilt = clamp(this.tilt + dy * s, -.59, 1.24);
+    } else if (this.mode === 0 || this.mode === 2) {
+      const limit = this.mode === 2 ? Math.PI : 1.17;
+      this.pan = clamp(this.pan - dx * s, -limit, limit);
+      this.tilt = clamp(this.tilt - dy * s, -.54, .43);
+    }
+  }
+  changeZoom(amount) { this.zoom = clamp(this.zoom * amount, 6, 42); }
+  changeTrain(route) {
+    if (this.train?.route.line === route.line && this.train.route.reverse === route.reverse) return;
+    if (this.train) dispose(this.train.root);
+    this.train = new Train(this.scene, route);
+  }
+  menu(route) {
+    if (this.playRoot) {
+      dispose(this.playRoot);
+      this.playRoot = this.world = this.riders = null;
+    }
+    if (!this.hero) this.hero = titleScene(this.scene);
+    this.changeTrain(route);
+    this.train.dashboard.visible = false;
+    this.train.move(0, 0, 1, true);
+    this.sky.visible = true;
+    this.sky.scale.y = 1;
+    this.scene.fog = new T.Fog(0xc6e3f1, 65, 347);
+    this.resize();
+    this.renderMenu();
+  }
+  renderMenu() {
+    const c = this.camera, a = c.aspect;
+    c.up.set(0, 1, 0);
+    c.fov = clamp(49 - (a - 1) * 10.5, 37.5, 53);
+    const angle = .674, offset = Math.atan(.429 * a * Math.tan(c.fov * Math.PI / 360));
+    const dist = 9.72 * Math.max(1, .897 / a);
+    c.position.set(Math.sin(angle) * dist, 2.15, -Math.cos(angle) * dist);
+    c.lookAt(c.position.x - Math.sin(angle - offset), 2.184, c.position.z + Math.cos(angle - offset));
+    // Keep the Space Needle in the clear strip between the train and the
+    // right edge, including when a portrait display crops the skyline.
+    const tan = Math.tan(c.fov * Math.PI / 360);
+    // Put the summit in the part of the title scene not covered by the
+    // selection panel. While driving it always uses the geographic bearing.
+    const stacked = innerWidth <= innerHeight;
+    const peak = Math.atan((stacked ? -.47 : .56) * a * tan);
+    const summitY = Math.max(.19, 73 / this.canvas.clientHeight);
+    const size = clamp(((1 - 2 * summitY) * tan + .034) * Math.cos(peak) * 850 / 235, .5, 1);
+    this.mountain.rotation.y = offset - angle - peak;
+    this.mountain.scale.set(size * .86, size, 1);
+    const da = Math.atan(.791 * a * tan);
+    const bearing = angle - offset + da;
+    const top = Math.max(.111, 79 / this.canvas.clientHeight);
+    const height = 11.5 + (.5 + .017 / tan - top) * 218 * Math.cos(da) * tan;
+    const landmark = this.hero.getObjectByName('landmark');
+    landmark.position.set(c.position.x - 109 * Math.sin(bearing), -9.35, c.position.z + 109 * Math.cos(bearing));
+    landmark.scale.setScalar(clamp(height / 48, .7, 1.13));
+    this.draw(0, 0, false);
+  }
+  start(route) {
+    if (this.hero) dispose(this.hero);
+    if (this.playRoot) dispose(this.playRoot);
+    this.hero = null;
+    setTrack(route);
+    this.changeTrain(route);
+    this.playRoot = group(this.scene);
+    this.world = new World(this.playRoot, route);
+    this.riders = new Riders(this.playRoot);
+    this.scene.fog = new T.Fog(0xc6dfef, 81, 390);
+    this.setCamera(0);
+    this.resize();
+  }
+  render(d) {
+    const c = this.camera, s = d.s;
+    const cameraS = s - [1.76, LENGTH + 11, 6.85, 8.2][this.mode];
+    const terrain = terrainAt(d.route, cameraS);
+    const underground = terrain.area === 'tunnel';
+    const rise = underground ? 0 : ease(clamp(d.route.height(cameraS) / DECK_HEIGHT, 0, 1));
+    c.up.set(0, 1, 0);
+    const openPortal = underground && terrainAt(d.route, cameraS + 70).area !== 'tunnel' && this.mode < 3;
+    const enclosed = underground && !openPortal;
+    this.sky.visible = !enclosed;
+    this.scene.background.set(enclosed ? 0x112131 : 0xadddf5);
+    this.scene.fog.color.set(enclosed ? 0x1b2c3d : 0xc6dfef);
+    this.scene.fog.near = enclosed ? 49 : 81;
+    this.scene.fog.far = enclosed ? 175 : 427;
+    const [east, south] = d.route.geo.locate(s);
+    const mx = this.rainier[0] - east, mz = this.rainier[1] - south;
+    this.sky.scale.y = .67;
+    this.mountain.rotation.y = Math.atan2(mx, mz);
+    const scale = 43000 / Math.hypot(mx, mz);
+    this.mountain.scale.set(scale * .83, scale, 1);
+    this.train.dashboard.visible = this.mode === 0;
+    this.train.move(s, d.slide, d.stop.side);
+    this.train.setDisplay(d.stop.name);
+    const azimuth = this.pan + this.orbitSide * .718;
+    this.world.update(d, this.mode, enclosed, Math.sin(azimuth));
+    if (!d.training) this.riders.update(d);
+    const vibration = Math.sin(s * 1.97) * d.v * .00039 + Math.sin(d.time * 76) * d.shake * .104;
+    const wide = c.aspect > 2;
+    if (this.mode === 0 || this.mode === 2) {
+      const cab = this.mode === 0;
+      c.fov = (cab ? 65 : 78) + (c.aspect < 1 ? 11 : wide ? -6 : 0);
+      c.position.set(cab ? 0 : -.042, (cab ? 2.071 : 2.046) + vibration, (cab ? 1.759 : 6.847) - .159 * d.jolt);
+      this.train.cab.localToWorld(c.position);
+      // Keep the approaching nameboard and the rails together on narrow
+      // phones. Fade out as the train departs, not when the doors close.
+      const station = terrain.station;
+      const halfAngle = Math.atan(c.aspect * Math.tan(c.fov * Math.PI / 360));
+      const look = cab && station ? station.side * clamp(.58 - halfAngle, 0, .27) *
+        ease(clamp((22 - Math.abs(station.s - s)) / 16, 0, 1)) : 0;
+      c.rotation.set(pitch(s - 6.3) + (cab ? -.037 : -.117) + this.tilt - .076 * d.jolt,
+        yaw(s - 6.3) + this.pan - (cab ? look : .291 * d.stop.side), vibration * .16, 'YXZ');
+    } else if (this.mode === 1) {
+      c.fov = wide ? 49 : 58;
+      const rear = s - LENGTH;
+      // Stay over our track while the other two tracks climb alongside us.
+      const at = d.route.geo.outbound(cameraS);
+      const open = d.route.line === 1 ? 5250 : 4950;
+      let room = underground ? 0 : ease(clamp(Math.max(4830 - at, at - open) / 36, 0, 1));
+      if (d.route.line === 1) {
+        const marker = d.route.geo.outbound(cameraS + 24);
+        const airport = ease(clamp(Math.min(marker - 8130, 9260 - marker) / 42, 0, 1));
+        const glass = ease(clamp((Math.abs(marker - 8270) - 54) / 30, 0, 1));
+        room *= 1 - airport * (1 - glass * .49);
+      }
+      c.position.set(...point(rear - 10.85 - 5 * rise, 1.38 + room * (5.5 + 5.6 * rise),
+        4.61 + room * (1.94 - 2.28 * rise) + vibration));
+      c.lookAt(...point(rear + (c.aspect < .7 ? 6.4 : 10.8), 0, 1.46 - 3.6 * rise));
+    } else {
+      c.fov = 49;
+      const a = azimuth - yaw(s - 8.2);
+      const angle = Math.max(underground ? .62 : .095 - .4 * rise, this.tilt + .275);
+      const radius = this.zoom * (c.aspect < 1 ? 1.38 : 1) * (1 + .48 * rise), dist = radius * Math.cos(angle);
+      const [x, y, z] = point(s - 8.2, 0, 1.64 - 3.86 * rise);
+      c.position.set(x + dist * Math.sin(a), Math.max(.79, y + radius * Math.sin(angle)), z - dist * Math.cos(a));
+      c.lookAt(x, y, z);
+    }
+    this.world.cameraView(c, d, this.mode);
+    const [x, y, z] = point(s - 21);
+    this.draw(x, z, underground, y);
+    this.monitorBox.hidden = this.mode !== 0 || !d.platform || d.doors === 'closed';
+    if (!this.monitorBox.hidden) this.drawDoorMonitor(d);
+  }
+  drawDoorMonitor(d) {
+    const { x, bottom, width, height } = this.monitorBox.getBoundingClientRect();
+    const y = this.canvas.clientHeight - bottom, side = d.stop.side;
+    const c = this.monitor;
+    c.position.set(...point(d.s - 1.17, 3.41 * side, 2.81));
+    c.lookAt(...point(d.s - 3.85, side * 1.64, 1.55));
+    c.aspect = width / height;
+    c.updateProjectionMatrix();
+    const renderer = this.renderer;
+    renderer.setViewport(x, y, width, height);
+    renderer.setScissor(x, y, width, height);
+    renderer.setScissorTest(true);
+    renderer.shadowMap.autoUpdate = false;
+    renderer.render(this.scene, c);
+    renderer.shadowMap.autoUpdate = true;
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
+  }
+  draw(x, z, underground, height = 0) {
+    this.sun.target.position.set(x, height, z);
+    this.sun.position.set(x + 34, height + 51, z - 28);
+    this.sun.intensity = underground ? .34 : 2.43;
+    this.fill.intensity = underground ? 1.83 : 2.07;
+    this.sky.position.copy(this.camera.position);
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+  }
+}

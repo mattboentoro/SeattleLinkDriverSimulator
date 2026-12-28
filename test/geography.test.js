@@ -1,0 +1,308 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Group, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
+import { airportAt, project, stadiumDistrict } from '../src/geography.js';
+import { expressway, frontage, intersections, MID, OTHER, roadCenter, roadSurface, STREET_Y } from '../src/roads.js';
+import { dispose, setTrack } from '../src/gfx.js';
+import { technologyBridge } from '../src/technology.js';
+import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../src/airport-roads.js';
+import { airportPlatform, SEA_WALK } from '../src/airport-stations.js';
+
+const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol Hill',
+  'Westlake', 'Symphony', 'Pioneer Square', 'International District/Chinatown'];
+
+test('station anchors survive distance compression and route reversal', () => {
+  for (const line of [1, 2]) {
+    const out = makeRoute(line), back = makeRoute(line, true);
+    const sum = out.stops.at(-1).s;
+    for (const st of out.stops) {
+      assert.deepEqual(out.geo.locate(st.s), st.xy);
+      assert.deepEqual(back.geo.locate(sum - st.s), st.xy);
+      assert.ok(Math.abs(out.geo.track.yaw(st.s - 62) - out.geo.track.yaw(st.s + 12)) < 1e-6);
+    }
+    for (let s = 0; s < sum; s += 17) {
+      const [x, y] = out.geo.locate(s), [xx, yy] = back.geo.locate(sum - s);
+      assert.ok(Math.hypot(x - xx, y - yy) < .01);
+    }
+    const [x, y] = project(47.6116, -122.337);
+    const [wx, wy] = out.stops.find(st => st.name === 'Westlake').xy;
+    assert.ok(Math.hypot(wx - x, wy - y) < 35);
+  }
+});
+
+test('roof and aerial samples follow the same physical side on return journeys, including the branches', () => {
+  for (const line of [1, 2]) {
+    const out = makeRoute(line), back = makeRoute(line, true);
+    const length = out.stops.at(-1).s;
+    for (let s = 0; s <= length; s += 17) {
+      for (const side of [-1, 1]) {
+        const sample = out.geo.roofsAt(s, side);
+        assert.deepEqual(sample, back.geo.roofsAt(length - s, -side));
+        assert.deepEqual(out.geo.surfaceAt(s, side), back.geo.surfaceAt(length - s, -side));
+        if (sample.length) {
+          const [count, percent, q25, median, q80, q95] = sample;
+          assert.ok(count > 0 && percent >= 0 && percent <= 100);
+          assert.ok(q25 > 0 && q25 <= median && median <= q80 && q80 <= q95);
+        }
+      }
+    }
+  }
+});
+
+test('the freeway crosses beneath the guideway, and the SODO busway and trail swap sides on return', () => {
+  for (const reverse of [false, true]) {
+    const r = makeRoute(1, reverse), right = reverse ? -1 : 1;
+    const at = r.geo.outbound;
+    assert.ok(expressway(r, at(200)).offset * right < 0);
+    assert.ok(expressway(r, at(550)).offset * right > 0);
+    for (let s = 320; s < 410; s++) {
+      const hwy = expressway(r, at(s));
+      if (Math.abs(hwy.offset) < hwy.edge + 5) assert.ok(r.height(at(s)) > 8);
+    }
+    assert.equal(frontage(r, at(5400), right), 'busway');
+    assert.equal(frontage(r, at(5400), -right), 'trail');
+  }
+});
+
+test('the mapped stadium blocks leave the Link and mainline rail corridors open', () => {
+  const blocks = [...stadiumDistrict.buildings, ...stadiumDistrict.industrial];
+  const clear = ([x, z], margin) => {
+    for (const [u, v, width, depth] of blocks) {
+      const gap = Math.hypot(Math.max(0, Math.abs(x - u) - width / 2), Math.max(0, Math.abs(z - v) - depth / 2));
+      assert.ok(gap >= margin, `Building at ${u},${v} is ${gap} m from the track`);
+    }
+  };
+  for (const line of [1, 2]) {
+    const route = makeRoute(line);
+    const first = route.stops.find(st => st.code === 53);
+    const last = route.stops.find(st => st.code === (line === 1 ? 55 : 54));
+    for (let s = first.s; s <= last.s; s++) clear(route.geo.locate(s), 5);
+  }
+  const path = stadiumDistrict.railway;
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i - 1], [u, v] = path[i];
+    for (let y = z; y <= v; y++) clear([x + (u - x) * (y - z) / (v - z), y], 20);
+  }
+});
+
+test('the East Link bend clears I-5 without terrain hiding the lanes in either direction', () => {
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), root = new Group();
+    const junctions = intersections(route), crossing = junctions.find(j => j.freeway);
+    const [x, , z] = crossing.freeway;
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    const start = Math.floor(crossing.s / 96) * 96;
+    for (let s = start - 192; s <= start + 192; s += 96) roadSurface(root, route, s, s + 96, junctions);
+    for (let s = crossing.s - 48; s <= crossing.s + 48; s++) {
+      if (Math.abs(route.geo.track.point(s, MID)[0] - x) < 12.1) assert.ok(route.height(s) > 8);
+    }
+    for (const lane of [-9.6, -6, -2.4, 2.4, 6, 9.6]) {
+      for (const offset of [-88, -66, -32, 0, 45, 71, 93, 122, 160]) {
+        ray.ray.origin.set(x + lane, 20, z + offset);
+        const [hit] = ray.intersectObject(root);
+        assert.ok(hit && Math.abs(hit.point.y - (STREET_Y + .115)) < .001, `Obstructed lane ${lane} at ${offset}`);
+      }
+    }
+    dispose(root);
+  }
+});
+
+test('the Redmond Technology ramp descends to the island midpoint and clears both overhead wires', () => {
+  for (const reverse of [false, true]) {
+    const r = makeRoute(2, reverse), root = new Group();
+    const stop = r.stops.find(st => st.name === 'Redmond Technology');
+    setTrack(r);
+    technologyBridge(root, r, stop.ramp);
+    root.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    const cast = (s, x, y) => {
+      ray.ray.origin.set(...r.geo.track.point(s, x, y));
+      return ray.intersectObject(root);
+    };
+    const middle = stop.s - 24, direction = reverse ? -1 : 1;
+    let height = Infinity;
+    for (let i = 34; i > 0; i--) {
+      const [hit] = cast(middle - (i - .95) * direction, MID, 8.5);
+      assert.ok(hit && hit.point.y < height, `Discontinuous ramp ${i} m before the landing`);
+      height = hit.point.y;
+    }
+    assert.ok(Math.abs(height - .523) < .02);
+    for (const x of [0, OTHER]) {
+      const hits = cast(r.geo.outbound(9124), x, 20);
+      assert.ok(hits.length && hits.every(hit => hit.point.y > 6.2));
+    }
+    dispose(root);
+  }
+});
+
+test('Link descends between the airport lanes, passes under S 160th and rises above the south approach', () => {
+  for (const reverse of [false, true]) {
+    const route = makeRoute(1, reverse);
+    const stop = route.stops.find(st => st.code === 64);
+    const frame = stationFrame(new Group(), route, stop);
+    airportRoads(frame, airportLayout(route, frame));
+    frame.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    const roads = (m, x) => {
+      ray.ray.origin.set(...route.geo.track.point(airportAt(route, m), x, 30));
+      return ray.intersectObject(frame);
+    };
+    const west = reverse ? -1 : 1;
+    assert.equal(route.height(airportAt(route, 8530)), 0);
+    assert.equal(roads(8530, MID).length, 0);
+    assert.equal(roads(8530, MID + west * 13.5)[0].object.parent.name, 'Airport Expressway to terminal');
+    assert.equal(roads(8530, MID - west * 13.5)[0].object.parent.name, 'Airport Expressway to Seattle');
+    const garageRoads = roads(8745, MID + west * 15);
+    assert.ok(garageRoads.some(hit => hit.object.parent.name === 'Garage entry'));
+    assert.ok(garageRoads.every(hit => !hit.object.parent.name.startsWith('Airport Expressway')));
+    for (const [marker, name, above] of [[8347, 'SR 518', false], [8437, 'S 160th St', true],
+      [8453, 'Return to terminal', true], [8633, 'S 170th St', false], [8921, 'S 188th St', false],
+      [8979, 'S 192nd St', false], [9118, 'S 200th St', false]]) {
+      const rail = route.height(airportAt(route, marker));
+      for (const x of [0, OTHER]) {
+        const hits = roads(marker, x);
+        assert.ok(hits.some(hit => hit.object.parent.name === name), `Missing ${name} at ${marker}`);
+        assert.ok(hits.every(hit => above ? hit.point.y - rail > 6.3 : rail - hit.point.y > 6), name);
+      }
+    }
+    for (let marker = 8240; marker < 9170; marker++) {
+      const s = airportAt(route, marker);
+      if (s % 24 || route.height(s) < 3.4 || airportPierGap(route, s)) continue;
+      for (const x of [MID - 1.8, MID, MID + 1.8]) {
+        assert.equal(roads(marker, x).length, 0, `Road under pier at ${marker}`);
+      }
+    }
+    dispose(frame);
+  }
+});
+
+test('both SeaTac pedestrian bridges meet the mezzanine below the tracks, with wires clear at all three stops', () => {
+  for (const reverse of [false, true]) {
+    const route = makeRoute(1, reverse), root = new Group(), roof = new Group();
+    root.add(roof);
+    const stops = route.stops.filter(st => st.code >= 63 && st.code <= 65);
+    const name = new MeshBasicMaterial();
+    for (const stop of stops) airportPlatform(root, roof, route, stop, name);
+    root.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 6.2);
+    for (const stop of stops) for (const x of [0, OTHER]) {
+      for (let s = stop.s - 64; s < stop.s + 16; s++) {
+        ray.ray.origin.set(...route.geo.track.point(s, x, route.height(s) + 6.3));
+        assert.equal(ray.intersectObject(root).length, 0, `${stop.name} track obstruction at ${s}`);
+      }
+    }
+    const airport = stops.find(st => st.code === 64);
+    ray.far = 1;
+    for (const [x1, z1, x2, z2] of [[-6.6, -2, -42, 12], [6.6, -26, 51, -26]]) {
+      // Cast inside each section, not exactly on the last triangle's edge.
+      for (let i = 0; i < 40; i++) {
+        const t = (i + .5) / 40;
+        const x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
+        const s = airport.s - 24 + (reverse ? -z : z);
+        ray.ray.origin.set(...route.geo.track.point(s, MID + (reverse ? x : -x), STREET_Y + SEA_WALK + .5));
+        const [hit] = ray.intersectObject(root);
+        assert.ok(hit && Math.abs(hit.distance - .5) < .01, `Bridge gap at ${x},${z}`);
+      }
+    }
+    dispose(root);
+  }
+});
+
+test('station names keep their codes while platform destinations change with direction', () => {
+  const byName = (r, name) => r.stops.find(s => s.name === name);
+  const one = makeRoute(1), two = makeRoute(2, true);
+  const shared = byName(two, 'Westlake');
+  assert.deepEqual(shared.services, [1, 2]);
+  assert.equal(shared.code, 50);
+  assert.deepEqual(platformDestinations(shared, false), [
+    { name: 'Federal Way Downtown', line: 1, code: 68, airport: true },
+    { name: 'Downtown Redmond', line: 2, code: 65, airport: false }
+  ]);
+  assert.deepEqual(platformDestinations(shared, true).map(d => [d.name, d.line, d.code]),
+    [['Lynnwood City Center', 1, 40], ['Lynnwood City Center', 2, 40]]);
+  assert.equal(byName(one, 'Othello').code, 60);
+  assert.equal(byName(one, 'Tukwila International Boulevard').code, 63);
+  assert.equal(byName(two, 'BelRed').code, 61);
+  for (const route of [one, two]) {
+    for (const terminus of [route.stops[0], route.stops.at(-1)]) {
+      for (const north of [true, false]) {
+        assert.ok(platformDestinations(terminus, north).every(d => d.name !== terminus.name));
+      }
+    }
+  }
+});
+
+test('platforms and rail crossings stay level while the train climbs above the streets', () => {
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse);
+    for (const st of route.stops) {
+      for (let s = st.s - 72; s <= st.s + 22; s++) {
+        assert.ok(Math.abs(route.height(s) - route.height(st.s)) < .001, st.name);
+        if (st.level === 'Elevated') assert.ok(route.height(s) - STREET_Y > 8, st.name);
+        if (st.underground) assert.ok(route.height(s) < STREET_Y, st.name);
+      }
+    }
+    for (const j of intersections(route)) {
+      for (let s = j.s - 6; s <= j.s + 6; s++)
+        assert.ok(j.under ? route.height(s) > 6 : Math.abs(route.height(s)) < .001);
+    }
+    for (const section of route.geo.sections.filter(s => s.kind === 'lake')) {
+      for (let s = section.start; s <= section.end; s += 2) assert.ok(Math.abs(route.height(s)) < .001);
+    }
+  }
+});
+
+test('both road lanes have continuous pavement at curves, grade changes and chunk seams', () => {
+  const route = makeRoute(2), root = new Group(), junctions = intersections(route);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const start of [0, 96, 672, 5376, 5760, 6336, 7200]) {
+    const mesh = roadSurface(root, route, start, start + 96, junctions);
+    for (const side of [-1, 1]) for (const lane of [-1.92, 1.92]) {
+      for (const offset of [.001, 7.99, 8.01, 17.5, 31.8, 48, 62.5, 80.05, 95.999]) {
+        const s = start + offset;
+        ray.ray.origin.set(...route.geo.track.point(s, roadCenter(side) + lane, 10));
+        const [hit] = ray.intersectObject(mesh);
+        assert.ok(hit && Math.abs(hit.point.y - STREET_Y) < .001, `Missing pavement at ${s}`);
+      }
+    }
+    dispose(mesh);
+  }
+});
+
+for (const reverse of [false, true]) {
+  test(`all deep stops are covered, with a partial lid at Chinatown (reverse=${reverse})`, () => {
+    for (const n of [1, 2]) {
+      const r = makeRoute(n, reverse);
+      const expected = n === 1 ? [...trunk, 'Beacon Hill'] : [...trunk];
+      assert.deepEqual(r.stops.filter(st => st.underground).map(st => st.name).sort(), expected.sort());
+      for (const st of r.stops.filter(st => st.underground)) {
+        const platform = [-61, -37, -24, 3].map(offset => terrainAt(r, st.s + offset));
+        if (st.name === 'International District/Chinatown') {
+          assert.ok(platform.every(t => t.cut));
+          assert.deepEqual(platform.map(t => t.area === 'tunnel'), [false, true, true, false]);
+        } else assert.ok(platform.every(t => t.area === 'tunnel'), st.name);
+      }
+      const endpoints = ['Roosevelt', 'Pioneer Square'].map(name => r.stops.find(st => st.name === name).s);
+      for (let s = Math.min(...endpoints); s <= Math.max(...endpoints); s += 5)
+        assert.equal(terrainAt(r, s).area, 'tunnel');
+    }
+  });
+
+  test(`the 2 Line crosses the lake between tunnels and uses a separate Bellevue tunnel (reverse=${reverse})`, () => {
+    const r = makeRoute(2, reverse);
+    const at = (a, b, fraction) => {
+      const [start, end] = [a, b].map(name => r.stops.find(st => st.name === name).s);
+      return terrainAt(r, start + (end - start) * fraction);
+    };
+    assert.equal(at('Judkins Park', 'Mercer Island', .15).area, 'tunnel');
+    assert.equal(at('Judkins Park', 'Mercer Island', .5).area, 'lake');
+    assert.equal(at('Judkins Park', 'Mercer Island', .78).area, 'tunnel');
+    assert.equal(at('Mercer Island', 'South Bellevue', .6).area, 'lake');
+    assert.equal(at('East Main', 'Bellevue Downtown', .5).area, 'tunnel');
+    for (const st of r.stops.filter(st => ['Bellevue Downtown', 'Spring District', 'Mercer Island'].includes(st.name))) {
+      assert.ok(terrainAt(r, st.s).cut);
+      assert.notEqual(terrainAt(r, st.s).area, 'tunnel');
+    }
+  });
+}
