@@ -1,24 +1,35 @@
 import * as T from 'three';
-import { PI, Parts, ease, keep, lit, mix, pitch, point, yaw } from './gfx.js';
+import { PI, Parts, ease, keep, lit, mix, pitch, point, unlit, yaw } from './gfx.js';
 import { DOORS } from './train.js';
 import { clamp } from './drive.js';
+import { ultra } from './quality.js';
 
-const shirts = [0x8e4130, 0x237484, 0x43516c, 0xc28634, 0x84394e, 0x344c45,
-  0x6288a2, 0x493e4c, 0x73805c, 0xbe9875, 0x4e456c, 0x1e4850, 0xb46f46];
+// Seattle commuter outerwear: rain shells, puffers and fleece in muted tones.
+const shirts = [0x1d2733, 0x3a4634, 0x15181b, 0x5a5f63, 0x7a3b26, 0x3c4f5f,
+  0x6b5a45, 0x24403f, 0x8a8f8c, 0x4a2f3a, 0xa4763c, 0x2b2f45, 0x56664a];
 const skins = [0xb8734c, 0xebb88e, 0x704633, 0xcd8854, 0x9e5a39, 0xf3c7a5, 0x603d30];
 const hair = [0x2a2025, 0x473024, 0xb1804d, 0x171923, 0x99938f, 0x372522];
 const actor = new T.Object3D();
-const oval = keep(new T.SphereGeometry(1, 9, 6));
-const profile = points => keep(new T.LatheGeometry(points.map(p => new T.Vector2(...p)), 10));
+const neck = new T.Matrix4(), pivot = new T.Matrix4(), body = new T.Matrix4(), held = new T.Matrix4();
+const oval = keep(new T.SphereGeometry(1, ultra ? 16 : 9, ultra ? 11 : 6));
+const profile = points => keep(new T.LatheGeometry(points.map(p => new T.Vector2(...p)), ultra ? 18 : 10));
 const jacket = profile([[0,-.055],[.86,-.054],[.99,-.018],[.91,.17],[1,.366],[.96,.462],[.66,.518],[0,.536]]);
 const head = profile([[0,-.136],[.51,-.117],[.86,-.064],[1,.012],[.98,.074],[.68,.126],[0,.142]]);
 const limb = profile([[0,-.5],[.66,-.49],[.84,-.4],[.98,.17],[1,.35],[.75,.46],[0,.5]]);
 const shade = new T.Color();
 
-function face(b, id, y, skin, time) {
+// Draw the head about the neck, so turning and looking down at a phone
+// carry the hair, glasses and cap together.
+function face(b, id, y, skin, time, nod) {
   const color = hair[id % hair.length], cap = id % 7 === 1;
-  const turn = .14 * Math.sin(time*.59 + id*3);
-  const x = .116 * Math.sin(turn);
+  const look = (nod ? .05 : .14) * Math.sin(time*.59 + id*3);
+  body.copy(b.transform);
+  pivot.makeTranslation(0, y - .12, 0)
+    .multiply(neck.makeRotationY(look))
+    .multiply(neck.makeRotationX(nod))
+    .multiply(neck.makeTranslation(0, .12 - y, 0));
+  b.transform = held.copy(body).multiply(pivot);
+  const x = 0, turn = 0;
   b.add(head,0,y,.017,.099,1,.115,skin,0,turn);
   for (const k of [-1,1]) {
     b.add(oval,k*.094,y-.006,.006-k*x,.016,.032,.021,skin);
@@ -45,6 +56,7 @@ function face(b, id, y, skin, time) {
   } else if (id % 5 === 4) {
     b.add(oval,0,y-.106,.051,.072,.049,.072,color);
   }
+  b.transform = body;
 }
 
 function person(b, id, s, x, facing, time, walking, sitting, lean = 0, sway = 0, segmentFrame) {
@@ -54,8 +66,11 @@ function person(b, id, s, x, facing, time, walking, sitting, lean = 0, sway = 0,
   const size = .936 + (id * 13 % 17) * .0072, width = .167 + (id*7%8)*.004;
   const phase = 10.6*time + id, stride = walking ? .265*Math.sin(phase) : 0;
   const y = sitting ? .58 : .923 - Math.abs(stride)*.141;
-  const bag = !sitting && id % 3 === 1;
-  const reading = !walking && id % 4 === 0;
+  const bag = !sitting && id % 5 < 3;
+  const reading = !walking && id % 9 !== 4 && id % 3 !== 1;
+  const twoHands = reading && id % 2 === 0;
+  // Standing commuters rest on one leg, the hip and shoulders counter-tilting.
+  const rest = walking || sitting ? 0 : id % 2 ? 1 : -1;
   if (segmentFrame) {
     const { rear, offset, pivot } = segmentFrame, sign = rear ? -1 : 1;
     actor.position.set(sign*x, .548, sign*(s-offset)).applyQuaternion(pivot.quaternion).add(pivot.position);
@@ -67,34 +82,46 @@ function person(b, id, s, x, facing, time, walking, sitting, lean = 0, sway = 0,
   }
   actor.rotateY(facing);
   actor.rotateX(lean);
-  actor.rotateZ(sway);
+  actor.rotateZ(sway + rest * .022);
   actor.scale.set(size, sitting ? 1 : size, size);
   actor.updateMatrix();
   b.transform = actor.matrix;
   // A tapered segment between two joints, in the character's sagittal plane.
-  const segment = (at, ay, az, by, bz, radius, color) => {
-    const dy = ay-by, dz = az-bz;
-    b.add(limb,at,(ay+by)/2,(az+bz)/2,radius,Math.hypot(dy,dz)+.095,radius*1.04,color,Math.atan2(dz,dy));
+  const segment = (ax, ay, az, bx, by, bz, radius, color) => {
+    const dx = ax-bx, dy = ay-by, dz = az-bz, length = Math.hypot(dx,dy,dz);
+    b.add(limb,(ax+bx)/2,(ay+by)/2,(az+bz)/2,radius,length+.095,radius*1.04,color,
+      Math.atan2(dz,dy),0,-Math.asin(dx/length));
   };
   for (const k of [-1,1]) {
     const swing = k*stride, u = k*.088;
     const lift = walking ? Math.max(0,-k*Math.cos(phase)) : 0;
-    const foot = sitting ? .375 : swing + (!walking ? k*.038 : 0);
-    const ankle = .103 + .119*lift, knee = sitting ? .56 : .497 + .046*lift;
-    const kneeZ = sitting ? .368 : .53*swing + .052 + .123*lift;
-    segment(u,y,0,knee,kneeZ,.092,pants);
-    segment(u,knee,kneeZ,ankle,foot,.073,pants);
+    const relaxed = rest === k ? .05 : 0;
+    const foot = sitting ? .375 : swing + (!walking ? k*.038 + relaxed * .9 : 0);
+    const ankle = .103 + .119*lift + relaxed * .3, knee = sitting ? .56 : .497 + .046*lift;
+    const kneeZ = sitting ? .368 : .53*swing + .052 + .123*lift + relaxed;
+    segment(u,y,0,u,knee,kneeZ,.092,pants);
+    segment(u,knee,kneeZ,u,ankle,foot,.073,pants);
     b.add(oval,u,ankle-.036,foot+.041,.071,.062,.14,0x202534,0,k*.085);
     b.add(oval,u,ankle-.078,foot+.041,.072,.023,.142,id%3 ? 0x424043 : 0xd7d1bf,0,k*.085);
     const shoulder = (width+.011)*k, elbow = y+.206, elbowZ = -.026-swing*.34;
-    const bent = reading && k === 1;
-    const handZ = bent ? .245 : sitting ? .266 : .083 - swing*.81;
-    const handY = bent ? y+.319 : sitting ? y+.107 : y-.024+.36*Math.abs(swing);
-    segment(shoulder,y+.46,0,elbow,elbowZ,.071,coat);
-    segment(shoulder,elbow,elbowZ,handY,handZ,.056,coat);
-    b.add(oval,shoulder,handY-.048,handZ+.02,.039,.074,.046,skin,sitting ? -.9 : -.26);
-    if (bent) b.box(shoulder,handY+.022,handZ+.035,.078,.14,.017,0x1e2731,-.34);
-    if (bag) b.beam([k*.126,y+.48,.07],[k*.156,y+.179,.089],.035,.015,0x29303d);
+    const bent = reading && (k === 1 || twoHands);
+    const handX = bent && twoHands ? k*.055 : shoulder;
+    const handZ = bent ? .235 : sitting ? .266 : .083 - swing*.81;
+    const handY = bent ? y+.3 : sitting ? y+.107 : y-.024+.36*Math.abs(swing);
+    segment(shoulder,y+.46,0,shoulder,elbow,elbowZ,.071,coat);
+    segment(shoulder,elbow,elbowZ,handX,handY,handZ,.056,coat);
+    b.add(oval,handX,handY-.048,handZ+.02,.039,.074,.046,skin,sitting ? -.9 : -.26);
+    if (bent && (k === 1 || !twoHands)) {
+      // A phone, lit screen toward the face.
+      const px = twoHands ? 0 : handX;
+      b.box(px,handY+.012,handZ+.04,.074,.152,.011,0x101318,-.62);
+      b.layer(unlit).box(px,handY+.016,handZ+.033,.064,.136,.002,
+        [0x9cc7e8,0xdde8f2,0x86a9d8,0xf0e2c4][id%4],-.62);
+    }
+    if (bag) {
+      b.beam([k*.105,y+.5,-.05],[k*.12,y+.52,.04],.04,.016,0x1d232d);
+      b.beam([k*.12,y+.52,.04],[k*.14,y+.2,.108],.04,.014,0x1d232d);
+    }
   }
   b.add(oval,0,y-.015,0,width,.105,.123,pants);
   b.add(jacket,0,y,0,width,1,.134,coat);
@@ -104,11 +131,18 @@ function person(b, id, s, x, facing, time, walking, sitting, lean = 0, sway = 0,
     b.box(0,y+.245,.13,.011,.475,.011,trim);
     for (const k of [-1,1]) b.box(.077*k,y+.076,.115,.073,.014,.011,trim,0,k*.28,k*.39);
   }
+  // Quilted puffers; hoods on shells and fleeces.
+  if (id % 4 === 1) for (const h of [.1, .2, .3, .4])
+    b.add(oval,0,y+h,0,width*1.06,.009,.142,trim);
+  if (id % 2 === 0 && !bag) b.add(oval,0,y+.5,-.1,.1,.062,.06,coat,-.5);
   if (bag) {
-    b.add(oval,0,y+.277,-.159,.164,.254,.108,0x273449);
-    b.add(oval,0,y+.208,-.245,.133,.123,.054,0x465b6c);
+    const pack = [0x1b2027,0x273449,0x3a3f36,0x5b2f2a,0x23282f][id%5];
+    b.add(oval,0,y+.29,-.165,.155,.235,.1,pack);
+    b.add(oval,0,y+.18,-.25,.12,.1,.05,shade.set(pack).multiplyScalar(1.45).getHex());
+    b.box(0,y+.31,-.262,.16,.006,.012,0x0e1013);
+    b.rod([-.035,y+.52,-.14],[.035,y+.52,-.14],.008,pack);
   }
-  face(b,id,y+.713,skin,time);
+  face(b,id,y+.713,skin,time,reading ? .42 : 0);
 }
 
 // A passenger's route goes via the door center. During an imprecise stop the

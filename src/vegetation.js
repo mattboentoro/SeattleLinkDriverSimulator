@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PI, TAU, keep, random } from './gfx.js';
 import { outdoorTime } from './daylight.js';
 import { rock } from './surfaces.js';
+import { ultra } from './quality.js';
 
 export const leaves = keep(new T.Texture());
 leaves.colorSpace = T.SRGBColorSpace;
@@ -58,12 +59,14 @@ function canopy(index, shrub = false, distant = false) {
   const fir = index < 2;
   for (let i = 0; i < 3; i++)
     fan(PI*i/3,0,0,0,.5,1,0,shrub ? .47 : 0,.998);
-  const count = distant ? 2 : shrub ? 5 : fir ? 10 : 7;
+  const count = distant ? (ultra ? 4 : 2) : shrub ? 5 : fir ? (ultra ? 18 : 11) : (ultra ? 13 : 8);
   for (let i = 0; i < count; i++) {
-    const t = i/count, a = 2.4*i + index, r = fir ? .38*(1-t) : .23;
-    const y = shrub ? -.04 : fir ? .13+t*.69 : .29+t*.26;
-    fan(a,-Math.sin(a)*r,y,Math.cos(a)*r,(fir ? .34*(1-t*.75) : .31),
-      shrub ? .82 : fir ? .21 : .42, -r*.96, fir ? .15 : .35, fir ? .51 : .998);
+    const t = i/count, a = 2.4*i + index, r = fir ? .38*(1-t) : .23 + .05*Math.sin(i*1.7);
+    // Douglas fir and cedar boughs droop from the trunk in short tiers;
+    // broadleaf fans spread through the full crown rather than one shell.
+    const y = shrub ? -.04 : fir ? .1+t*.74 : .24+t*.36;
+    fan(a,-Math.sin(a)*r,y,Math.cos(a)*r,(fir ? .35*(1-t*.78) : .29+.06*Math.cos(i)),
+      shrub ? .82 : fir ? .19 : .44, -r*(fir ? 1.06 : .96), fir ? .15 : .35, fir ? .51 : .998);
   }
   const shape = new T.BufferGeometry();
   shape.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -80,9 +83,9 @@ const woods = [canopy(0,false,true),canopy(3,false,true)];
 // Beyond the streetside lots the complete silhouettes still sway and
 // backlight, but do not need individual branch cylinders or trunk shadows.
 export function woodland(b,x,y,z,h,conifer,seed) {
-  const w = h*((conifer ? .51 : .77)+.17*seed);
+  const w = h*((conifer ? .4 : .77)+.15*seed);
   b.layer(crown).add(woods[conifer ? 0 : 1],x,y-.08,z,w,h,w,
-    conifer ? 0xc8d7ce : seed < .23 ? 0xfed790 : 0xfdfdf1,0,TAU*seed);
+    conifer ? (seed < .4 ? 0xaec4bc : 0xc8d7ce) : seed < .23 ? 0xfed790 : 0xfdfdf1,0,TAU*seed);
 }
 const wood = keep(new T.MeshLambertMaterial());
 wood.onBeforeCompile = cutaway;
@@ -92,7 +95,7 @@ const fork = keep(mergeGeometries([trunk,...[-1,1].map(k =>
   new T.CylinderGeometry(.008,.022,.33,6).rotateZ(k*.77).translate(-k*.113,.338,0))]));
 
 export function fir(b, x, y, z, h, seed) {
-  const w = h*(.48+.13*seed);
+  const w = h*(.4+.11*seed);
   b.layer(wood).add(trunk,x,y,z,w,h,w,0x483429,0,TAU*seed);
   b.layer(crown).add(trees[seed > .72 ? 1 : 0],x,y-.035,z,w,h,w,seed > .5 ? 0xf7f1df : 0xc4d4cd,0,TAU*seed);
 }

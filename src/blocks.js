@@ -7,6 +7,7 @@ import { CURB, LANE, MOUTH, WALK, asphalt, gold, paint, sidewalk } from './pavem
 import { terrainAt } from './routes.js';
 import { PI, Parts, dispose, faces, group, mix, random } from './gfx.js';
 import { woodland } from './vegetation.js';
+import { ultra } from './quality.js';
 import { distantCar } from './vehicles.js';
 import { glazing, masonry, siding, surfaceFinish } from './surfaces.js';
 import { campusFootprint } from './technology.js';
@@ -481,13 +482,15 @@ function populate(root, tile, reserved, links) {
           distantCar(b,px+j*2.48+1.24,.033,pz,rng() < .5 ? 0 : PI,Math.floor(rng()*1e6));
       }
     } else {
-      for (let j = 0; j < (kind === 'f' ? 3 : 1); j++) {
-        const evergreen = rng() < (kind === 'f' ? .76 : .35);
+      // Second-growth Puget lowland forest: mostly Douglas fir, cedar and
+      // hemlock, 20-35 m tall, with alder and maple at the edges.
+      for (let j = 0; j < (kind === 'f' ? (ultra ? 5 : 3) : 1); j++) {
+        const evergreen = rng() < (kind === 'f' ? .82 : .4);
         const u = px+rng()*5-2.5, v = pz+rng()*5-2.5;
-        const height = 5+rng()*(evergreen ? 14 : 7), seed = rng();
+        const height = evergreen ? 8+rng()*(kind === 'f' ? 22 : 12) : 5+rng()*7, seed = rng();
         // The aerial sample is clear, but a randomized tree can move
         // several meters from the sample, into a street or its connector.
-        const radius = (evergreen ? .31 : .44)*height;
+        const radius = (evergreen ? .25 : .44)*height;
         if (open(u,v,radius) && !verges.some(occupied => occupied(u,v,radius)))
           woodland(b,u,0,v,height,evergreen,seed);
       }
