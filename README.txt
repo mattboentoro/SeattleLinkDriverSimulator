@@ -4,11 +4,8 @@ Play
 Open Link-Driver.html in a browser with WebGL 2 enabled. The file is
 self-contained. A static web host can also serve it unchanged. The loading
 screen stays up until the game has downloaded, the scenery and fonts are
-ready, and the 3D menu has rendered. Announcements use a male voice on
-the 1 Line and a female voice on the 2 Line when available. The game
-prefers installed English voices. If the browser has no matching voice,
-it requests a lower pitch for the 1 Line and a higher pitch for the 2 Line.
-Captions work without speech support.
+ready, and the 3D menu has rendered. Voice announcements use the browser's
+speech support; captions are built in.
 
 Choose a line, then select either terminal under Start from. Route map
 also lets you begin at an intermediate station. Tap Seattle for a downtown

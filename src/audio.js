@@ -1,26 +1,8 @@
-// Web Speech has no gender field. Match the English voice names exposed
-// by macOS, Windows and Chromium, not the browser's list order.
-const announcers = {
-  1: /\b(male|alex|aaron|evan|nathan|tom|daniel|oliver|arthur|lee|rishi|david|mark|guy|andrew|christopher|brian|ryan|george)(?:neural)?\b/i,
-  2: /\b(female|samantha|ava|allison|susan|victoria|karen|moira|serena|tessa|fiona|zira|aria|jenny|emma|michelle|sonia|hazel)(?:neural)?\b|^Google US English$/i
-};
-
-function voiceForLine(voices, line) {
-  const names = announcers[line];
-  const matches = voices.filter(v => /^en(?:[-_]|$)/i.test(v.lang) &&
-    (names.test(v.name) || names.test(v.voiceURI)));
-  const local = matches.filter(v => v.localService);
-  const candidates = local.length || window.navigator.onLine === false ? local : matches;
-  return candidates.find(v => /^en[-_]US$/i.test(v.lang)) ?? candidates[0];
-}
-
 export class Sound {
   constructor() {
     this.enabled = true;
     this.paused = true;
     this.speech = window.speechSynthesis;
-    this.speech?.addEventListener('voiceschanged', () => this.speakPending());
-    this.speech?.getVoices();
   }
   unlock() {
     if (!this.enabled) return;
@@ -59,7 +41,7 @@ export class Sound {
   }
   setPaused(paused) {
     this.paused = paused;
-    if (paused || !this.enabled) this.cancelSpeech();
+    if (paused || !this.enabled) this.speech?.cancel();
     if (!paused) this.unlock();
     if (this.ctx) this.master.gain.setTargetAtTime(paused || !this.enabled ? 0 : .44, this.ctx.currentTime, .024);
   }
@@ -93,33 +75,15 @@ export class Sound {
       osc.stop(t + length + .018);
     });
   }
-  cancelSpeech() {
-    clearTimeout(this.voiceTimer);
-    this.pending = null;
-    this.speech?.cancel();
-  }
-  announce(text, line) {
+  announce(text) {
     if (!this.enabled || this.paused) return;
     this.chime([660, 880], .15, .61);
     if (!this.speech || !window.SpeechSynthesisUtterance) return;
-    this.cancelSpeech();
-    this.pending = { text, line };
-    this.speakPending();
-    // Allow the voice list to populate during the chime, but don't wait
-    // indefinitely on devices that lack a matching voice.
-    if (this.pending) this.voiceTimer = setTimeout(() => this.speakPending(true), 750);
-  }
-  speakPending(fallback = false) {
-    if (!this.pending) return;
-    const { text, line } = this.pending;
-    const voice = voiceForLine(this.speech.getVoices(), line);
-    if (!voice && !fallback) return;
-    clearTimeout(this.voiceTimer);
-    this.pending = null;
-    const words = new window.SpeechSynthesisUtterance(text.replaceAll('/', ', ').replace('SeaTac', 'Sea Tack').replace('SODO', 'So Dough'));
+    this.speech.cancel();
+    const words = new SpeechSynthesisUtterance(text.replaceAll('/', ', ').replace('SeaTac', 'Sea Tack').replace('SODO', 'So Dough'));
+    const voice = this.speech.getVoices().find(v => v.lang.toLowerCase() === 'en-us' && v.localService);
     if (voice) words.voice = voice;
-    else words.pitch = line === 1 ? .82 : 1.16;
-    words.lang = voice?.lang ?? 'en-US';
+    words.lang = 'en-US';
     words.rate = .97;
     words.volume = .84;
     this.speech.speak(words);

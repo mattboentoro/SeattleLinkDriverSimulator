@@ -213,7 +213,7 @@ function start() {
   camera(0, false);
   draw();
   beginLoop();
-  sound.announce(`${drive.stop.name}. ${route.line} Line to ${route.destination}.`, route.line);
+  sound.announce(`${drive.stop.name}. ${route.line} Line to ${route.destination}.`);
 }
 
 function clearInputs() {
@@ -245,7 +245,7 @@ function frame(now) {
       toast(`${event.change > 0 ? '+' : '−'}${Math.abs(event.change)}  ${event.text}`, event.change > 0 ? 'plus' : 'minus');
     } else if (['next', 'arrive'].includes(event.type)) {
       const message = `${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`;
-      sound.announce(message, route.line);
+      sound.announce(message);
       captionUntil = drive.time + 3.2;
       text(el('caption'), message);
     } else if (event.type === 'warning' || event.type === 'clear') toast(event.text);
