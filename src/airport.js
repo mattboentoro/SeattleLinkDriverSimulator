@@ -397,7 +397,7 @@ function lakes(root) {
   b.finish();
 }
 
-function neighborhood(root, cutaways, layout) {
+function neighborhood(root, cutaways, layout, streets) {
   const b = new Parts(root), lots = new Buildings(root), rng = random(176);
   const building = (x,z,w,d,n,height,office = true) => {
     const block = group(root), city = new Buildings(block);
@@ -407,6 +407,10 @@ function neighborhood(root, cutaways, layout) {
     return block;
   };
   const { at, angle } = layout;
+  const occupied = (x,z,r) => {
+    const p = root.localToWorld(new T.Vector3(x,0,z));
+    return streets.some(street=>street.occupies(p.x,p.z,r));
+  };
   for (const [marker, u] of [[8497,-36],[8524,-36],[8557,-34],[8586,-35]]) {
     const [x,,z] = at(marker,u);
     lots.lot(x,.04,z,angle(marker),rng);
@@ -450,14 +454,14 @@ function neighborhood(root, cutaways, layout) {
   }
   for (let i = 0; i < 60; i++) {
     const x = 71 + (i % 10) * 12.5, z = 343 + Math.floor(i/10) * 19;
-    if (Math.abs(z - 372) < 15 || (x < 112 && z < 425)) continue;
+    if (Math.abs(z - 372) < 15 || (x < 112 && z < 425) || occupied(x,z,9)) continue;
     lots.house(x, 0, z, 0, 4.4 + rng() * 3, rng());
     tree(b, x - 5.1, 0, z + 5, 5 + 4 * rng(), rng());
   }
   for (let i = 0; i < 370; i++) {
     const z = -345 + rng() * 810, x = 94 + 104 * rng();
     if ((z > 64 && z < 343) || Math.abs(z - 372) < 14 || Math.abs(z - 3) < 8 ||
-      Math.abs(z + 110) < 10 || Math.abs(z + 224) < 12 || z < -201) continue;
+      Math.abs(z + 110) < 10 || Math.abs(z + 224) < 12 || z < -201 || z > 340 && occupied(x,z,4)) continue;
     (i % 3 ? fir : tree)(b, x, 0, z, 6.5 + 9 * rng(), rng());
   }
   for (let i = 0; i < 285; i++) {
@@ -758,7 +762,7 @@ export function buildAirport(parent, route, ground) {
   rentalCenter(plot('Rental car facility'));
   angleGarage(plot('Angle Lake garage'));
   lakes(group(root));
-  neighborhood(group(root),cutaways,layout);
+  neighborhood(group(root),cutaways,layout,ground.blocks.streets.filter(s=>s.marker>8700 && s.marker<9500));
   streetDetails(group(root),layout,paths);
   root.updateMatrixWorld(true);
   return { root, paths, cutaways, plane, vehicles };

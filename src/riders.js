@@ -165,7 +165,7 @@ function passenger(b, d, slot, progress, exiting, train) {
   }
   const t = ease(clamp((progress - ((slot * 11) % 8) * .026) / .816, 0, 1));
   const waitS = d.stop.s - doorZ + (exiting ? 1 : -1) * (.427 + row * .57);
-  const narrow = d.stop.ramp || d.stop.name === 'SeaTac/Airport';
+  const narrow = d.stop.ramp || d.stop.name === 'SeaTac/Airport' || d.stop.underground && sign < 0;
   const waitX = sign * (narrow ? 2.12 + (slot % 3) * .1 : 2.63 + (slot % 3) * .42);
   const path = [[waitS, waitX], [doorS, 1.92 * sign], [doorS, 0], [d.s - z, 0], [d.s - z, x]];
   const i = Math.min(3, Math.floor(t * 4)), p = path[i], q = path[i + 1];
@@ -192,7 +192,8 @@ export class Riders {
       if (Math.abs(st.s - d.s) > 150) continue;
       for (let i = 0; i < 7; i++) {
         const offset = i < 3 ? 4 + i * 2.33 : 17 - 12.8 * i;
-        const waiting = st.ramp || st.name === 'SeaTac/Airport' ? 4.73 : 2.51 + (i % 3) * .521;
+        const waiting = st.ramp || st.name === 'SeaTac/Airport' ? 4.73 :
+          st.underground && st.side < 0 ? 2.32 : 2.51 + (i % 3) * .521;
         person(b, 71 + i + st.id, st.s + offset, st.side * waiting,
           st.side * (-PI / 2 + .51 * Math.sin(d.time * .51 + i)), d.time, false, false);
       }

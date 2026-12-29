@@ -104,6 +104,7 @@ export function platformDestinations(stop, towardLynnwood) {
 }
 
 export const DECK_HEIGHT = 9.4;
+export const CHINATOWN_LID = 15;
 
 // The road stays at street level. Smooth the compressed rail heights over
 // 128 m, with flat buffers at platforms, grade crossings and the lake bridges.
@@ -143,6 +144,7 @@ function elevationProfile(route) {
     flats.push({ a, b, h: 0 });
     flats.push({ a: at(8633), b: at(8633), h: DECK_HEIGHT });
     flats.push({ a: Math.min(at(8880), at(9050)), b: Math.max(at(8880), at(9050)), h: DECK_HEIGHT });
+    flats.push({ a: at(9246)-12, b: at(9246)+12, h: DECK_HEIGHT });
   }
   const radii = [48, 16], buffer = radii[0] + radii[1];
   for (const st of route.stops) {
@@ -194,19 +196,23 @@ function elevationProfile(route) {
 
 export function terrainAt(route, s) {
   const station = route.stops.find(stop => s >= stop.s - 72 && s < stop.s + 22);
-  const section = route.geo.sections.find(range => s >= range.start && s < range.end);
+  const marker = route.geo.outbound(s + 24);
+  // The short bores at Union Station are measured from the platform,
+  // not from the stopping mark on either side of it.
+  const sample = marker >= 4800 && marker < 5078 ? s + 24 : s;
+  const section = route.geo.sections.find(range => sample >= range.start && sample < range.end);
   const leg = route.legs.find(l => s >= l.start && s < l.end);
   let area = station?.area ?? (leg ? (s < leg.start + leg.length * .5 ? leg.from : leg.to) :
     s < 0 ? route.stops[0].area : route.stops.at(-1).area);
-  const marker = route.geo.outbound(s + 24);
   const flyover = route.line === 2 && marker >= 7270 && marker < 7664;
   let elevated = flyover || route.height(s) > 2;
   const partial = station?.underground && station.level !== 'Underground';
   const cut = station?.level === 'Open cut' || partial;
-  // The short open approach and the plaza lid have to meet the same
-  // physical ends of the platforms, not the two opposite stopping marks.
-  const tunnel = inBellevue(route, s) ? marker >= 7016 && marker < 7224 : section?.kind === 'tunnel';
-  const covered = partial ? s > station.s - 48 && s < station.s - 18 : station ? station.underground : tunnel;
+  // Northgate's compressed viaduct needs to reach the ground before
+  // entering the portal, even on the longer return approach.
+  const tunnel = inBellevue(route, s) ? marker >= 7016 && marker < 7224 :
+    section?.kind === 'tunnel' && (marker >= 2250 || route.height(s) <= 0);
+  const covered = partial ? Math.abs(s-station.s+24)<CHINATOWN_LID : station ? station.underground : tunnel;
   if (covered) {
     area = 'tunnel';
     elevated = false;

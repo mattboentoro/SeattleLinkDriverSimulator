@@ -31,6 +31,47 @@ Mount Baker. Follow the 2 Line from Redmond Technology past the Sammamish
 River and the Marymoor fields. Beyond Marymoor Village, the red trail
 bridge crosses Bear Creek next to the train.
 
+Lynnwood to Northgate
+Start at Lynnwood City Center and turn toward the bus bays. Follow 46th
+through the transit center to 202nd, 48th and 200th. At Mountlake Terrace
+look down at the freeway bus island, the walkway to the garage and the
+236th Street crossing. The bus plaza at Shoreline North is on the garage
+roof, level with NE 185th. The Shoreline South garage is on 5th Avenue NE.
+
+At Northgate look east across the transit island to Copperleaf, Thornton
+Place and the creek channel. The Kraken Community Iceplex is north of the
+station near Northgate Way. To the west, the John Lewis Memorial Bridge
+leads to the paths through the natural area and North Seattle College.
+
+Kent and Federal Way
+From Angle Lake, follow I-5 over S 200th and under S 216th. At Kent Des
+Moines, follow S 236th across Pacific Highway S toward Highline College.
+South of Midway, the route runs beside woods and housing. Star Lake has
+two side platforms with ramps at one end and a lit passage from the garage
+to the freeway bus stop at the other. Look west of the Federal Way bus loop
+for Town Square Park and the performing arts center. The Commons is across
+S 320th Street.
+
+Redmond
+The Redmond Technology garage sits over the bus lanes. Follow 156th Avenue
+NE and SR 520 north toward the Sammamish River. At Marymoor Village the
+train passes through the solar-topped garage, alongside the bus bays.
+Orbit cuts away the garage when it blocks the train. Follow the street
+around the end of the bays to NE 70th and 176th. At Downtown Redmond,
+166th crosses under the station between Cleveland Street and Town Center.
+
+Underground stations
+Use Cab or Passenger for the ceilings and Orbit for a cutaway. Look for
+the colored bands at Roosevelt, the windows at U District, the illuminated
+blue walls at University of Washington and the high trusses at Capitol Hill.
+Approaching Westlake from Capitol Hill, look up between the stairs for the
+terracotta clock. It advances with the simulation and stops when paused.
+Symphony has a coffered ceiling and Pioneer Square a ribbed vault.
+At International District/Chinatown, look up for the plaza roof, daylight
+openings and green-framed stair pavilions. The glass-block wall faces
+the red-tiled platform on the Union Station side.
+On the 1 Line the twin Beacon Hill caverns share three cross-passages.
+
 Trackside signals and buses
 For a close view, start the northbound 1 Line at SODO and approach
 S Holgate Street. Look for the blue and gold Metro coach at the crossing
@@ -316,8 +357,53 @@ Where space permits, the cross streets taper into the mapped roads.
 The track is much shorter than the real route, so distant neighborhoods
 are sampled rather than continuous city maps.
 
-To regenerate those tiles, install osmium, shapely 2, numpy and pillow in a
-separate Python environment. Use OSM extracts with nodes before ways that
+Extension and Northgate references
+The detailed station maps, garage outlines, streets, parks and waterways
+use OpenStreetMap ways checked in December 2026. Street and building
+placement in Orbit is adapted to the short driving distances. The main
+streets join actual bridge landings and station entrances. At the edges
+of the sampled neighborhoods, compatible street ends join nearby pavement;
+where a through street cannot fit, a local street can end in a turnaround.
+Google Maps, Street View and photos found with Google Images were visual
+references only. Some images predate opening; station access information
+and newer project photographs take precedence. The models, clock faces
+and station decoration are original, simplified interpretations, not
+scans. The game includes no Google images, tiles or panorama data.
+https://www.openstreetmap.org/way/1178812355
+https://www.openstreetmap.org/way/106931078
+https://www.openstreetmap.org/way/1301791622
+https://www.openstreetmap.org/way/1270724144
+https://www.openstreetmap.org/way/940481177
+https://www.openstreetmap.org/way/842065364
+https://www.openstreetmap.org/way/1144978782
+https://www.openstreetmap.org/way/1113187235
+https://www.openstreetmap.org/way/161639678
+https://www.openstreetmap.org/way/377367750
+https://www.openstreetmap.org/way/1141452288
+https://www.openstreetmap.org/way/1433102302
+https://www.soundtransit.org/ride-with-us/stops-stations/shoreline-north-185th-station
+https://www.soundtransit.org/ride-with-us/stops-stations/shoreline-south-148th-station
+https://www.soundtransit.org/ride-with-us/stops-stations/northgate-station
+https://www.soundtransit.org/ride-with-us/stops-stations/kent-des-moines-station
+https://www.soundtransit.org/ride-with-us/stops-stations/star-lake-station
+https://www.soundtransit.org/ride-with-us/stops-stations/federal-way-downtown-station
+https://seattletransitblog.com/2025/12/04/federal-way-link-extension-a-sneak-peek/
+https://www.soundtransit.org/ride-with-us/stops-stations/redmond-technology-station
+https://www.soundtransit.org/ride-with-us/stops-stations/marymoor-village-station
+https://www.soundtransit.org/ride-with-us/stops-stations/downtown-redmond-station
+https://www.soundtransit.org/blog/platform/fresh-pics-getting-redmond-ready-light-rail
+https://www.redmond.gov/1198/Light-Rail-Extension
+https://www.4culture.org/public_art/downtown-seattle-transit-tunnel/
+https://www.zombiezodiac.com/rob/ped/clock/westlake.htm
+https://www.openstreetmap.org/way/1554892765
+https://www.openstreetmap.org/way/235385502
+https://www.subwaynut.com/pnw/seattle_transit_tunnel/international_district_chinatown/index.php
+https://www.mottmac.com/en-gb/projects/beacon-hill-station-and-tunnels/
+https://www.soundtransit.org/blog/platform/literal-glow-were-upgrading-lighting-systems-some-our-busiest-light-rail-stations
+
+Regenerating station blocks
+To regenerate src\station-blocks.json, install osmium, shapely 2, numpy and
+pillow in a separate Python environment. Use OSM extracts with nodes before ways that
 cover both lines, including the corridor south to Federal Way and the
 outer neighborhoods. For example, with Geofabrik's Washington extract:
 python tools\render_blocks.py dist\washington-latest.osm.pbf
@@ -444,7 +530,9 @@ https://seattletransitblog.com/2025/03/07/redmond-link-stations-and-walkability/
 
 The data in src\map-data.json, src\rooflines.json, src\surface.json and
 src\station-blocks.json, the district layouts and landmarks in
-src\geography.js, and locations in src\blocks.js, src\map.js,
+src\geography.js and src\extension-data.js, and locations in src\blocks.js,
+src\extension-blocks.js, src\extension-roads.js, src\extension-stations.js,
+src\northgate.js, src\map.js,
 src\roads.js, src\road-guides.js, src\overpasses.js, src\station-sites.js,
 src\technology.js, src\stadiums.js, src\junction.js, src\bus-bases.js,
 src\wayside.js, src\airport.js,

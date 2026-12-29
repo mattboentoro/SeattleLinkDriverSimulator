@@ -6,7 +6,7 @@ import { CURB, LANE, WALK, asphalt, carriageway, gold as yellow, paint as white,
 import { surfaceFinish } from './surfaces.js';
 
 const concrete = 0xb8bbb6;
-const streetLane = 3.16;
+export const streetLane = 3.16;
 export const roadHalfWidth = lanes => lanes * streetLane / 2 + .66;
 export const streetEdge = (at,marker,offset,lanes) => (u,h=0) => at(marker,offset+u*CURB/roadHalfWidth(lanes),h);
 
@@ -44,30 +44,35 @@ export function trackCoordinates(route, frame) {
   };
 }
 
+export function roadPath(points,step) {
+  const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
+  const length = curve.getLength(), count = Math.ceil(length/step);
+  // A spline otherwise dips below grade at a merge and lifts the
+  // intersecting street where it should be flat.
+  const path = Array.from({ length: count + 1 }, (_, i) => {
+    const t = curve.getUtoTmapping(i / count);
+    const j = Math.min(points.length - 2, Math.floor(t * (points.length - 1)));
+    const a = points[j][1], b = points[j + 1][1], p = curve.getPoint(t);
+    p.y = Math.max(Math.min(a, b), Math.min(p.y, Math.max(a, b)));
+    return p;
+  });
+  return {path,length};
+}
+
 // Pavement, lane markings and traffic share the same sampled normals.
 // The reference level for a bridge may be well below the station plaza.
 export function roadNetwork(parent) {
   const paths = [], bridges = [];
   function road(name, points, lanes, { speed = 0, oneWay = false, divided = false, cover = false, marked = true,
-    deck = p => p.y > .32, onSpan, startEdge, endEdge, frontage = false } = {}) {
+    deck = p => p.y > .32, onSpan, opening, startEdge, endEdge, frontage = false, samples } = {}) {
     const root = group(parent);
     root.name = name;
     if (cover) bridges.push(root);
-    const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
     const joined = !!(startEdge || endEdge);
     const through = (oneWay || divided) && joined;
     const highway = (oneWay || divided) && (joined || speed>=14);
     const step = through ? 2 : frontage || !marked || joined ? 1.5 : 3.5;
-    const length = curve.getLength(), count = Math.ceil(length/step);
-    // A spline otherwise dips below grade at a merge and lifts the
-    // intersecting street where it should be flat.
-    const path = Array.from({ length: count + 1 }, (_, i) => {
-      const t = curve.getUtoTmapping(i / count);
-      const j = Math.min(points.length - 2, Math.floor(t * (points.length - 1)));
-      const a = points[j][1], b = points[j + 1][1], p = curve.getPoint(t);
-      p.y = Math.max(Math.min(a, b), Math.min(p.y, Math.max(a, b)));
-      return p;
-    });
+    const {path,length} = samples ?? roadPath(points,step), count = path.length-1;
     const wide = frontage && lanes===4;
     const pitch = wide ? 3.54 : frontage ? 3.84 : through ? LANE : streetLane;
     const median = divided && through ? 1.5 : 0;
@@ -90,7 +95,7 @@ export function roadNetwork(parent) {
       const a = path[Math.max(0, i - 1)], z = path[Math.min(count, i + 1)];
       const angle = Math.atan2(z.x - a.x, z.z - a.z);
       const dx = -Math.cos(angle), dz = Math.sin(angle);
-      const blend = frontage ? 10 : 5;
+      const blend = divided ? 24 : frontage ? 10 : 5;
       const tie = i < blend && startEdge || count-i < blend && endEdge;
       if (!tie) return (u, h = 0) => [p.x+dx*u,p.y+h,p.z+dz*u];
       // Rotate the cross-section gradually. Changing its normal in a
@@ -143,7 +148,7 @@ export function roadNetwork(parent) {
             quad(a(lip,-.77),a(lip,.56),joint(.56),joint(-.77),0x686f6d);
           }
         }
-        if (!raised && (!divided || median)) continue;
+        if (!raised && (!divided || median) || opening?.(path[i-1],path[i],k)) continue;
         const edge = divided && !raised ? k * .22 : u;
         quad(a(edge), c(edge), c(edge,.67), a(edge,.67), concrete);
         strip(edge, edge - k * (raised ? .27 : .22), .67, white);

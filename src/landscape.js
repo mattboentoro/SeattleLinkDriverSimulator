@@ -1,7 +1,7 @@
 import { Raycaster } from 'three';
 import { PI, Parts, group, point, random } from './gfx.js';
 import { landmarks, nearBellevue } from './geography.js';
-import { Buildings, fir, needle, tree, wheel } from './scenery.js';
+import { Buildings, needle, wheel } from './scenery.js';
 import { buildStadiumDistrict } from './stadiums.js';
 import { junction } from './junction.js';
 import { LENGTH } from './train.js';
@@ -53,10 +53,6 @@ function model(parent, kind) {
     b.box(0, 9, 0, 43, 19, 95, 0xd8b697);
     b.box(0, 19, 0, 45, 6, 103, 0xaa5241);
   }
-  if (kind === 'park') {
-    b.box(0, .1, 0, 266, 1, 218, 0x6c9048);
-    for (let i = 0; i < 30; i++) (i % 2 ? fir : tree)(b, 247 * rng() - 120, 0, 193 * rng() - 95, 17 + rng() * 18, rng());
-  }
   b.finish();
   city.finish();
   return obj;
@@ -68,17 +64,17 @@ export class Landscape {
     this.ground = ground;
     this.items = [];
     for (const p of landmarks) {
-      // The Redmond campus is built into the street blocks. A second,
+      // The Redmond campus and park are built into the blocks. A second,
       // distance-scaled copy would slide across SR 520 and the bridge.
-      if (p.kind === 'mountain' || p.kind === 'campus') continue;
+      if (p.kind === 'mountain' || p.kind === 'campus' || p.kind === 'park') continue;
       if (p.kind === 'football' || p.kind === 'ballpark' || p.kind === 'airport') continue;
       if (p.kind === 'cityHall' || p.kind === 'bellevue') continue;
       this.items.push({ ...p, obj: model(this.root, p.kind) });
     }
   }
-  cutaway(camera, s, items, mode) {
+  cutaway(camera, s, items, mode, northgate) {
     const district = this.airport ?? this.bellevue;
-    if (!this.root.visible) return;
+    const indoors = !this.root.visible;
     // The camera can pass inside a deck or garage. Cast from the train out
     // so we still hit front faces, and cut away just that obstruction.
     const { origin, direction } = sightline.ray;
@@ -100,22 +96,32 @@ export class Landscape {
       aim(offset);
       // Keep a whole bridge in view when it covers just the nose or tail.
       const blocksTrain = part => mode !== 3 || !part.userData.bridge || offset === 8.2 || sightline.far < 14;
-      if (district?.root.visible) for (const part of district.cutaways) {
+      if (!indoors && district?.root.visible) for (const part of district.cutaways) {
         if (blocksTrain(part)) hide(part);
       }
-      for (const { covers, ceiling, left, right } of items.values()) {
+      for (const { covers, ceiling, left, right, roof } of items.values()) {
+        if (indoors && !roof) continue;
         for (const { part, bounds } of covers) {
           if (blocksTrain(part) && bounds.distanceToPoint(origin) <= sightline.far && sightline.ray.intersectsBox(bounds)) {
             hide(part);
           }
         }
         // Orbit can pass through the portal before the train reaches it.
-        if (this.bellevue?.root.visible && mode === 3 && ceiling) {
-          for (const part of [ceiling,left,right]) hide(part);
+        if (mode===3 && ceiling && !roof && !indoors) {
+          if (northgate && offset===8.2) {
+            // Let the nose enter the portal. Cutting the bank for just
+            // the nose leaves the planted roof suspended over bare rails.
+            hide(left);
+            hide(right);
+            if (left.visible && right.visible) hide(ceiling);
+            else ceiling.visible = false;
+          } else if (this.bellevue?.root.visible) {
+            for (const part of [ceiling,left,right]) hide(part);
+          }
         }
       }
     }
-    if (mode !== 3 || !this.sodo?.visible) return;
+    if (indoors || mode !== 3 || !this.sodo?.visible) return;
     aim(8.2);
     for (const part of this.cutaways) part.visible = !obstructs(part);
     // At either end of the garage the center ray can miss a wall that

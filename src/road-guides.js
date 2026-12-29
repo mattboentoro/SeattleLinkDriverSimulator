@@ -5,7 +5,7 @@ const north = [
   [114,'N','181A','44th Ave W','Lynnwood'],
   [167,'S','179','220th St SW','Mountlake Terrace'],
   [291,'N','179','220th St SW','Mountlake Terrace'],
-  [319,'S','177','Edmonds','Lake Forest Park',104],
+  [293,'S','177','Edmonds','Lake Forest Park',104],
   [550,'N','178','236th St SW','Mountlake Terrace'],
   [696,'S','176','NE 175th St','Shoreline'],
   [797,'N','177','Edmonds','Lake Forest Park',104],

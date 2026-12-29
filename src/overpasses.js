@@ -15,7 +15,7 @@ const concrete = 0xb8b9b4, white = 0xe9e9df, steel = 0x485961, paving = 0x696f70
 const common = [
   [331,'228th St SW',2,20,51,18],
   [785,'NE 195th St',0,51,12],
-  [974,'NE 185th St',4,54,23],
+  [974,'NE 185th St',4,54,42],
   [1832,'NE 117th St',2,53,-11]
 ];
 const south = [
@@ -40,6 +40,7 @@ export function overheadRoads(route) {
     const s = platformAt(route,marker), half = lanes ? roadHalfWidth(lanes) : 1.79;
     const h = Math.max(route.height(s-half),route.height(s),route.height(s+half))-STREET_Y;
     const plaza = marker >= 7888 && marker <= 8103;
+    const through = lanes > 0 && (marker < 1450 || marker===9371 || route.line===2 && marker >= 9262);
     const deck = marker === 1832 ? 7.12 : plaza ? Math.max(.15,h+7.12) : Math.max(6.24,h+7.69);
     const run = plaza ? 0 : Math.max(10, deck*3.75);
     const origin = route.geo.track.point(s,MID), heading = route.geo.track.yaw(s)+(route.reverse ? 0 : PI);
@@ -49,6 +50,8 @@ export function overheadRoads(route) {
       const along = dx*t+dz*c, across = dx*c-dz*t;
       if (marker === 1832) return across > -88-r && across < -5+r && along > -30-r && along < 56+r;
       if (plaza) return Math.abs(along) < half+2+r && across > -right-5-r && across < left+5+r;
+      if (through) return Math.abs(along) < half+2+r+Math.abs(bend) &&
+        across > -right-run-7-r && across < left+run+7+r;
       if (bend && Math.abs(across) > (across < 0 ? right : left)+run-r)
         return Math.abs(across) < (across < 0 ? right : left)+run+25+r &&
           Math.abs(along-Math.sign(across)*bend) < 28+r;
@@ -56,7 +59,7 @@ export function overheadRoads(route) {
       return shoulder || Math.abs(along) < 21+r &&
         (Math.abs(across+right+run+6) < 5+r || Math.abs(across-left-run-6) < 5+r);
     };
-    return { name, s, marker, lanes, half, right, left, deck, run, occupies, plaza, bend };
+    return { name, s, marker, lanes, half, right, left, deck, run, occupies, plaza, bend, through };
   });
   if (route.line === 1) {
     const s = platformAt(route,7860), [x,,z] = route.geo.track.point(s,MID);
@@ -77,8 +80,7 @@ export function overheadRoads(route) {
     const c = Math.cos(angle), t = Math.sin(angle);
     roads.push({ name:'SR 520', marker:9700, s, half:12, extent:362, occupies:(u,v,r) => {
       const a = (u-x)*c-(v-z)*t, b = (u-x)*t+(v-z)*c;
-      return b >= -r && b <= 342+r && Math.abs(a-(b < 48 ? 42+b*.31 : 57)) < r+16 ||
-        a > 7-r && a < 125+r && Math.abs(b-256-(a-8)*.086) < r+8;
+      return b >= -r && b <= 341+r && Math.abs(a-(b < 48 ? 42+b*.31 : 57)) < r+16;
     }});
     // The split interstate is defined in track chainage, unlike a station
     // marker. Match its last cross-section exactly as Link turns north.
@@ -264,7 +266,14 @@ function bearCreek(root, route, frame, marker) {
     points[0] = join(0);
     if (side > 0) points.reverse();
     road('SR 520 '+(side > 0 ? 'West' : 'East'),points,3,
-      {speed:21,oneWay:true,startEdge:side<0 && join,endEdge:side>0 && join});
+      {speed:21,oneWay:true,startEdge:side<0 && join,endEdge:side>0 && join,onSpan(a,c,w,raised) {
+        if (raised) return;
+        for (const k of [-1,1]) {
+          const edge = k*(w-.16);
+          b.beam(a(edge,.33),c(edge,.33),.31,.68,concrete);
+          b.beam(a(edge,.67),c(edge,.67),.22,.079,white);
+        }
+      }});
     for (const [x,y,z] of center.slice(3,-2)) {
       if (z === 119 || z === 150) continue;
       const u = x+side*6.05;
@@ -279,9 +288,7 @@ function bearCreek(root, route, frame, marker) {
       b.beam(at(center[i]),at(center[i+1]),.41,1.22,0x717f82);
     }
   }
-  // Redmond Way passes under both carriageways before 520 returns to grade.
   b.box(57,-.34,333,23.57,.8,18.6,concrete);
-  road('Redmond Way',[[8,.13,256],[57,.14,260],[124,.14,266]],4,{speed:12});
   for (const x of [42,72]) {
     b.cyl(x,4.06,249,.12,8.25,steel);
     b.box(x,8.06,249,4.11,.2,.33,white);
@@ -387,7 +394,6 @@ function ne117th(root, crossing) {
     b.cyl(x,(y-1.41)/2,z,.72,y-.83,concrete);
     b.box(x,y-1.21,z,3.47,.76,3.72,concrete);
   }
-  road('1st Ave NE',[[-82,.08,-30],[-82,.08,12]],2);
   for (const [x,z,w,d] of [[-82,-9,8,43],[-10,49,8,13]]) b.box(x,-.37,z,w,.82,d,concrete);
   b.finish();
   return { root, paths, vehicles:traffic(), marker };
@@ -409,8 +415,8 @@ function trail195(root,{deck,right,left,half}) {
     b.box(x+k*34,-.37,0,8,.92,5,concrete);
     for (const side of [-1,1]) {
       b.cyl(x+k*33,.66,side*1.27,.096,1.24,0xf1b437);
-      shrub(b,x+k*32,.71,side*3.21,3.62,1.53,1.84);
-      tree(b,x+k*30,0,side*5.44,9.23,.55);
+      shrub(b,x+k*30,.71,side*3.21,2.18,1.53,1.84);
+      tree(b,x+k*29,0,side*5.44,9.23,.55);
     }
   }
   b.finish();
@@ -443,10 +449,12 @@ export function roadBridge(parent, route, crossing) {
   const cheeks = [];
   // Sample the actual road edges. Straight beams spanning an entire
   // approach leave daylight under the eased crest and across bends.
-  road(name,points,lanes,{speed:10,onSpan(a,c,half,raised) {
+  const busEntry = (x,k) => marker===974 && k<0 && x>17 && x<37;
+  road(name,points,lanes,{speed:10,opening:(a,c,k)=>busEntry((a.x+c.x)/2,k),onSpan(a,c,half,raised) {
     const x = (a(0)[0]+c(0)[0])/2;
     const ramp = x < -right || x > left;
     for (const k of [-1,1]) {
+      if (busEntry(x,k)) continue;
       const trail = marker === 6158 && k > 0;
       const u = k*(half+(trail ? 3.22 : .65));
       b.beam(a(k*(half+.65),-.26),c(k*(half+.65),-.26),1.41,.78,concrete);
@@ -473,7 +481,10 @@ export function roadBridge(parent, route, crossing) {
     const head = k < 0 ? -right : left, foot = head+k*run;
     b.box(foot+k*3,-.26,k*bend,6,.58,half*2,concrete);
     const corner = foot+6*k;
-    if (bend) {
+    if (crossing.through) {
+      for (let i=-half+1; i<half; i+=1.45)
+        b.box(foot-.36*k,end+.12,k*bend+i,2.16,.022,.59,white);
+    } else if (bend) {
       const turn = Math.sign(bend);
       road(`${name} approach`,[[corner,.096,k*bend],[corner+7*k,.096,k*(bend+turn)],
         [corner+12*k,.096,k*(bend+8*turn)],[corner+13*k,.096,k*(bend+24*turn)]],2,
@@ -505,6 +516,7 @@ export function roadBridge(parent, route, crossing) {
     }
     b.box(head,deck/2-.44,0,1.56,deck-.42,half*2,concrete);
     metal.box(head,deck-.95,0,1.62,.31,half*2+.08,steel);
+    if (marker===331) continue;
     const base = Math.min(0, route.height(s)-STREET_Y-.27);
     const pier = k*9.38;
     b.box(pier,(base+deck-1.2)/2,0,1.15,deck-1.2-base,half*1.69,concrete);
@@ -514,6 +526,7 @@ export function roadBridge(parent, route, crossing) {
   for (const k of [-1,1]) {
     const z = k*(half+.65);
     for (let x = 8-right; x < left; x+=23) {
+      if (busEntry(x,k)) continue;
       metal.cyl(x,deck+3.86,z,.082,7.62,steel);
       metal.beam([x,deck+7.61,z],[x,deck+8,z-k*1.69],.12,.11,steel);
       metal.box(x,deck+7.92,z-1.79*k,.39,.103,.86,white);

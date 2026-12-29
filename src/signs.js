@@ -195,14 +195,14 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms, c
     const north = i === 0 ? route.reverse : !route.reverse;
     // Platform identification stays on its own posts in the exterior
     // cutaway views, where the canopy and its hanging signs are hidden.
-    for (const offset of [island ? -56 : -48, 8]) {
+    for (const offset of stop.underground ? [-46,-2] : [island ? -56 : -48, 8]) {
       const s = stop.s + offset, y = 3.26;
       const frame = place(group(root), s, x, y);
       base.box(...point(s, x + side * .87, 1.94), .164, 2.84, .18, steel, 0, yaw(s));
       base.box(...point(s, x, y), 3.78, .846, .337, steel, 0, yaw(s));
       for (const k of [-1, 1]) panel(frame, name, 0, 0, .173 * k, 3.73, .79, k === 1 ? 0 : PI);
     }
-    for (const offset of stop.ramp ? [11, 21].map(clearHalf) : [-43, -22, -4]) {
+    for (const offset of stop.ramp ? [11, 21].map(clearHalf) : stop.underground ? [-39,-24,-9] : [-43, -22, -4]) {
       const s = stop.s + offset, edge = island ? x : x + side * 1.72;
       const frame = place(group(root), s, edge, 2.87);
       for (const k of [-1, 1]) base.box(...point(s + 1.58 * k, edge, 1.69), .081, 2.34, .091, steel, 0, yaw(s));
@@ -215,7 +215,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms, c
       const width = isExit ? 2.24 : 3.72, height = isExit ? .57 : .81;
       const frame = place(group(roof), s, x, 3.35);
       canopy.box(...point(s, x, 3.35), width + .065, height + .065, .174, steel, 0, yaw(s));
-      const drop = customStation ? (stop.code === 63 ? 4.5 : stop.area === 'eastMain' ? .58 : 1.48) : .81;
+      const drop = stop.underground ? .92 : customStation ? (stop.code === 63 ? 4.5 : stop.area === 'eastMain' ? .58 : 1.48) : .81;
       for (const k of [-1, 1]) canopy.cyl(...point(s, x + k * width * .33, 3.625 + drop / 2), .034, drop, steel);
       panel(frame, isExit ? exit : direction(north, -side), 0, 0, .092, width, height);
       panel(frame, isExit ? exit : direction(island ? !north : north, island ? -side : side),

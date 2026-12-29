@@ -198,9 +198,9 @@ export class View {
     const deck = bellevue ? Math.min(marker - 7270, 7744 - marker) / 81 : 0;
     const rise = underground ? 0 : ease(clamp(Math.max(deck, d.route.height(cameraS) / DECK_HEIGHT), 0, 1));
     c.up.set(0, 1, 0);
-    const openPortal = underground && (this.mode !== 3 || !terrain.station?.underground) &&
+    const openPortal = underground && (terrain.cut || (this.mode !== 3 || !terrain.station?.underground) &&
       (terrainAt(d.route,cameraS+70).area !== 'tunnel' ||
-        this.mode === 3 && terrainAt(d.route,cameraS-LENGTH).area !== 'tunnel');
+        this.mode === 3 && terrainAt(d.route,cameraS-LENGTH).area !== 'tunnel'));
     const enclosed = underground && !openPortal;
     this.sky.visible = !enclosed;
     this.scene.background.set(enclosed ? 0x112131 : 0xadddf5);

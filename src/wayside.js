@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { PI, groundPoint, group, keep, panel, random, texture, yaw } from './gfx.js';
-import { INNER, MID, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
+import { INNER, MID, STAR_LAKE_EXIT, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
   frontage, riverAt, roadCenter, trail520, trailHeight } from './roads.js';
 import { highwayFont, highwayGuides, routeShield } from './road-guides.js';
 import { terrainAt } from './routes.js';
@@ -171,9 +171,9 @@ export function guideLocations(route) {
       if (terrainAt(route,s).area === 'tunnel') continue;
       const along = heading === 'S' || heading === 'E';
       const dir = along !== route.reverse ? 1 : -1;
-      const span = hwy.edge - hwy.median - .52;
+      const span = (hwy.edge-hwy.median)/hwy.stretch-.52;
       const u = MID + hwy.offset + dir * (hwy.edge + hwy.median)/2;
-      const headingY = route.geo.track.yaw(s) + (dir < 0 ? PI : 0);
+      const headingY = route.geo.track.yaw(s)+(dir<0 ? PI : 0)-(hwy.stretch>1 ? Math.atan(hwy.slope) : 0);
       const position = route.geo.track.point(s,u,STREET_Y-freewayDrop(route,s));
       const city = hwy.number === 90 ? (along ? 'Spokane' : 'Seattle') :
         hwy.number === 520 ? (along ? 'Redmond' : 'Seattle') :
@@ -209,10 +209,11 @@ export function highwayDetails(b, route, s, lake, guides, overhead) {
     const at = left ? a : a+2, end = right ? a+4 : a+2;
     const first = expressway(route,at), last = expressway(route,end);
     const drop = freewayDrop(route,at), endDrop = freewayDrop(route,end);
-    const beam = (offset, y, w, h, c) => b.beam(
-      groundPoint(at, MID + (first ?? hwy).offset + offset, y-drop),
-      groundPoint(end, MID + (last ?? hwy).offset + offset, y-endDrop), w, h, c);
-    if (!hwy.split) beam(0, .23, .53, .9, concrete);
+    const beam = (offset,y,w,h,c,final=offset) => b.beam(
+      groundPoint(at,MID+(first ?? hwy).offset+offset,y-drop),
+      groundPoint(end,MID+(last ?? hwy).offset+final,y-endDrop),w,h,c);
+    const marker = route.geo.outbound((at+end)/2+24);
+    if (!hwy.split && (marker<404 || marker>423)) beam(0,.23,.53,.9,concrete);
     // Along North Creek the path shares the highway deck over 140th
     // and NE 24th, with a fence separating cyclists from traffic.
     if (hwy.number===520 && (trailHeight(route,at)>STREET_Y+.1 || trailHeight(route,end)>STREET_Y+.1)) {
@@ -229,9 +230,10 @@ export function highwayDetails(b, route, s, lake, guides, overhead) {
       }
     }
     for (const side of [-1, 1]) {
-      const edge = hwy.edge - .19;
-      beam(side * edge, .12, .33, .68, concrete);
-      beam(side * edge, .49, .22, .079, white);
+      if (route.line===1 && side*hwy.offset<0 && marker>=STAR_LAKE_EXIT-2 && marker<STAR_LAKE_EXIT+20) continue;
+      const edge = (first ?? hwy).edge-.19, next = (last ?? hwy).edge-.19;
+      beam(side*edge,.12,.33,.68,concrete,side*next);
+      beam(side*edge,.49,.22,.079,white,side*next);
       if (hwy.split) beam(side * (hwy.median + .16), .14, .28, .73, concrete);
       if (lake) {
         const half = (hwy.edge - hwy.median) / 2;
@@ -255,7 +257,7 @@ export function highwayDetails(b, route, s, lake, guides, overhead) {
     }
   }
   const at = route.geo.outbound(s), hwy = expressway(route,s+4);
-  if (!hwy || overhead || freewayDrop(route,s+4) || Math.abs(hwy.slope) > .16 || (at > 320 && at < 412) ||
+  if (!hwy || overhead || freewayDrop(route,s+4) || Math.abs(hwy.slope) > .16 || (at > 287 && at < 412) ||
     (hwy.number === 520 && Math.abs(at - 9146) < 14)) return;
   if (s % 48 === 0 && !guides.some(g => Math.abs(g.s-s-4)<5)) {
     for (const side of hwy.split ? [-1, 1] : [0]) {
@@ -353,11 +355,13 @@ function bearCreekTrail(b, route) {
   }
 }
 
-function overInterstate(b,route,s,spur) {
+function overInterstate(b,route,s,spur,through=false) {
   const highway = expressway(route,s), {offset,edge} = highway, side = Math.sign(offset);
   const wide = spur === 'S 320th St', curb = wide ? 9.1 : 6;
   const center = Math.abs(freewayFrontage(highway,freewayDrop(route,s)));
-  const a = spur ? INNER+9 : INNER-.4, end = center-3.7;
+  const street = through && (frontage(route,s-7,side)==='street' || frontage(route,s+7,side)==='street');
+  const a = spur && !wide ? 25 : street || wide ? INNER+9.41 : INNER-.4;
+  const end = center-(through ? .12 : 3.7);
   const deck = b.layer(bridge), metal = b.layer(railSteel), road = b.layer(asphalt);
   const p = (x,z,h) => groundPoint(s+z,MID+side*x,STREET_Y+h);
   const span = (batch,z,h,w,d,tint) => batch.beam(p(a,z,h),p(end,z,h),w,d,tint);
@@ -393,6 +397,7 @@ function overInterstate(b,route,s,spur) {
       deck.box(...p(x,k*(curb-1.49),7.59),.52,.11,.92,white,0,angle);
     }
   }
+  if (through) return;
   // Continue past the back wall to the local street and its sidewalk.
   road.beam(p(center,-19,.021),p(center,19,.021),7.64,.11,roadColor);
   deck.beam(p(center,-19,-.39),p(center,19,-.39),7.67,.72,concrete);
@@ -566,16 +571,14 @@ export function localFeatures(b, route, start, end, guides, crossings) {
   };
   for (const {s,position,headingY,span,signs} of guides)
     if (s >= start && s < end) gantry(b,position,headingY,span,signs);
-  // These two streets span the freeway only, not the active tracks.
-  const north = platformAt(route,2116), south = platformAt(route,10694);
-  if (north >= start && north < end) overInterstate(b,route,north,'N 92nd St');
-  if (route.line === 1 && south >= start && south < end) overInterstate(b,route,south,'S 320th St');
-  for (const {s,name,other,frontage:turnout,shortSide} of crossings) {
+  const north = platformAt(route,2116);
+  if (north >= start && north < end) overInterstate(b,route,north,'N 92nd St',true);
+  for (const {s,name,other,frontage:turnout,shortSide,through} of crossings) {
     if (!name || s < start || s >= end) continue;
     const drop = freewayDrop(route,s);
-    if (drop > 6) overInterstate(b,route,s);
+    if (drop > 6) overInterstate(b,route,s,name==='S 320th St' ? name : null,through);
     if (drop < -6) underInterstate(b,route,s);
-    if (drop < -6 && expressway(route,s).number !== 599) {
+    if (drop < -6 && !through && expressway(route,s).number !== 599) {
       // Continue the far end under the freeway to the local frontage,
       // except where the full Interurban Avenue is already modeled.
       const road = b.layer(asphalt), x = MID+turnout;

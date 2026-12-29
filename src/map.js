@@ -1,4 +1,4 @@
-import { airportDistrict, basemap, bellevueStop, inBellevue, landmarks, project, stadiumDistrict } from './geography.js';
+import { airportDistrict, basemap, bellevueStop, inBellevue, inExtension, landmarks, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
 import { drawAerial } from './metro.js';
 import { highwayLabels, routeShield, streetsFor } from './road-guides.js';
@@ -188,6 +188,10 @@ function drawStadiums(c, scale, stroke) {
   shape([[-988,904],[-903,904],[-865,947],[-865,1006],[-988,1006]], '#42815c');
   shape([[-988,966],[-948,966],[-948,1006],[-988,1006]], '#bd8057');
   shape(roof, '#8e9ba5', '#b0bdc2');
+  if (scale > .1) {
+    shape(stadiumDistrict.unionPlaza,'#997b70');
+    for (const r of stadiumDistrict.stairRoofs) shape(r,'#316965','#8eb9bf');
+  }
 }
 
 export class RailMap {
@@ -221,6 +225,7 @@ export class RailMap {
       else if (route.line === 1 && at >= 8190 && at <= 9200)
         this.focus(route.geo.locate(drive.s), Math.min(this.w / 2310, this.h / 2220, .21));
       else if (inBellevue(route, drive.s)) this.focusBellevue(route.geo.locate(drive.s));
+      else if (inExtension(route,at)) this.focusExtension(route.geo.locate(drive.s));
       else this.focus(route.geo.locate(drive.s), .05);
     } else if (index) this.focusStop(route.stops[index]);
   }
@@ -255,6 +260,7 @@ export class RailMap {
   }
   focusStop(stop) {
     if (stop.code === 53 || stop.code === 54) this.focusDistrict();
+    else if (inExtension(this.route,this.route.geo.outbound(stop.s))) this.focusExtension(stop.xy);
     else if (stop.name === 'South Bellevue') this.focus(stop.xy, Math.min(this.w/1180,this.h/1060,.48));
     else if (bellevueStop(this.route, stop)) this.focusBellevue(stop.xy);
     else if (this.route.line === 1 && stop.code >= 63 && stop.code <= 65) {
@@ -263,6 +269,9 @@ export class RailMap {
       this.focus([x + (stop.code === 65 ? 250 : -210), y],
         Math.min(this.w / 1520, this.h / 1420, .35));
     } else this.focus(stop.xy);
+  }
+  focusExtension(xy) {
+    this.focus(xy,Math.min(this.w/1240,this.h/1120,.47));
   }
   focusBellevue([x, z]) {
     this.scale = this.base;
@@ -360,6 +369,21 @@ export class RailMap {
     c.scale(scale, scale);
     c.lineJoin = c.lineCap = 'round';
     drawAerial(c, this.aerial, scale, this.center, w, h);
+    const { north, south, east } = basemap.extensionDistricts;
+    const districts = [north, route.line === 1 ? south : east];
+    const fill = (rings,color) => {
+      c.fillStyle = color;
+      for (const ring of rings) {
+        c.beginPath();
+        line(c,ring);
+        c.closePath();
+        c.fill();
+      }
+    };
+    if (scale > .04) for (const district of districts) {
+      fill(district.parks,'#386352');
+      fill(district.water,'#0b293e');
+    }
     c.fillStyle = '#0b293e';
     c.strokeStyle = '#315368';
     c.lineWidth = 1 / scale;
@@ -392,6 +416,12 @@ export class RailMap {
       c.stroke();
     };
     if (scale > .04) drawStadiums(c, scale, stroke);
+    if (scale > .1) for (const district of districts) {
+      if (district.buildings) fill(district.buildings,'#678796');
+      fill(district.garages,'#89a6b7');
+      for (const drive of district.drives) stroke(drive,'#8eb9bf',Math.max(1.1,scale*6));
+      if (district.bridge) stroke(district.bridge,'#bde3db',Math.max(1.6,scale*5));
+    }
     if (route.line === 1 && scale > .017) drawAirport(c, scale, stroke);
     if (route.line === 2 && scale > .055) drawBellevue(c, scale, stroke);
     stroke(basemap.routes[2 - route.line].points, route.line === 1 ? '#397bb5' : '#24846e', 2.35);
@@ -489,6 +519,10 @@ export class RailMap {
         label(pin.name, x, y, '#ffd683', 11, 0, -22);
     }
     for (const dot of dots) if (!main.includes(dot)) stationLabel(dot);
+    if (scale > .1) for (const district of districts) {
+      for (const [name,x,z] of district.labels)
+        label(name,...this.xy([x,z]),'#bed6dc',10.3,0);
+    }
     if (route.line === 2 && scale > .1) {
       for (const [name, x, z] of [['Lake Bellevue',10398,-2230],
         ['Bellevue Way SE',9727,1650],['112th Ave SE',9678,1710],['SE 27th Pl',9548,1546],

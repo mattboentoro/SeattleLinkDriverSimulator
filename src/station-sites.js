@@ -3,6 +3,8 @@ import { bellevueDistrict } from './bellevue-data.js';
 import { southBellevueRoads } from './bellevue-roads.js';
 import { southBellevueBlocks } from './blocks.js';
 import { roadNetwork, stationCover, streetEdge, trackCoordinates } from './district-roads.js';
+import { shorelineTransit, terraceFlyer, transferGarage } from './extension-stations.js';
+import { northgateBlocks } from './northgate.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
 import { MID, RAINIER_AVE, SOUTH_BELLEVUE, SPRING, frontage, roadCenter, stationCrossings, streetSeam } from './roads.js';
 import { asphalt, bridge, glazing, masonry, surfaceFinish } from './surfaces.js';
@@ -367,6 +369,7 @@ export function stationSite(frame, route, stop, ground) {
   };
   const building = (x,z,w,d,floors,office = false,facade) => {
     const city = new Buildings(stationCover(frame));
+    if (Math.abs(x)>65) b.box(x,-.34,z,w+.79,.69,d+.77,0x878b83);
     city.lowRise(x,0,z,0,w,d,floors,office,rng());
     facade?.(city.trim);
     city.finish();
@@ -387,8 +390,9 @@ export function stationSite(frame, route, stop, ground) {
       }
     }
   };
-  const garage = (x,z,w,d,levels,solar = false) => {
+  const garage = (x,z,w,d,levels) => {
     const structure = stationCover(frame);
+    if (Math.abs(x)>65) b.box(x,-.34,z,w+.42,.69,d+.41,concrete);
     structure.position.set(x,0,z);
     const deck = group(structure);
     deck.scale.set(w/20.14,1,d/21.82);
@@ -397,7 +401,7 @@ export function stationSite(frame, route, stop, ground) {
     const top = levels*2.96+.76, roof = new Parts(structure,masonry,true);
     roof.layer(asphalt).box(0,top-.05,0,w-.39,.1,d-.37,paving);
     const side = -Math.sign(x);
-    const color = solar ? 0xb65b38 : stop.code === 42 ? 0xbb6138 : stop.code === 67 ? 0x937854 : 0x41617b;
+    const color = stop.code === 67 ? 0x937854 : stop.code===41 ? 0xb04b3a : 0x41617b;
     const door = side*(w/2+.12);
     for (let i=0; i<levels; i++) {
       const y = i*2.96;
@@ -412,13 +416,8 @@ export function stationSite(frame, route, stop, ground) {
     roof.box(door+side*.36,2.81,0,1.29,.21,6.17,color);
     for (const k of [-1,1]) roof.cyl(door+side*.4,.56,k*2.46,.081,1.14,0xf0b43c);
     const spaces = Math.floor((w-3)/2.24);
-    for (let v = -d/2+4; v < d/2-2; v+=9) {
+    for (let v = -d/2+4; v < d/2-2; v+=9)
       parkingRow(roof,-spaces*1.12,top,v,spaces,rng);
-      if (!solar) continue;
-      for (const u of [-w*.36,0,w*.36]) roof.box(u,top+1.03,v,.17,2.1,.17,steel);
-      roof.box(0,top+2.17,v,w-2,.15,5.8,0x32516f,.08);
-      for (let i = 1; i < spaces; i++) roof.box((i-spaces/2)*2.24,top+2.26,v,.044,.04,5.81,pale,.08);
-    }
     roof.finish();
     for (const end of [-1,1]) {
       const face = end*10.15;
@@ -432,7 +431,7 @@ export function stationSite(frame, route, stop, ground) {
     const length = 15*n+9;
     plaza(x,z,18,length,red ? 0x964f43 : paving);
     const side = Math.sign(x);
-    if (Math.abs(x) < 41) for (const k of [-1,1]) {
+    if (Math.abs(x) > 28 && Math.abs(x) < 41) for (const k of [-1,1]) {
       const gap = Math.abs(x)-28;
       plaza(x-side*(9+gap/2),z+k*(length/2-2.5),gap,5,paving);
     }
@@ -484,9 +483,29 @@ export function stationSite(frame, route, stop, ground) {
     panel(trim.parent,print(label,'#fffdf6',`#${tint.toString(16).padStart(6,'0')}`,512,64),
       x+side*.14,3.45,z,9.62,.89,side*PI/2);
   };
+  const bikeParking = (x,z,n) => {
+    plaza(x,z,3.2,n*1.22+1);
+    for (let i=0; i<n; i++) {
+      const v = z+(i-(n-1)/2)*1.22;
+      b.box(x,.74,v,2.04,1.42,1.16,0x809099);
+      b.box(x,1.48,v,2.13,.09,1.2,steel);
+      b.box(x-Math.sign(x)*1.04,.71,v,.087,1.28,1.05,sidewalk);
+      b.box(x-Math.sign(x)*1.1,.86,v+.31,.06,.13,.24,steel);
+    }
+  };
+  const post = (x,z,street,intersection) => {
+    b.cyl(x,1.97,z,.076,4.07,steel);
+    streetBlade(b,street,x,3.69,z+.1,0);
+    if (intersection) streetBlade(b,intersection,x+.1,3.09,z,PI/2);
+  };
+  const court = (x,z,w,d) => {
+    b.layer(asphalt).box(x,-.33,z,w,.77,d,paving);
+    const cars = Math.floor((w-4)/2.24);
+    for (let v=z-d/2+4; v<z+d/2-2.4; v+=10) parkingRow(b,x-cars*1.12,.068,v,cars,rng);
+  };
 
   switch (stop.name) {
-    case 'Lynnwood City Center':
+    case 'Lynnwood City Center': {
       garage(33,-25,20,39,5);
       busLoop(-33,-24,3);
       busLoop(-55,-24,3);
@@ -495,46 +514,115 @@ export function stationSite(frame, route, stop, ground) {
         tree(b,-44,.087,z,5.77,.23);
         shrub(b,-44,.51,z+2,1.41,.89,2.76);
       }
-      walk(-24,34,32);
+      walk(-24,39,39);
       parking(-37,29,50);
-      grove(-50,40,4,34,8);
+      grove(-51,43,4,25,8);
       grove(29,31,11,25,7);
-      walk(25,-24,32);
+      bikeParking(24,-13,4);
       greenway(24.3,20,46);
-      boulevard(-60,37,48);
-      plaza(-52,32,10,4,paving);
+      plaza(-37,38,5.8,56,paving);
+      plaza(-39,16,43,6,paving);
+      plaza(-37,61,5.8,10,paving);
+      plaza(-40,-49,37,5.14,paving);
+      plaza(-55,-.3,31,5.5,paving);
+      plaza(22,-25,7.5,5.6,paving);
       plaza(33,1,6.52,12,paving);
       for (const k of [-1,1]) {
         b.cyl(33+k*3.07,2.02,-1,.12,4.17,steel);
         b.box(33+k*3.07,3.86,-1,.68,.52,.76,0x39648a);
       }
       b.box(33,4.12,-1,6.74,.36,.55,0xf3b022);
+      // The layover apron and the short-stay court share 46th. Keep the
+      // entire apron below the street surface but above the outer ground.
+      const yard = b.layer(asphalt);
+      yard.box(-88,-.32,32,33,.76,35,0x626769);
+      yard.box(-86,-.32,14,6,.76,14,paving);
+      yard.box(-76,-.32,40,21,.76,6,paving);
+      yard.box(-93,-.32,53,6,.76,17,paving);
+      for (const z of [26,43]) {
+        for (let j=0; j<13; j++) {
+          const x = -102+j*2.35;
+          yard.box(x,.073,z,.086,.022,4.91,pale);
+          if (j<12 && rng()<.77) vehicle(b,[x+1.17,.089,z],z===26 ? 0 : PI,j+z,false,0,.91);
+        }
+      }
+      const lane = group(frame);
+      lane.position.set(-120,0,-31);
+      lane.rotation.y = -.78;
+      const layover = new Parts(lane,masonry,true);
+      layover.layer(asphalt).box(0,-.32,0,28,.76,56,paving);
+      for (const k of [-1,1]) {
+        layover.layer(asphalt).box(k*17,-.32,14*k,12,.77,6.1,paving);
+        for (let i=-1; i<=1; i++) {
+          parkedBus(layover,k*7,.07,16*i,k<0 ? 0 : PI);
+          layover.box(k*5.12,.095,16*i,.12,.029,12,pale);
+        }
+      }
+      layover.finish();
+      grove(-142,-10,8,13,9);
+      grove(-87,-62,18,12,11);
+      grove(-87,-16,4,9,6);
+      grove(-150,55,26,33,22,.68);
+      grove(-98,79,51,9,17,.62);
+      for (const z of [-46,-35,-24,-13,21,31,50,59]) {
+        const x = z<0 ? -61.72 : -56;
+        b.cyl(x,3.36,z,.105,6.74,steel);
+        b.box(x,6.76,z,1.48,.17,.62,sidewalk);
+      }
+      post(-75,4,'46th Ave W');
+      post(-122,24,'202nd St SW');
+      post(-154,-10,'48th Ave W');
       break;
+    }
     case 'Mountlake Terrace':
-      garage(43,-14,25,25,4);
-      parking(34,25,46);
-      parking(56,25,46);
-      walk(25,32,35);
-      grove(55,-44,15,23,13);
-      grove(-32,-6,12,18,9,.72);
-      plaza(-32,19,18,9);
-      shelter(b,-30,19,-1);
-      walk(-25,32,18);
-      greenway(23.8,-46,-9);
+      garage(-20,-10.2,13.8,17.4,4);
+      terraceFlyer(frame,route);
+      plaza(-11.98,-4,4.6,18,paving);
+      plaza(-19,1,12,6,paving);
+      parking(36,-17);
+      parking(55,-17);
+      for (const x of [36,55]) plaza(x,-15,5.69,41,paving);
+      plaza(37,-3.78,43,5.4,paving);
+      walk(24,-18,22);
+      bikeParking(25,22,5);
+      building(39,37,22,42,5,false,trim=>shop(trim,27.84,35,'TERRACE STATION',0x9b5040));
+      grove(43,-55,35,14,20,.79);
+      grove(-30,45,4,24,12,.78);
+      plaza(-25,17,22,9);
+      shelter(b,-27,17,-1);
+      walk(-16,40,36);
+      post(59,14,'236th St SW','Van Ry Blvd');
+      post(22,-45,'Park-N-Ride');
+      building(34,78,15,30,5,false,trim=>shop(trim,26.4,76,'TRAXX',0x425e65));
+      for (let i=0; i<6; i++) {
+        const x = -138+i*6;
+        tree(b,x,-.31,15+i*3,8+rng()*5,rng());
+        shrub(b,x,.39,17+i*3,3.5,1.18,3.46);
+      }
+      post(-105,-3,'Lakeview Dr');
       break;
     case 'Shoreline North/185th':
-      garage(36,-10,23,39,4);
-      building(57,-32,15,35,7);
-      busLoop(55,9,2);
-      parking(35,-46);
+      shorelineTransit(frame);
+      building(53,-33,14,44,7,false,trim=>shop(trim,45.79,-22,'KINECT',0x344f5d));
+      plaza(53,0,31,6.31,paving);
+      parking(54,16);
+      plaza(54,7,5,15,paving);
+      bikeParking(47,-4,3);
+      walk(62,-30,44);
       grove(-55,-19,6,64,16);
       playfield(frame,-110,-41,.165,'Shoreline Stadium');
-      boulevard(-75,-31,94);
       plaza(-90,15,37,7.6,paving);
       parking(-105,19);
       walk(-68,-32,83);
       greenway(-12.22,-53,28);
-      walk(23,-7,49);
+      plaza(24,-52,24,4.5);
+      plaza(12,-47,4,14);
+      for (const k of [-1,1]) {
+        b.box(k*11.27,1.32,0,.46,2.78,56,0x91968e);
+        b.box(k*11.27,2.74,0,.59,.21,56,pale);
+        for (let i=-8; i<=8; i++) b.box(k*11.27,1.29,3.36*i,.53,2.67,.16,steel);
+      }
+      post(60,6,'Garage entrance','8th Ave NE');
       plaza(8.43,-46,5.23,8.19);
       plaza(-9.83,-46,3.38,7.7);
       for (const k of [-1,1]) {
@@ -543,13 +631,20 @@ export function stationSite(frame, route, stop, ground) {
       }
       break;
     case 'Shoreline South/148th':
-      busLoop(33,-4,3);
-      garage(55,-12,21,42,5);
-      walk(45,11,66);
-      building(34,-49,18,24,7);
-      homes(56,22,2);
-      plaza(48,19,12,5.87,paving);
-      grove(-59,3,9,58,21,.76);
+      busLoop(32,1,3);
+      garage(50,21,16,43,5);
+      walk(45,-15,17);
+      plaza(53,-12,14,22,paving);
+      plaza(52,-25,6.4,12,paving);
+      plaza(49,49,26,5.8,paving);
+      plaza(41.5,36,4.16,31,paving);
+      plaza(33,50,30,5.86,paving);
+      homes(35,-49,1);
+      bikeParking(24,37,6);
+      building(-96,14,19,38,7,false,trim=>shop(trim,-86.42,16,'THE LINE',0x436175));
+      grove(-59,8,5,54,14,.76);
+      grove(-104,-55,18,11,11);
+      post(58,-39,'NE 148th St','5th Ave NE');
       greenway(-13.93,-25,43);
       break;
     case 'Pinehurst':
@@ -566,16 +661,44 @@ export function stationSite(frame, route, stop, ground) {
       walk(24,-19,44);
       break;
     case 'Northgate':
+      northgateBlocks(frame,rng);
       busLoop(34,17,3);
-      garage(38,-39,27,25,4);
-      building(57,-41,10,30,7);
-      parking(56,1,22,42);
-      walk(24,-39,20);
-      walk(45,18,48);
-      grove(-64,-27,4,38,9);
-      walk(-24,-38,23);
-      grove(-111,34,26,16,19,.64);
-      grove(-86,59,8,7,7,.54);
+      garage(42,-41,32,29,2);
+      garage(80,-40,14,28,4);
+      plaza(23,-41,9.26,5.93,paving);
+      plaza(70,-40,8.31,5.76,paving);
+      // Copperleaf's seven-story courtyard replaced the parking spaces
+      // immediately east of the transit island, not the mall garage.
+      building(53,6,14.5,23,7,false,trim=>{
+        for (let i=0; i<3; i++) trim.box(45.59,11.87,1+7*i,.47,18.74,1.06,0xd29440);
+        shop(trim,45.22,6,'COPPERLEAF',0xa46b2d);
+      });
+      parking(52,35);
+      plaza(52,45,5.41,22,paving);
+      for (const z of [-11,49]) {
+        plaza(34,z,15.36,12.6,paving);
+        for (let i=-6; i<=6; i++) b.box(34+i*1.1,.078,z,.54,.028,2.01,pale);
+      }
+      bikeParking(24,21,8);
+      walk(24,37,18);
+      walk(24,-32,11);
+      walk(24,-51,11);
+      plaza(-24,3,4.32,72,paving);
+      for (let i=0; i<12; i++) {
+        const v = -32+i*5.8;
+        if (Math.abs(v+16)<9 || Math.abs(v-24)<6) continue;
+        vehicle(b,[-24,.067,v],PI,451+i,false,0,.9);
+        b.box(-24,.073,v+2.74,3.04,.021,.094,pale);
+      }
+      plaza(-21.5,39,8.46,4.63,paving);
+      plaza(-21.5,-33,8.46,4.63,paving);
+      post(57,-8,'NE 103rd St','3rd Ave NE');
+      post(59,49,'NE 100th St','3rd Ave NE');
+      post(-11,49,'NE 100th St','1st Ave NE');
+      post(107,-86,'Northgate Way','NE 107th St');
+      post(142,-24,'NE 103rd St','5th Ave NE');
+      post(-172,-108,'Northgate Way','Meridian Ave N');
+      post(-159,104,'N 92nd St','College Way N');
       break;
     case 'SODO':
       hall(37,-44,3);
@@ -667,29 +790,75 @@ export function stationSite(frame, route, stop, ground) {
       plaza(23,-23,5.68,6.12,paving);
       plaza(29,0,18,9,paving);
       roundabout(37,0);
-      boulevard(-60,4,78);
-      roundabout(-58,0);
-      building(-38,26,22,33,5);
-      busLoop(-36,-27,2);
-      walk(-54,-29,31);
-      walk(-54,29,31);
+      building(-37,29,20,26,4);
+      plaza(-36,-25,29,33);
+      for (const k of [-1,1]) {
+        const bays = group(frame);
+        bays.position.set(-36,0,k*7.56);
+        bays.rotation.y = PI/2;
+        const bus = new Parts(bays,masonry,true);
+        bus.layer(asphalt).box(0,.03,0,6,.09,26,paving);
+        parkedBus(bus,0,.081,1,k>0 ? 0 : PI,661+k);
+        shelter(bus,-4.46*k,0,-k);
+        bus.finish();
+        walk(-49,k*31,28);
+      }
+      bikeParking(24,-12,5);
+      shelter(b,28,-9,1);
+      plaza(31,29,16,21);
+      walk(40,31,23);
+      post(-49,-14,'S 236th St','Pacific Hwy S');
+      post(22,8,'S 236th St','30th Ave S');
       greenway(23.19,12,43);
-      grove(35,28,15,26,15,.57);
+      grove(34,49,12,8,5,.57);
+      building(-170,9,29,38,4,true,trim=>shop(trim,-155.36,10,'HIGHLINE COLLEGE',0x375979));
+      building(-166,45,24,21,2,true);
+      building(-127,-17,22,24,2,true);
+      court(-84,-15,29,20);
+      court(-88,28,31,38);
+      court(-120,33,26,39);
+      for (const [x,z,w,d] of [[-102,-16,13,5],[-86,5,6,12],[-111,34,21,6],[-119,54,5,19]])
+        b.layer(asphalt).box(x,-.32,z,w,.78,d,paving);
+      for (let i=-2; i<=6; i++) {
+        const u = -151+i*9;
+        tree(b,u,-.29,-37,5.54+rng()*5,rng());
+        shrub(b,u,.42,-36,3.14,1.28,2.11);
+      }
+      post(-69,7,'College Way','Pacific Hwy S');
       break;
-    case 'Star Lake':
-      garage(-51,22,25,39,3);
-      busLoop(-33,-23,3);
-      parking(-55,-18,-39);
-      grove(60,-1,4,84,18,.69);
-      greenway(14,-53,41);
-      grove(15.21,-17,2,53,8,.64);
-      walk(-23,7,64);
+    case 'Star Lake': {
+      const fins = new Parts(garage(-47,24,30,38,3),masonry,true);
+      for (let i=-11; i<=11; i++) {
+        const h = 7.42+.99*Math.cos(i*.63);
+        fins.box(i*1.29,9.91-h/2,19.17,.38,h,.46,i%3 ? 0xc8c3ae : 0x958873,0,0,.085*Math.sin(i));
+      }
+      fins.finish();
+      busLoop(-33,-30,2);
+      parking(-54,-37);
+      plaza(-54,-21,5.81,16,paving);
+      plaza(-26,24,14,5.41,paving);
+      plaza(-26,29,5.64,54,paving);
+      bikeParking(-24,9,5);
+      plaza(12.51,11,3.57,36);
+      b.box(14.17,.118,11,.18,.12,36,pale);
+      for (let z=-7; z<29; z+=3) b.box(14.43,.099,z,.13,.018,2.25,0xf3b52d);
+      parkedBus(b,16.48,.09,27,PI,670);
+      shelter(b,12.47,6,-1);
+      grove(61,-5,1,52,15,.22);
+      greenway(14,-53,-16);
+      post(-59,48,'S 272nd St','26th Ave S');
+      post(-61,-23,'S 270th St','28th Ave S');
       break;
-    case 'Federal Way Downtown':
-      garage(-52,-33,22,39,4);
-      garage(-52,26,22,40,4);
+    }
+    case 'Federal Way Downtown': {
+      garage(-49,-41,24,47,4);
+      plaza(-39,-41,8,6,paving);
+      plaza(-50,-68,8,16,paving);
+      building(-52,26,18,32,3,true);
       busLoop(-32,26,2,true);
-      busLoop(-32,-33,2,true);
+      busLoop(-28,-39,3,true);
+      plaza(-47,51,42,6.36,paving);
+      plaza(-34,47,7,11,paving);
       parking(33,19,40);
       plaza(27.04,-22,10.6,25,paving);
       plaza(29,-9,15,9,paving);
@@ -702,10 +871,46 @@ export function stationSite(frame, route, stop, ground) {
         b.box(30.85,5.01,z,1.43,.12,.34,pale);
       }
       for (const z of [-28,-14.5]) parkedBus(b,28.37,.06,z,0);
-      walk(-23,-33,32);
-      walk(-23,26,31);
-      grove(-57,54,13,9,9);
+      bikeParking(-24,56,6);
+      shelter(b,32,1,1);
+      post(-60,3,'S 319th Pl','21st Ave S');
+      post(22,56,'S 320th St','23rd Ave S');
+      walk(-45,58,9);
+      grove(-58,58,5,3,4);
+      // Town Square Park and the performing arts center sit west of
+      // the terminal, across 21st. The mall is south of S 320th.
+      b.box(-106,-.36,22,59,.78,67,0x719554);
+      for (const k of [-1,1]) {
+        b.box(-106+k*25,.065,22,2.31,.08,60,sidewalk);
+        b.box(-106,.068,22+k*29,51.81,.076,2.25,sidewalk);
+        for (let j=-2; j<=2; j++) {
+          tree(b,-106+k*28,0,22+j*12.5,6+rng()*3.7,rng());
+          shrub(b,-106+k*27,.49,25+j*12.5,1.54,1.13,4.33);
+        }
+      }
+      b.box(-80,-.32,0,29,.82,3.4,sidewalk);
+      b.box(-106,.074,22,3,.08,60,sidewalk);
+      b.cyl(-106,.146,24,7.81,.15,sidewalk);
+      b.cyl(-106,.263,24,6.58,.14,0x79acb2);
+      for (let j=0; j<9; j++) b.cyl(-106+4.47*Math.sin(j*.698),.39,24+4.47*Math.cos(j*.698),.26,.09,steel);
+      const center = new Parts(stationCover(frame),masonry,true);
+      center.box(-109,6.58,-35,46,14.07,30,0x81776d);
+      center.box(-109,13.72,-35,46.7,.41,30.7,pale);
+      center.layer(glazing).box(-109,3.9,-19.58,45.76,7.86,.93,0x386070);
+      for (let j=-9; j<=9; j++) center.box(-109+j*2.44,3.94,-19.07,.15,7.92,.15,pale);
+      for (let j=0; j<6; j++) center.box(-109,8.27+j*.9,-19.87,46,.82,.46,
+        [0xa49d8a,0x56504a,0x77736a][j%3]);
+      center.box(-109,7.71,-16,46,.32,8.8,steel);
+      center.finish();
+      building(-92,121,76,22,2,true,trim=>{
+        trim.box(-92,6.42,109.81,24,2.21,.56,0x73574d);
+        panel(trim.parent,print('THE COMMONS','#ffefd7','#73574d'),-92,6.42,109.48,20,1.61,PI);
+      });
+      court(-89,94,74,20);
+      for (const k of [-1,1]) b.layer(asphalt).box(-90+k*42,-.32,94,13,.78,5.1,paving);
+      post(-74,60,'S 320th St','21st Ave S');
       break;
+    }
     case 'Judkins Park':
       district = rainierEntrance(frame,route,stop);
       walk(31,6,42);
@@ -843,9 +1048,12 @@ export function stationSite(frame, route, stop, ground) {
       for (let z=-5; z<=5; z++) b.box(52,.085,z,3.51,.023,.45,pale);
       break;
     case 'Redmond Technology':
-      garage(-46,2,30,54,4);
-      walk(-25,2,50);
-      shelter(b,-22.89,-18,-1);
+      transferGarage(frame,route,stop,rng);
+      busLoop(-40,-2,3);
+      post(-55,36,'NE 40th St','156th Ave NE');
+      bikeParking(-27,-10,8);
+      walk(-56,-4,34);
+      plaza(-17,41,18,5);
       grove(57,32,8,13,5);
       greenway(15.18,-33,39);
       for (let z=-40; z<40; z+=5) {
@@ -856,47 +1064,58 @@ export function stationSite(frame, route, stop, ground) {
       for (const z of [-25,-13,6,19,33]) tree(b,12.32,0,z,5.41+rng()*1.8,rng());
       break;
     case 'Marymoor Village': {
-      const facade = new Parts(garage(30.34,40.5,15.32,37,6,true),masonry,true);
-      facade.box(-5.16,9.81,-20.09,4.22,19.62,3.25,0xb35832);
-      facade.box(-2.93,9.81,-21.57,.29,19.63,.26,0x98b54b);
-      facade.layer(glazing).box(-.43,8.7,-18.79,4.39,16.81,.18,0x558093);
-      facade.box(-3.47,19.76,-20.03,8.38,.27,4.18,pale);
-      for (let z=-16.5; z<17.5; z+=2.3) facade.box(-7.76,10.45,z,.16,14.73,.17,steel);
-      facade.finish();
-      parking(-34,-21,0,21,42);
-      hall(-55,-19,4);
+      transferGarage(frame,route,stop,rng);
+      parking(-37,-9,12,33,54);
+      hall(-58,-8,4);
       velodrome(b);
-      grove(59,-28,9,25,14);
-      greenway(11.51,-51,-11);
-      greenway(24.18,-10,14);
-      walk(-23.68,10,57);
-      plaza(9.12,-4,6.24,9);
-      plaza(16.46,-5.52,8.14,14.11,paving);
-      b.layer(asphalt).cyl(16.46,.021,-12.51,4.07,.08,paving);
-      for (const k of [-1,1]) b.box(16.46+k*4.13,.083,-5.31,.21,.17,12.96,sidewalk);
-      plaza(21.33,7,2.27,32);
-      plaza(24.18,16,8.25,3.61);
+      grove(58,-34,4,22,6);
+      greenway(11.51,-51,11);
+      walk(-24.68,1,19);
+      bikeParking(-25,14,4);
+      plaza(-37,25,5.59,105,paving);
+      plaza(-45,72,20,6,paving);
+      plaza(-41,-16,25,4.9,paving);
+      plaza(-45,44,20,5,paving);
+      plaza(-37,72,5.59,20,paving);
+      plaza(13.7,29,3.08,31);
+      plaza(15.46,14,6.62,6.79);
+      bikeParking(18.38,14,3);
       plaza(-8.33,1,4.48,80);
-      for (const k of [-1,1]) {
-        b.box(-8.52,.37,31*k,2.57,.72,7.61,concrete);
-        tree(b,-8.56,.68,31*k,4.99,.23);
-        shrub(b,-8.56,.96,31*k+2.38,1.32,.64,1.28);
-      }
-      for (let i=-4; i<=4; i++) b.box(16.46+i*.91,.089,-5.42,.47,.024,2.68,paint);
-      b.cyl(-21.83,2.16,16.7,.092,4.39,steel);
-      streetBlade(b,'NE 70th St',-21.83,3.83,16.81,0);
-      for (const k of [-1,1]) b.cyl(12,.57,-4+k*3.54,.105,1.01,steel);
+      b.box(-8.52,.37,-31,2.57,.72,7.61,concrete);
+      tree(b,-8.56,.68,-31,4.99,.23);
+      shrub(b,-8.56,.96,-28.62,1.32,.64,1.28);
+      post(-21.83,16.7,'NE 70th St');
       break;
     }
     case 'Downtown Redmond':
       garage(49,26,26,35,3);
+      plaza(32,26,11,5.4,paving);
       building(46,-27,31,32,3,true);
-      building(-42,28,32,37,7);
-      building(-44,-26,28,28,4);
+      building(-41,28,29,37,7,false,trim=>shop(trim,-26.37,28,'EASTLINE',0x425764));
+      building(-42,-26,26,28,4);
+      building(-94,4,34,42,7,true,trim=>shop(trim,-76.83,9,'HILTON GARDEN INN',0x854e3b));
+      building(-95,66,38,55,6,false,trim=>shop(trim,-75.86,65,'REDMOND TRIANGLE',0x3d6056));
+      building(-94,-49,43,27,4);
+      building(91,-15,28,32,2,true,trim=>shop(trim,76.87,-18,'TOWN CENTER',0x79604c));
+      building(92,33,31,38,3,true);
+      b.box(-80,-.32,31,39,.79,5,sidewalk);
+      b.layer(asphalt).box(91,-.32,7,49,.78,6.42,paving);
+      for (const v of [-41,-22,16,35,54,73,92]) {
+        const x = v<0 ? -76 : -71;
+        tree(b,x,-.31,v,5+rng()*2.37,rng());
+        shrub(b,x,.34,v+3,1.64,.89,2.36);
+      }
+      post(22,-8,'166th Ave NE','NE 76th St');
+      post(-21,8,'166th Ave NE','Central Connector');
+      plaza(21.19,26,3.79,27,paving);
+      parkedBus(b,21.02,.074,24,PI,650);
+      shelter(b,24.63,26,1);
+      bikeParking(27,43,6);
       for (const side of [-1,1]) {
         const x = side*23.72;
         for (const k of [-1,1]) {
           const v = 25*k;
+          if (side>0 && k>0) continue;
           plaza(x,v,3.91,34);
           for (const u of [-12,-3,6,14]) {
             const t = (25+u)*k;

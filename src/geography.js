@@ -3,6 +3,7 @@ import rooflines from './rooflines.json' with { type: 'json' };
 import surface from './surface.json' with { type: 'json' };
 import stationBlocks from './station-blocks.json' with { type: 'json' };
 import { bellevueDistrict } from './bellevue-data.js';
+import { extensionDistricts } from './extension-data.js';
 import { crossStreets, highwayGuides, highwayLabels } from './road-guides.js';
 
 // Local east/south coordinates in meters, shared by the map and 3D scenery.
@@ -11,6 +12,7 @@ export const project = (lat, lon) => [(lon + 122.32) * 75140, (47.6 - lat) * 111
 // District roads and structures are centered on the platforms, not on the
 // operator's stopping mark 24 m beyond each midpoint in either direction.
 export const platformAt = (route, marker) => route.geo.outbound(marker) - 24;
+export const inExtension = (route, marker) => marker <= 2250 || marker >= (route.line === 1 ? 9200 : 9100);
 export const airportAt = platformAt;
 export const inBellevue = (route, s) => {
   const marker = route.geo.outbound(s + 24);
@@ -77,6 +79,14 @@ export const airportDistrict = {
 // Simplified OSM outlines in the map's east/south meters. The open roof
 // sits over the tracks east of the diamond, outside the ballpark footprint.
 export const stadiumDistrict = {
+  unionPlaza: [[-620,108],[-585,108],[-584,285],[-620,282],[-620,238],[-629,238],[-629,229],[-620,229]],
+  stairRoofs: [
+    [[-607,118],[-607,135],[-613,135],[-613,111],[-604,111],[-604,108],[-597,108],
+      [-597,111],[-588,111],[-588,136],[-595,136],[-595,118]],
+    [[-588,166],[-595,166],[-594,142],[-588,142]],
+    [[-608,227],[-614,227],[-614,203],[-608,203]],
+    [[-596,227],[-596,203],[-589,203],[-589,227]]
+  ],
   football: [[-788,368],[-920,367],[-920,415],[-951,432],[-976,456],[-989,481],[-989,603],
     [-970,629],[-931,657],[-884,670],[-852,668],[-821,658],[-794,641],[-771,618],[-760,555],
     [-761,516],[-772,459],[-789,439],[-811,424],[-793,395]],
@@ -152,7 +162,7 @@ export const stadiumDistrict = {
   ]
 };
 export const basemap = {
-  ...data, rooflines, surface, stadiumDistrict, airportDistrict, bellevueDistrict,
+  ...data, rooflines, surface, stadiumDistrict, airportDistrict, bellevueDistrict, extensionDistricts,
   crossStreets, highwayGuides, highwayLabels, stationBlocks,
   attribution: `${data.attribution} Station blocks, streets, parking and district details: © OpenStreetMap contributors (ODbL 1.0). Tree cover: USDA FPAC-BC NAIP 2023. Roof statistics: Microsoft Global ML Building Footprints (https://cdla.dev/permissive-2-0/) and OpenStreetMap contributors. Surface profiles: OpenStreetMap contributors (ODbL), USDA FPAC-BC NAIP 2023, USGS 3DEP, © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (https://doi.org/10.5281/zenodo.7254221, https://creativecommons.org/licenses/by/4.0/).`
 };

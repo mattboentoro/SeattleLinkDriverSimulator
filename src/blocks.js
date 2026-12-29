@@ -1,6 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three';
-import { basemap, inBellevue } from './geography.js';
-import { BLOCK_Y, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, SOUTH_BELLEVUE,
+import { basemap, inBellevue, inExtension } from './geography.js';
+import { BLOCK_Y, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, SOUTH_BELLEVUE, STREET_Y,
   downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
   riverAt, riverBanks, roadCenter, roadReservation } from './roads.js';
 import { CURB, LANE, MOUTH, WALK, asphalt, gold, paint, sidewalk } from './pavement.js';
@@ -11,6 +11,9 @@ import { ultra } from './quality.js';
 import { distantCar } from './vehicles.js';
 import { glazing, masonry, siding, surfaceFinish } from './surfaces.js';
 import { campusFootprint } from './technology.js';
+import { extensionRoads } from './extension-roads.js';
+import { extensionBlocks } from './extension-blocks.js';
+import { overheadRoads } from './overpasses.js';
 import { busBases } from './bus-bases.js';
 import { gable, hip } from './scenery.js';
 
@@ -54,7 +57,9 @@ function anchors(route) {
   function add(s, stop) {
     const [x,,z] = route.geo.track.point(s-24, MID);
     const angle = route.geo.track.yaw(s-24)-route.geo.direction(s, stop ? 10 : 22);
-    centers.push({ x, z, xy: route.geo.locate(s), stop, angle, c:Math.cos(angle), t:Math.sin(angle), edges: [] });
+    const marker = route.geo.outbound(s);
+    const extension = inExtension(route,marker);
+    centers.push({ x, z, xy: route.geo.locate(s), stop, extension, angle, c:Math.cos(angle), t:Math.sin(angle), edges: [] });
   }
   for (const stop of route.stops) if (!stop.underground) add(stop.s,stop);
   for (const { start, length, end } of route.legs) {
@@ -100,10 +105,14 @@ function footprint(route, centers, exclusions, banks) {
       return bounds.some(([w,e,n,s]) => a > w-r && a < e+r && b > n-r && b < s+r);
     });
   };
-  reserve(43,[[-116,-55,-49,-10]]);
-  reserve(45,[[-140,-68,19,68]]);
+  reserve(40,[[-173,-58,-96,90]]);
+  reserve(41,[[-147,-83,-36,56],[65,116,-22,34]]);
+  reserve(43,[[-116,-55,-49,38]]);
+  reserve(45,[[-224,-65,-100,157],[47,173,-163,137]]);
   reserve(42,[[-141,-66,-85,31]]);
   if (route.line === 1) {
+    reserve(66,[[-200,-66,-42,71]]);
+    reserve(68,[[-143,-65,-64,68],[-143,-39,75,141]]);
     reserve(54,[[54,78,-55,96]]);
     reserve(57,[[68,161,-12,81]]);
     reserve(64, [[-477,120,-379,314],[117,264,-348,-224],[-103,101,310,471],[37,308,156,374]],0,true);
@@ -111,6 +120,7 @@ function footprint(route, centers, exclusions, banks) {
       [427,471,-138,-25],[441,486,-58,59],[454,512,33,137],[217,565,-241,-175],
       [132,210,-429,-349],[200,277,-382,-348],[200,351,-356,-227],[235,272,-179,-106]]);
   } else {
+    reserve(65,[[-127,-65,-77,117],[70,115,-40,64]]);
     const freeway = downtownFreeway(route);
     plots.push((x,z,r) => r >= 0 && overFreeway([x,0,z],freeway,r+4));
     reserve(57,[[14,105,-117,67],[-127,-30,-125,68]]);
@@ -186,7 +196,8 @@ const roadSteps = length => Math.ceil(length/4);
 // An unprojected map coordinate can belong to a different leg at a bend.
 function streetLinks(route, junctions, tiles, reserved) {
   const { point, yaw } = route.geo.track, links = [];
-  const outlets = junctions.filter(j => j.name);
+  const outlets = junctions.filter(j => j.name && !['236th St SW','Northgate Way','NE 103rd St',
+    'NE 100th St','S 236th St','S 240th St','S 317th St','S 320th St'].includes(j.name));
   // A station's access street can end at the edge of the detailed site,
   // well before the next cross street. Only turn out if a mapped road is
   // actually available on the same side, never across a freeway or trail.
@@ -252,14 +263,17 @@ function streetLinks(route, junctions, tiles, reserved) {
   return links;
 }
 
-function streets(root, b, roads, open, rng) {
-  const vertices = [], colors = [], verges = [];
+function roomFor({x,z,center,edges},reserved) {
+  return (u,v,r) => edges.every(e => u*e.x+v*e.z < e.limit-r) &&
+    !reserved(x+u*center.c+v*center.t,z-u*center.t+v*center.c,r);
+}
+
+function clipStreets(roads,open) {
+  const runs = [];
   for (const [kind,u,v,w,d,h0=0,h1=0] of roads) {
     const ax = u*scale, az = v*scale, dx = (w-u)*scale, dz = (d-v)*scale;
     const length = Math.hypot(dx,dz), half = halfWidths[kind];
-    const count = roadSteps(length), height = kind===6 ? .064 : roadHeight;
-    const trail = kind === 6, motorway = kind === 4, divided = kind >= 2 && kind <= 4;
-    const corner = (t,offset,y) => [ax+dx*t+dz*offset/length,y,az+dz*t-dx*offset/length];
+    const count = roadSteps(length);
     // A bridge clipped by a custom district or a neighborhood boundary
     // must taper to grade, not end with its deck in the air.
     const rise = t => {
@@ -273,41 +287,217 @@ function streets(root, b, roads, open, rng) {
       if (i < count && open(ax+t*dx, az+t*dz, half*.5)) {
         if (start < 0) start = i/count;
       } else if (start >= 0) {
-        const end = i/count, run = (end-start)*length;
-        verges.push(roadReservation(ax+dx*start,az+dz*start,ax+dx*end,az+dz*end,half));
-        const a = height+rise(start), c = height+rise(end);
-        const A = (off,h=0) => corner(start,off,a+h), C = (off,h=0) => corner(end,off,c+h);
-        const strip = (r,h,color,off=0,lap=0) => {
-          const p = corner(start-lap/length,off-r,a+h), q = corner(start-lap/length,off+r,a+h);
-          const u = corner(end+lap/length,off+r,c+h), v = corner(end+lap/length,off-r,c+h);
-          vertices.push(...p,...q,...u,...p,...u,...v);
-          colors.push(color,color);
-        };
-        strip(half+(trail ? .21 : .58),0,trail ? 0x86946d : 0xb2b3ab,0,.48);
-        strip(half,.015,trail ? 0x838680 : asphalt,0,.58);
-        if (divided || trail) strip(trail ? .036 : .079,.03,motorway ? paint : gold);
-        if (kind === 3 || motorway || kind === 7) for (const k of [-1,1])
-          strip(.057,.03,motorway && k < 0 ? gold : paint,k*(half-.31));
-        if (Math.max(a,c) > .25) {
-          b.beam(A(0,-.34),C(0,-.34),2*half+1.09,.64,0x8d918e);
-          for (const k of [-1,1]) {
-            const off = k*(half+.36);
-            b.beam(A(off,.24),C(off,.24),.16,.54,0xc8caca);
-            b.beam(A(off,.64),C(off,.64),.082,.09,0x43515c);
-          }
-          if (a > .7) {
-            b.box(...A(0,-(a+.6)/2),half*.82,a-.32,.84,0x9da4a2,0,Math.atan2(dx,dz));
-            b.beam(A(-half,-.72),A(half,-.72),.91,.33,0x939897);
-          }
-        }
-        if (divided && run > 14 && rng() < .7) {
-          const side = rng() < .5 ? -1 : 1;
-          distantCar(b,...corner((start+end)/2,side*half*.51,(a+c)/2+.024),
-            Math.atan2(dx,dz)+(side>0 ? PI : 0),Math.floor(rng()*1e6));
-        }
+        const end = i/count;
+        runs.push([kind,ax+dx*start,az+dz*start,ax+dx*end,az+dz*end,rise(start),rise(end)]);
         start = -1;
       }
     }
+  }
+  return runs;
+}
+
+// Adjacent fixed samples can represent blocks hundreds of real meters
+// apart. Stitch in the playable frame once, before either tile streams.
+function joinBlocks(tiles,streets,reserved,links) {
+  const nodes = new Map(), bins = new Map(), joins = [], driveways = [];
+  const key = (x,z) => Math.floor(x/32)+Math.floor(z/32)*4096;
+  const index = node => {
+    const cell = key(node.x,node.z);
+    if (!bins.has(cell)) bins.set(cell,[]);
+    bins.get(cell).push(node);
+  };
+  for (const tile of tiles) {
+    if (!tile.center.extension) continue;
+    const open = roomFor(tile,reserved), {c,t} = tile.center;
+    // I-5, SR 520 and their approaches already have a continuous alignment.
+    // A second motorway from a rotated sample ends in the middle of town.
+    tile.runs = clipStreets(tile.record[2].filter(([kind])=>kind!==4 && kind!==7),open);
+    tile.ends = [];
+    function end(kind,u,v,a,b,h) {
+      const x = tile.x+u*c+v*t, z = tile.z-u*t+v*c;
+      const id = Math.round(x*100)+Math.round(z*100)*4194304;
+      if (nodes.has(id)) {
+        const other = nodes.get(id);
+        other.degree++;
+        return other;
+      }
+      const len = Math.hypot(u-a,v-b);
+      const dx = ((u-a)*c+(v-b)*t)/len, dz = ((v-b)*c-(u-a)*t)/len;
+      const node = {tile,x,z,u,v,dx,dz,kind,h,degree:1,neighbors:[]};
+      nodes.set(id,node);
+      if (!h) index(node);
+      return node;
+    }
+    for (const run of tile.runs) {
+      const [kind,u,v,a,b,h,j] = run;
+      const first = end(kind,u,v,a,b,h), last = end(kind,a,b,u,v,j);
+      first.neighbors.push({run,next:last});
+      last.neighbors.push({run,next:first});
+    }
+  }
+  for (const node of nodes.values()) {
+    if (node.degree!==1) continue;
+    node.cut = !roomFor(node.tile,reserved)(node.u,node.v,halfWidths[node.kind]+5);
+    // A clipped bridge needs a ground-level abutment, not a floating cap.
+    if (node.h && node.cut) {
+      const {run} = node.neighbors[0];
+      run[node.u===run[1] && node.v===run[2] ? 5 : 6] = 0;
+      node.h = 0;
+    }
+  }
+  // Discard islands left by cutting a curved ramp or a parking aisle
+  // twice. Never remove a street that owns a foreground connection.
+  const removed = new Set();
+  for (const node of nodes.values()) {
+    if (node.visited || !node.cut || node.degree!==1) continue;
+    const pending = [node], island = new Set();
+    let length = 0, attached = false;
+    while (pending.length) {
+      const n = pending.pop();
+      if (n.visited) continue;
+      n.visited = true;
+      if (n.degree===1 && !n.cut) attached = true;
+      for (const {run,next} of n.neighbors) {
+        if (island.has(run)) continue;
+        island.add(run);
+        length += Math.hypot(n.x-next.x,n.z-next.z);
+        if (!next.visited) pending.push(next);
+      }
+    }
+    if (length>44 || attached || links.some(l=>Math.hypot(l.x-node.x,l.z-node.z)<length+4)) continue;
+    for (const run of island) removed.add(run);
+  }
+  for (const tile of tiles) if (tile.runs) {
+    tile.runs = tile.runs.filter(r=>!removed.has(r));
+    // Allow a side street to meet the middle of a long block. Matching
+    // only endpoints leaves a gap where the next sample has no junction.
+    const {c,t} = tile.center;
+    for (const [kind,u,v,a,b,h,j] of tile.runs) {
+      if (h || j) continue;
+      const count = Math.ceil(Math.hypot(a-u,b-v)/7);
+      for (let i=1; i<count; i++) {
+        const p = mix(u,a,i/count), q = mix(v,b,i/count);
+        index({tile,kind,x:tile.x+p*c+q*t,z:tile.z-p*t+q*c});
+      }
+    }
+  }
+  for (const {samples,half,divided} of streets) {
+    if (divided) continue;
+    const {path} = samples;
+    for (let i=0; i<path.length; i++) {
+      const {x,y,z} = path[i];
+      if (y>=STREET_Y+.2) continue;
+      const a = path[Math.max(i-1,0)], b = path[Math.min(i+1,path.length-1)];
+      const dx = b.x-a.x, dz = b.z-a.z, length = Math.hypot(dx,dz);
+      index({x,y,z,half,nx:-dz/length,nz:dx/length,terminal:i===0 || i===path.length-1});
+    }
+  }
+  for (const tip of nodes.values()) {
+    if (tip.degree!==1 || tip.joined || removed.has(tip.neighbors[0].run)) continue;
+    const {x,z,kind,tile} = tip, {c,t} = tile.center;
+    const end = tip.end = {u:tip.u,v:tip.v,kind,h:tip.h,cut:tip.cut};
+    tile.ends.push(end);
+    if (!tip.cut) continue;
+    const cell = key(x,z), path = kind===6;
+    let best = path ? 17 : 32, target;
+    for (const i of [-1,0,1]) for (const j of [-4096,0,4096]) {
+      for (const n of bins.get(cell+i+j) ?? []) {
+        if (n.tile?.center===tile.center || n.joined || n.neighbors?.some(e=>removed.has(e.run) || e.next.h) ||
+            path !== (n.kind===6)) continue;
+        const u = n.x-x, v = n.z-z, length = Math.hypot(u,v);
+        if (!length || length>best || !n.tile && length>16) continue;
+        const forward = (u*tip.dx+v*tip.dz)/length;
+        const back = n.degree===1 ? -(u*n.dx+v*n.dz)/length : .6;
+        if (forward<.15 || back<0) continue;
+        const score = length*(1.8-.45*forward-.35*back);
+        if (score>=best || n.tile && (reserved(x+u*.25,z+v*.25,1) ||
+            reserved(x+u*.5,z+v*.5,1) || reserved(x+u*.75,z+v*.75,1))) continue;
+        if (!n.tile && driveways.some(near=>near(x+u*.25,z+v*.25,0) || near(x+u*.5,z+v*.5,0))) continue;
+        target = n;
+        best = score;
+      }
+    }
+    if (!target) continue;
+    tip.joined = true;
+    if (target.degree===1) {
+      target.joined = true;
+      if (target.end) target.end.cut = false;
+    }
+    const u = target.x-x, v = target.z-z;
+    end.to = [tip.u+u*c-v*t,(target.y ?? BLOCK_Y+(path ? .064 : roadHeight))-BLOCK_Y,tip.v+v*c+u*t];
+    if (!target.tile) {
+      // Reach street grade at the near curb, not halfway across the
+      // traffic lane. Oblique joins need a longer flat landing.
+      const across = target.terminal ? Math.hypot(u,v) : Math.abs(u*target.nx+v*target.nz);
+      end.ramp = Math.max(.1,1-(target.half+.15)/across);
+      driveways.push(roadReservation(x,z,target.x,target.z,halfWidths[kind]));
+    }
+    joins.push({x,z,occupies:roadReservation(x,z,target.x,target.z,halfWidths[kind]+.74)});
+  }
+  return joins;
+}
+
+function streets(root, b, runs, ends, rng) {
+  const vertices = [], colors = [], verges = [];
+  for (const [kind,ax,az,bx,bz,h0,h1] of runs) {
+    const dx = bx-ax, dz = bz-az, length = Math.hypot(dx,dz), half = halfWidths[kind];
+    const trail = kind === 6, motorway = kind === 4, divided = kind >= 2 && kind <= 4;
+    const height = trail ? .064 : roadHeight;
+    const corner = (t,offset,y) => [ax+dx*t+dz*offset/length,y,az+dz*t-dx*offset/length];
+    verges.push(roadReservation(ax,az,bx,bz,half));
+    const a = height+h0, c = height+h1;
+    const A = (off,h=0) => corner(0,off,a+h), C = (off,h=0) => corner(1,off,c+h);
+    const strip = (r,h,color,off=0,lap=0) => {
+      const p = corner(-lap/length,off-r,a+h), q = corner(-lap/length,off+r,a+h);
+      const u = corner(1+lap/length,off+r,c+h), v = corner(1+lap/length,off-r,c+h);
+      vertices.push(...p,...q,...u,...p,...u,...v);
+      colors.push(color,color);
+    };
+    strip(half+(trail ? .21 : .58),0,trail ? 0x86946d : 0xb2b3ab,0,.48);
+    strip(half,.015,trail ? 0x838680 : asphalt,0,.58);
+    if (divided || trail) strip(trail ? .036 : .079,.03,motorway ? paint : gold);
+    if (kind === 3 || motorway || kind === 7) for (const k of [-1,1])
+      strip(.057,.03,motorway && k < 0 ? gold : paint,k*(half-.31));
+    if (Math.max(a,c) > .25) {
+      b.beam(A(0,-.34),C(0,-.34),2*half+1.09,.64,0x8d918e);
+      for (const k of [-1,1]) {
+        const off = k*(half+.36);
+        b.beam(A(off,.24),C(off,.24),.16,.54,0xc8caca);
+        b.beam(A(off,.64),C(off,.64),.082,.09,0x43515c);
+      }
+      if (a > .7) {
+        b.box(...A(0,-(a+.6)/2),half*.82,a-.32,.84,0x9da4a2,0,Math.atan2(dx,dz));
+        b.beam(A(-half,-.72),A(half,-.72),.91,.33,0x939897);
+      }
+    }
+    if (divided && length > 14 && rng() < .7) {
+      const side = rng() < .5 ? -1 : 1;
+      distantCar(b,...corner(.5,side*half*.51,(a+c)/2+.024),
+        Math.atan2(dx,dz)+(side>0 ? PI : 0),Math.floor(rng()*1e6));
+    }
+  }
+  for (const {u,v,kind,to,h,cut,ramp=1} of ends ?? []) {
+    const path = kind===6, w = halfWidths[kind], y = (path ? .064 : roadHeight)+h;
+    const shade = path ? 0x838680 : asphalt;
+    if (to) {
+      const [x,top,z] = to, dx = x-u, dz = z-v, length = Math.hypot(dx,dz);
+      const at = (t,r,h) => [u+dx*t+dz*r/length,mix(y,top,Math.min(t/ramp,1))+h,v+dz*t-dx*r/length];
+      const strip = (from,end,r,h,color) => {
+        const a = at(from,-r,h), c = at(from,r,h), d = at(end,r,h), e = at(end,-r,h);
+        vertices.push(...a,...c,...d,...a,...d,...e);
+        colors.push(color,color);
+      };
+      strip(0,ramp,w+.48,0,0xb2b3ab);
+      strip(0,ramp,w,.019,shade);
+      if (ramp<1) strip(ramp,1+.45/length,w,.019,shade);
+      else b.cyl(x,top-.018,z,w,.082,shade);
+    }
+    // At a park, river or rail reservation a street that cannot continue
+    // finishes in a paved turning head, not a square slice of bridge deck.
+    const r = to || path || !cut ? w : w+1.68;
+    verges.push((x,z,radius) => (x-u)**2+(z-v)**2<(r+radius)**2);
+    b.cyl(u,y-.067,v,r+.53,.131,0xb2b3ab);
+    b.cyl(u,y-.02,v,r,.085,shade);
   }
   if (vertices.length) surfaceFinish(faces(root,vertices,colors).material,'asphalt');
   return verges;
@@ -356,12 +546,11 @@ function populate(root, tile, reserved, links) {
   const { x, z, edges, center, record: [col,row,roads,blocks,houses,cover,fields] } = tile;
   const rng = random(Math.imul(col, 73693) + row*2089);
   const pick = colors => colors[Math.floor(rng()*colors.length)];
-  const available = (u,v,r) => edges.every(e => u*e.x+v*e.z < e.limit-r) &&
-    !reserved(x+u*center.c+v*center.t,z-u*center.t+v*center.c,r);
+  const available = roomFor(tile,reserved);
   const b = new Parts(root,masonry), windows = b.layer(glazing);
   root.position.set(x, BLOCK_Y, z);
   root.rotation.y = center.angle;
-  const verges = streets(root,b,roads,available,rng);
+  const verges = streets(root,b,tile.runs ?? clipStreets(roads,available),tile.ends,rng);
   const nearby = links.filter(link => (link.x-x)**2+(link.z-z)**2 < (span*1.5+90)**2);
   const open = (u,v,r) => available(u,v,r) &&
     !nearby.some(link => link.occupies(x+u*center.c+v*center.t,z-u*center.t+v*center.c,r));
@@ -581,12 +770,14 @@ export function southBellevueBlocks(frame,route,stop,ground) {
 }
 
 export class StationBlocks {
-  constructor(parent, route, overpasses = [], junctions = intersections(route)) {
+  constructor(parent, route, overpasses = overheadRoads(route), junctions = intersections(route)) {
     this.root = group(parent);
     this.centers = anchors(route);
     this.bases = busBases(route);
     this.banks = riverBanks(route);
-    this.reserved = footprint(route, this.centers, overpasses.concat(this.bases), this.banks);
+    this.streets = extensionRoads(route,junctions,overpasses);
+    this.sites = extensionBlocks(route,this.streets,overpasses.concat(this.bases),junctions);
+    this.reserved = footprint(route,this.centers,overpasses.concat(this.bases,this.streets,this.sites),this.banks);
     this.tiles = [];
     for (const center of this.centers) {
       const { x, z, xy, edges, c, t } = center;
@@ -604,6 +795,7 @@ export class StationBlocks {
       }
     }
     this.links = streetLinks(route,junctions,this.tiles,this.reserved);
+    this.approaches = this.links.concat(joinBlocks(this.tiles,this.streets,this.reserved,this.links));
   }
   // Project an entire background quad with one anchor; interpolating
   // between distant districts would smear the photograph at the boundary.
@@ -634,7 +826,7 @@ export class StationBlocks {
       if (dx*dx+dz*dz < (far+90)**2) {
         if (!tile.root) {
           tile.root = group(this.root);
-          populate(tile.root, tile, this.reserved, this.links);
+          populate(tile.root, tile, this.reserved, this.approaches);
         }
       } else if (tile.root) {
         dispose(tile.root);

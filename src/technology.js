@@ -141,6 +141,18 @@ function campusEnds(frame,parent,route) {
   return district;
 }
 
+// Bisect the turn where the campus grid meets the station grid. A face
+// perpendicular to either grid folds the opposite outside lane.
+const campusNorth = (u,h=0) => [59-u*Math.cos(SKEW/2),.10+h,-41+u*Math.sin(SKEW/2)];
+export function campusEntrance(route) {
+  const s = route.geo.outbound(CROSSING), a = route.geo.track.yaw(s)+(route.reverse ? PI : 0)-SKEW;
+  const [x,,z] = route.geo.track.point(s,MID), c = Math.cos(a), t = Math.sin(a);
+  return (offset,h=0) => {
+    const [u,y,v] = campusNorth(-offset,h);
+    return [x+u*c+v*t,STREET_Y+y,z-u*t+v*c];
+  };
+}
+
 function campusStreets(ground,b,route) {
   // The road beside the tracks curves differently on the return run.
   // Fit each side of the driveway to the painted edge, not the lane center.
@@ -152,8 +164,8 @@ function campusStreets(ground,b,route) {
     return mix(a[0],c[0],(z-a[2])/(c[2]-a[2]));
   };
   const { road, paths, traffic } = roadNetwork(ground);
-  road('156th Ave NE',[[59,.10,-41],[52,.10,-18],[50,.10,0],[49,.10,16],[50,.10,37]],4,
-    { speed:12, onSpan(a,c,w) {
+  road('156th Ave NE',[campusNorth(0),[52,.10,-18],[50,.10,0],[49,.10,16],[50,.10,37]],4,
+    { speed:12, startEdge:campusNorth, onSpan(a,c,w) {
       if (a(0)[2] < -35 || c(0)[2] > 31) return;
       b.beam(a(0,.09),c(0,.09),.47,.18,concrete);
       for (const k of [-1,1]) b.beam(a(k*(w+.87),-.14),c(k*(w+.87),-.14),1.83,.53,concrete);

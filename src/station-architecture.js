@@ -4,6 +4,8 @@ import { SOUTH_BELLEVUE, STREET_Y, stationCrossings } from './roads.js';
 import { tree, shrub } from './vegetation.js';
 import { bridge, glazing, masonry, railSteel } from './surfaces.js';
 import { trailBridge, streetEntry } from './overpasses.js';
+import { starLakePassage } from './extension-stations.js';
+import { northgateHall } from './northgate.js';
 
 const silver = 0xb7c4ca, steel = 0x394d58, white = 0xeeefe9, amber = 0xe7a532, concrete = 0xb8b9b4;
 
@@ -15,7 +17,7 @@ const platforms = {
   'Shoreline North/185th': ['blade',0x83b9b4,0xe57a37],
   'Shoreline South/148th': ['wing',0xe4b331,0x276293,[-25,25]],
   Pinehurst: ['blade',0xe9ede7,0x206394,[-22,33]],
-  Northgate: ['fold',silver,0x567783,[-32,21]],
+  Northgate: ['glassHall',silver,0x567783,[-32,21]],
   Stadium: ['cable',0xa63839,steel],
   SODO: ['cable',0xa13637,steel],
   'Mount Baker': ['hall',0x657881,0x9d4f39,[-24,21]],
@@ -296,11 +298,13 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   const sides = stop.side === 1;
   const [profile,fascia,accent,ends] = platforms[stop.name];
   const freeway = stop.name === 'Judkins Park' || stop.name === 'Mercer Island';
-  if (ends) elevatedEntry(frame,b,h,stop,accent,ends,name,icon);
+  if (stop.name==='Star Lake') starLakePassage(frame,h);
+  else if (ends) elevatedEntry(frame,b,h,stop,accent,ends,name,icon);
   if (profile === 'hall') bakerHall(frame,h);
+  if (profile === 'glassHall') northgateHall(frame,h);
   for (const x of sides ? [-6.935,6.935] : [0]) {
     const dir = Math.sign(x), outside = x+dir*1.34;
-    if (profile !== 'hall') {
+    if (profile !== 'hall' && profile !== 'glassHall') {
       for (const [a,c] of roofSpans(stop,profile)) shelter(frame,h,x,profile,fascia,a,c);
     }
     const seats = stop.ramp ? [12,26] : freeway || stop.code === 42 ? [-9,9] :

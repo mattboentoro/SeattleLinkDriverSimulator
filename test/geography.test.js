@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
-import { airportAt, basemap, platformAt, project, stadiumDistrict } from '../src/geography.js';
-import { expressway, freewayDrop, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
+import { airportAt, basemap, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
+import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
   roadCenter, roadSurface, STREET_Y, trail520 } from '../src/roads.js';
 import { Parts, dispose, setTrack } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
@@ -19,6 +19,9 @@ import { buildBusBase, busBases } from '../src/bus-bases.js';
 import { riverBend } from '../src/scenery.js';
 import { overheadRoads, roadBridge } from '../src/overpasses.js';
 import { stationArchitecture } from '../src/station-architecture.js';
+import { buildExtensionRoad, extensionRoads } from '../src/extension-roads.js';
+import { shorelineTransit, transferGarage } from '../src/extension-stations.js';
+import { undergroundStation } from '../src/underground.js';
 import { railSignal } from '../src/rail-signal.js';
 import { guideLocations } from '../src/wayside.js';
 import { bus, busAtlas, crossingBus, vehicle } from '../src/vehicles.js';
@@ -434,6 +437,276 @@ test('Pinehurst access streets turn onto mapped pavement instead of stopping at 
       }
     }
     dispose(scene);
+  }
+});
+
+test('compressed frontage changes meet cross streets or turn with both painted lanes intact', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.35), color = new Color();
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const r = makeRoute(line,reverse), root = new Group(), junctions = intersections(r);
+    const bridges = overheadRoads(r), streets = extensionRoads(r,junctions,bridges);
+    const turns = streets.filter(o=>o.frontage);
+    for (const turn of turns) buildExtensionRoad(root,turn);
+    root.updateMatrixWorld(true);
+    for (const side of [-1,1]) for (let s=0; s<=r.stops.at(-1).s; s+=2) {
+      const m = r.geo.outbound(s+24);
+      if (!inExtension(r,m) || m>1500 && m<1780) continue; // Pinehurst's mapped turns are checked separately.
+      const before = frontage(r,s-1,side)==='street', after = frontage(r,s+1,side)==='street';
+      if (before===after || junctions.some(j=>Math.abs(j.s-s)<6)) continue;
+      const p = new Vector3(...r.geo.track.point(s,roadCenter(side),STREET_Y));
+      const turn = turns.find(o=>o.samples.path[0].distanceTo(p)<.001);
+      assert.ok(turn,`Street ends abruptly at ${m}, side ${side}`);
+      const land = [], mesh = roadSurface(root,r,s-8,s+8,junctions,land,bridges);
+      const pavement = root.getObjectByName(turn.name).children[0];
+      const check = (x,y,z) => {
+        ray.ray.origin.set(x,y+1,z);
+        const [hit] = ray.intersectObjects([mesh,pavement]);
+        assert.ok(hit && (hit.object!==mesh || !land.includes(Math.floor(hit.face.a/6)*6)),
+          `${turn.name}: uncovered lane at ${x},${z}`);
+        assert.ok(Math.abs(hit.point.y-y)<.07,`${turn.name}: vertical step`);
+        const tint = color.fromBufferAttribute(hit.object.geometry.attributes.color,hit.face.a).getHex();
+        assert.ok(tint===asphalt || tint===paint,`${turn.name}: curb across lane`);
+      };
+      for (const lane of [-1.92,1.92]) {
+        for (const delta of [.01,.3,1.9]) check(...r.geo.track.point(s+(before ? -delta : delta),roadCenter(side)+lane,STREET_Y));
+        const {path} = turn.samples;
+        for (let i=1; i<path.length; i++) {
+          const a = path[i-1], b = path[i], dir = b.clone().sub(a).normalize();
+          for (const f of [.01,.5,.99]) {
+            const p = a.clone().lerp(b,f);
+            check(p.x-lane*dir.z,p.y,p.z+lane*dir.x);
+          }
+        }
+      }
+      dispose(mesh);
+    }
+    dispose(root);
+  }
+});
+
+test('Lynnwood, Mountlake Terrace and Northgate roads reach both sides of their junctions', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.4);
+  for (const reverse of [false,true]) {
+    const r = makeRoute(1,reverse), root = new Group(), crossings = intersections(r);
+    const bridges = overheadRoads(r), blocks = new StationBlocks(root,r,bridges,crossings);
+    const streets = new Group();
+    for (const street of blocks.streets.filter(o=>o.marker<2200)) {
+      buildExtensionRoad(streets,street);
+    }
+    for (const [code,street,points] of [
+      [40,'46th Ave W',[[-68,10],[-83,10],[-97,6],[-107,-10],[-67,-51],[-67,-36],[-68,-9]]],
+      [41,'236th St SW',[[66,6],[77,6],[96,-5],[111,-12.5],[132,-12],[146,-12]]],
+      [41,'236th St SW',[[-88,6],[-101,5.8],[-117,-4],[-137,-15],[-151,-18],[-171,-19],[-185,-18]]],
+      [45,'NE 103rd St',[[66,-16],[99,-15],[150,-14],[188,-8],[235,-6],[248,-6]]],
+      [45,'NE 100th St',[[66,57],[99,57],[150,57],[194,65],[207,66]]]
+    ]) {
+      const stop = r.stops.find(s=>s.code===code), frame = stationFrame(root,r,stop);
+      blocks.update(frame.position.x,frame.position.z,285);
+      root.updateMatrixWorld(true);
+      const paved = [];
+      for (const part of [streets,blocks.root]) part.traverse(o=>{
+        if (o.isMesh && !o.isInstancedMesh && o.material.customProgramCacheKey()==='asphalt') paved.push(o);
+      });
+      const j = crossings.find(j=>j.name===street);
+      const land = [], entrance = roadSurface(root,r,j.s-8,j.s+8,crossings,land,bridges);
+      if (points[0][0]>0 || code===40)
+        points.unshift([Math.sign(points[0][0])*61,r.geo.outbound(j.s+24)-r.geo.outbound(stop.s)]);
+      for (let i=1; i<points.length; i++) {
+        const [x,z] = points[i-1], [u,v] = points[i];
+        let previous;
+        for (let j=0; j<=32; j++) {
+          const p = new Vector3(x+(u-x)*j/32,1,z+(v-z)*j/32);
+          ray.ray.origin.copy(frame.localToWorld(p));
+          const [hit] = ray.intersectObjects([...paved,entrance]);
+          assert.ok(hit && (hit.object!==entrance || !land.includes(Math.floor(hit.face.a/6)*6)),
+            `${street}: missing pavement on approach ${i} at step ${j}`);
+          if (code!==40 && i===points.length-1 && j)
+            assert.ok(Math.abs(hit.point.y-previous)<.07,`${street}: step at the mapped curb`);
+          previous = hit.point.y;
+        }
+      }
+      dispose(entrance);
+    }
+    dispose(streets);
+    dispose(root);
+  }
+});
+
+test('I-5 keeps its lane width and a smooth bearing through the Mountlake Terrace crossing', () => {
+  for (const reverse of [false,true]) {
+    const route = makeRoute(1,reverse), {point} = route.geo.track;
+    const median = m => {
+      const s = platformAt(route,m);
+      return new Vector3(...point(s,MID+expressway(route,s).offset));
+    };
+    for (let m=260; m<=526; m++) {
+      const s = platformAt(route,m), h = expressway(route,s), p = median(m);
+      const a = p.clone().sub(median(m-1)), b = median(m+1).sub(p);
+      assert.ok(a.angleTo(b)<.04,`Sharp corner at ${m}`);
+      const normal = a.add(b).normalize();
+      for (const k of [-1,1]) {
+        const side = u => new Vector3(...point(s,MID+h.offset+k*u));
+        const width = side(h.edge).sub(side(h.median)).cross(normal).length();
+        assert.ok(Math.abs(width-(4*LANE+2.2))<.21,`Narrowed lanes at ${m}: ${width}`);
+      }
+    }
+  }
+});
+
+test('the I-5, SR 520 and arterial continuations share every through lane with the adjoining district', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.2);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const r = makeRoute(line,reverse), root = new Group(), bridges = overheadRoads(r);
+    const crossings = intersections(r), roads = extensionRoads(r,crossings,bridges);
+    setTrack(r);
+    const laneEnds = (parent,paths) => paths.flatMap(({line})=>
+      [line[0],line.at(-1)].map(p=>parent.localToWorld(new Vector3(...p))));
+    const ends = name => {
+      const road = buildExtensionRoad(root,roads.find(o=>o.name===name));
+      return laneEnds(root,road.paths);
+    };
+    const matches = (district,name,approach) => {
+      const lanes = district.paths.filter(p=>p.root.name===name);
+      assert.ok(lanes.length);
+      for (const lane of lanes)
+        assert.ok(laneEnds(district.root,[lane]).some(p=>approach.some(q=>q.distanceTo(p)<.03)),
+          `Disconnected ${name} lane, reverse=${reverse}`);
+    };
+    if (line===1) {
+      const frame = stationFrame(root,r,r.stops.find(s=>s.code===64));
+      const airport = {root:frame,...airportRoads(frame,airportLayout(r,frame))};
+      const south = ends('I-5 at Angle Lake');
+      matches(airport,'I-5',south);
+      matches(airport,'International Blvd',ends('Pacific Hwy S north'));
+      matches(airport,'28th Ave S',ends('28th Ave S at Angle Lake'));
+      for (const [marker,dir,approach] of [[2100,1,ends('I-5 south of Northgate')],[9400,-1,south]]) {
+        const step = reverse ? -dir : dir;
+        let s = platformAt(r,marker);
+        while (expressway(r,s+step)) s+=step;
+        const h = expressway(r,s), tie = freewaySeam(r,s), land = [];
+        const mesh = roadSurface(root,r,tie-6,tie+6,crossings,land,bridges);
+        for (const k of [-1,1]) for (let j=0; j<h.lanes; j++) {
+          const x = MID+h.offset+k*(h.median+h.stretch*(1+LANE*(j+.5)));
+          const join = new Vector3(...r.geo.track.point(tie,x,STREET_Y));
+          assert.ok(approach.some(p=>p.distanceTo(join)<.03),`I-5 lane ${j} ends at ${s}`);
+          for (const dx of [-1,1]) for (const ds of [-.12,.12]) {
+            ray.ray.origin.set(...r.geo.track.point(tie+ds,x+dx,STREET_Y+1));
+            const [hit] = ray.intersectObject(root);
+            assert.ok(hit && Math.abs(hit.distance-1)<.04 &&
+              (hit.object!==mesh || !land.includes(Math.floor(hit.face.a/6)*6)),`Gap at ${tie}`);
+          }
+        }
+      }
+    } else {
+      const campus = technologyBridge(root,r,r.stops.find(s=>s.ramp).ramp);
+      matches(campus,'156th Ave NE',ends('156th Ave NE'));
+      const crossing = roadBridge(root,r,bridges.find(o=>o.name==='SR 520'));
+      const approach = ends('Avondale Rd NE');
+      for (const name of ['SR 520 East','SR 520 West']) matches(crossing,name,approach);
+    }
+    dispose(root);
+  }
+});
+
+test('Northgate descends to street level before entering the bore beyond N 92nd', () => {
+  for (const reverse of [false,true]) {
+    const r = makeRoute(1,reverse);
+    let entry = 2116;
+    while (entry<2200 && terrainAt(r,platformAt(r,entry)).area!=='tunnel') entry++;
+    assert.ok(entry>2116 && entry<2200);
+    assert.ok(Math.abs(r.height(platformAt(r,entry)))<.2);
+  }
+});
+
+test('the Shoreline roof bus lane meets NE 185th and Marymoor trains clear the garage', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
+  for (const reverse of [false,true]) {
+    const r = makeRoute(2,reverse), scene = new Group();
+    const frame = stationFrame(scene,r,r.stops.find(st=>st.code===42));
+    shorelineTransit(frame);
+    roadBridge(scene,r,overheadRoads(r).find(o=>o.marker===974));
+    scene.updateMatrixWorld(true);
+    for (const x of [22,32]) for (let z=17; z<=39; z+=.5) {
+      ray.ray.origin.copy(frame.localToWorld(new Vector3(x,10,z)));
+      const [p] = ray.intersectObject(scene);
+      assert.ok(p && Math.abs(p.point.y-STREET_Y-7.9)<.11,`Interrupted roof lane at ${x},${z}`);
+    }
+    dispose(scene);
+    const root = new Group(), stop = r.stops.find(st=>st.name==='Marymoor Village');
+    transferGarage(stationFrame(root,r,stop),r,stop,()=>.81);
+    root.updateMatrixWorld(true);
+    for (const x of [0,OTHER]) for (let m=9721; m<=9764; m++) {
+      const s = platformAt(r,m);
+      ray.ray.origin.set(...r.geo.track.point(s,x,6.35));
+      ray.ray.direction.set(0,1,0);
+      assert.ok(ray.intersectObject(root).length,`Missing garage at ${m}`);
+      ray.ray.direction.set(0,-1,0);
+      ray.far = 6.04;
+      assert.equal(ray.intersectObject(root).length,0,`Blocked wire at ${m}`);
+      ray.far = Infinity;
+    }
+    dispose(root);
+  }
+});
+
+test('Chinatown roofs both platforms and admits daylight between the stair pavilions', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,1,0),0,6);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), stop = route.stops.find(st=>st.code===53);
+    const root = new Group();
+    undergroundStation(root,route,stop,new MeshBasicMaterial());
+    root.updateMatrixWorld(true);
+    const hall = root.getObjectByName(stop.name);
+    function roof(x,z) {
+      ray.ray.origin.copy(hall.localToWorld(new Vector3(x,5.91,z)));
+      return ray.intersectObject(root)[0]?.object.parent.name;
+    }
+    for (const k of [-1,1]) {
+      // The plaza is not part of the automatic tunnel ceiling cutaway.
+      for (let z=-39; z<=39; z++) assert.equal(roof(k*7,z),'station-cover',`Platform at ${z}`);
+      for (const x of [MID,-MID]) {
+        assert.equal(roof(x,k*10),'station-cover');
+        assert.equal(roof(x,k*24),undefined);
+        assert.equal(roof(x,k*37),'station-cover');
+        // The 2 Line emerges on the south hillside while the 1 Line
+        // stays in the short bore toward Stadium.
+        assert.equal(roof(x,k*46),k>0 && line===2 ? undefined : 'ceiling');
+      }
+    }
+    dispose(root);
+  }
+});
+
+test('underground halls clear both tracks and the Westlake clock follows simulation time in either direction', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,5.59);
+  for (const reverse of [false,true]) {
+    const r = makeRoute(1,reverse);
+    for (const stop of r.stops.filter(st=>st.underground)) {
+      const root = new Group(), update = undergroundStation(root,r,stop,new MeshBasicMaterial());
+      root.updateMatrixWorld(true);
+      for (let i=-40; i<=40; i+=2) for (const x of [0,OTHER]) {
+        ray.ray.origin.set(...r.geo.track.point(stop.s-24+i,x,r.height(stop.s)+5.8));
+        assert.equal(ray.intersectObject(root).length,0,`${stop.name} obstructs track at ${i}`);
+      }
+      if (stop.name==='Westlake') {
+        const clock = root.getObjectByName('Westlake clock');
+        const hands = clock.children.filter(c=>c.isGroup);
+        const angle = time => {
+          update(time);
+          return hands.map(c=>c.rotation.z);
+        };
+        const before = angle(12), after = angle(72);
+        assert.deepEqual(angle(72),after);
+        assert.ok(Math.abs(before[1]-after[1]-Math.PI/30)<1e-6);
+        assert.ok(Math.abs(before[0]-after[0]-Math.PI/360)<1e-6);
+        const cab = new Vector3(...r.geo.track.point(platformAt(r,4050)+ (reverse?1:-1)*16,reverse?OTHER:0,r.height(stop.s)+2.07));
+        const aim = clock.getWorldPosition(new Vector3()).sub(cab);
+        const sight = new Raycaster(cab,aim.clone().normalize(),0,aim.length()+.1);
+        const [hit] = sight.intersectObject(root);
+        assert.ok(hit && hit.object.parent===clock,'Clock hidden behind the mezzanine');
+      }
+      dispose(root);
+    }
   }
 });
 

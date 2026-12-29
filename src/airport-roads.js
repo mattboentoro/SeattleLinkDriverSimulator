@@ -6,6 +6,8 @@ import { roadHalfWidth, roadNetwork, trackCoordinates } from './district-roads.j
 export { stationFrame } from './district-roads.js';
 
 const concrete = 0xb8bbb6, white = 0xf6f5ed, steel = 0x586773;
+export const ANGLE_LAKE = { interstate:[496,151], boulevard:[16,476], avenue:[-84,520] };
+export const angleLakeEdge = (point,[x,z]) => (u,h=0) => point(x-u,z,.08+h);
 
 export function airportLayout(route, frame) {
   const at = trackCoordinates(route, frame);
@@ -19,7 +21,7 @@ export function airportPierGap(route, s) {
   return (m >= 7880 && m <= 7906) || (m >= 8092 && m <= 8122) || Math.abs(m-8170) < 9 ||
     (m >= 8314 && m < 8364) || Math.abs(m - 8633) < 12 || Math.abs(m - 8835) < 18 ||
     Math.abs(m - 8880) < 4 || Math.abs(m - 8921) < 12 || Math.abs(m - 8979) < 9 || Math.abs(m - 9118) < 10 ||
-    Math.abs(m - 8745) < 44 || Math.abs(m - 8270) < 37;
+    Math.abs(m - 8745) < 44 || Math.abs(m - 8270) < 37 || Math.abs(m - 9246) < 12;
 }
 
 // Model the fixed special trackwork independently of the two running
@@ -66,7 +68,8 @@ export function airportRoads(parent, { at, route }) {
   const column = ([x, y, z], w = 1.3, parts = b) => parts.cyl(x, (y - 1) / 2, z, w / 2, y - .8, concrete);
   road('I-5', [p(470,-520),p(451,-409),p(435,-318),p(424,-266),p(420,-248),
     p(419,-232,7.15),p(421,-211,7.15),p(425,-181,7.15),p(431,-158,5.31),
-    p(444,-117),p(452,-52),p(463,26),p(496,123)],6,{ speed:21, divided:true });
+    p(444,-117),p(452,-52),p(463,26),p(490,91),p(496,114),p(496,132),p(...ANGLE_LAKE.interstate)],
+    6,{speed:21,divided:true});
   for (const [x,z] of [[419,-232],[421,-209],[425,-181]]) {
     b.box(x,5.66,z,20.72,1.14,2.17,0x939691,0,.13);
     for (const k of [-1,1]) column(p(x+6.31*k,z-.82*k,6.04),1.67);
@@ -140,8 +143,8 @@ export function airportRoads(parent, { at, route }) {
   const overpass = lane(8326,0,5.9), southPier = p(105,-247,3.4);
   const blvd = [p(154,-457), p(143,-377), p(135,-350), overpass, p(110,-264,5.9), southPier, p(102,-236), p(98,-224),
     p(73,-162), p(48,-106), p(38,-61), p(37,6), p(39,85), p(44,172), p(45,238),
-    p(40,283), p(30,337), p(26,381), p(20,439), p(16,499)];
-  road('International Blvd', blvd, 4, { speed: 13 });
+    p(40,283), p(30,337), p(26,381), p(20,439), p(19,461), p(...ANGLE_LAKE.boulevard)];
+  road('International Blvd', blvd, 4, { speed:13, endEdge:angleLakeEdge(p,ANGLE_LAKE.boulevard) });
   column(overpass, 1.68);
   column(southPier, 1.86);
   for (const k of [-1, 1]) {
@@ -192,7 +195,8 @@ export function airportRoads(parent, { at, route }) {
   road('Over-height parking', [p(-29,63,.14), p(-20,44,.14), p(-20,17,.14), p(-18,-5,.14)], 2);
   // South of the terminal the guideway hugs Air Cargo Rd and 28th Ave S.
   road('28th Ave S', [p(-18,140), p(-24,152), p(-28,174), p(-30,209), p(-32,263), p(-33,291),
-    p(-58,305), p(-82,327), p(-86,378), p(-84,520)], 4, { speed: 11 });
+    p(-58,305), p(-82,327), p(-86,378), p(...ANGLE_LAKE.avenue)], 4,
+    { speed:11, endEdge:angleLakeEdge(p,ANGLE_LAKE.avenue) });
   for (const [z, start, end, n, name] of [[174,-187,313,6,'S 188th St'], [233,-33,211,4,'S 192nd St'], [372,-294,331,4,'S 200th St']]) {
     road(name, [p(start,z,.18), p(13,z,.18), p(end,z,.18)], n, { speed: 10 });
   }
@@ -200,7 +204,7 @@ export function airportRoads(parent, { at, route }) {
   b.box(-190.1, 2.4, 174, .36, 5.05, 19.93, 0x233545);
   b.box(-182, 5.48, 174, 17.8, .97, 22.3, concrete);
   for (const k of [-1,1]) b.box(-182, 2.43, 174 + k * 10.78, 17.8, 5.2, .83, concrete);
-  road('Angle Lake access', [p(-7,345), p(-9,372), p(-8,435), p(-3,479)], 2);
+  road('Angle Lake access', [p(-7,345), p(-9,372), p(-8,435), lane(9211,-15)], 2);
   b.finish();
   return { paths, bridges, vehicles: traffic() };
 }
