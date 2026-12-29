@@ -1027,40 +1027,55 @@ test('passenger LCDs wait for the arrival announcement and point to the same doo
   const { PassengerInfo } = await import('../src/interior.js');
   const route = makeRoute(2), info = new PassengerInfo(route);
   const drive = new Drive(route, route.stops.findIndex(st => st.name === 'Capitol Hill'));
-  const front = info.lcd[1].map.image.labels, back = info.lcd[-1].map.image.labels;
+  const [front, back] = [1, -1].map(k => {
+    const canvas = info.lcd[k].map.image, c = canvas.getContext('2d');
+    c.fillRect = (x, y, w, h) => {
+      if (h === canvas.height) canvas.tile = w < canvas.width ? { x, w } : null;
+    };
+    c.scale = x => { canvas.arrow = x; };
+    return canvas;
+  });
   function refresh() {
-    front.length = back.length = 0;
+    front.labels.length = back.labels.length = 0;
     drive.tick(1 / 60);
     info.update(drive);
   }
+  function checkExit(label) {
+    for (const [screen, side] of [[front, 1], [back, -1]]) {
+      assert.ok(screen.labels.includes(label));
+      assert.ok(!screen.labels.some(text => /^(left|right)$/i.test(text)));
+      assert.equal(screen.arrow, side);
+      assert.equal(screen.tile.x, side < 0 ? 0 : screen.width - screen.tile.w);
+    }
+  }
   refresh();
   assert.ok(!drive.events.some(e => e.type === 'arrive'));
-  assert.ok(!front.includes('Left'), 'A run starting on an island has not approached it');
+  assert.ok(!front.tile && !back.tile, 'A run starting on an island has not approached it');
   drive.completeStop(true);
   drive.s = drive.leg.stopAt;
   drive.tick(SIGNAL_HOLD);
   drive.s = drive.stop.s - 100;
   refresh();
   assert.ok(drive.events.some(e => e.type === 'next'));
-  assert.ok(front.includes('Capitol Hill') && front.includes('Westlake') && front.includes('Symphony'));
-  assert.ok(front.includes('Connect to') && !front.includes('EXIT'));
+  assert.ok(front.labels.includes('Capitol Hill') && front.labels.includes('Westlake') && front.labels.includes('Symphony'));
+  assert.ok(front.labels.includes('Connect to') && !front.tile && !back.tile);
   drive.s++;
   refresh();
   assert.ok(drive.events.some(e => e.type === 'arrive' && e.text === 'Westlake'));
-  assert.ok(front.includes('EXIT') && front.includes('Right') && back.includes('Left'));
+  checkExit('EXIT');
   drive.s = drive.stop.s;
   drive.toggleDoors();
   drive.tick(1.1);
   refresh();
-  assert.ok(front.includes('Doors open') && front.includes('Right'));
+  checkExit('Doors open');
   drive.tick(10);
   drive.toggleDoors();
   drive.tick(1.6);
   refresh();
-  assert.ok(front.includes('Symphony') && !front.includes('Right') && !back.includes('Left'));
+  assert.ok(front.labels.includes('Symphony') && !front.tile && !back.tile);
 });
 
-test('each platform has a live two-sided monitor on the former exit hanger, not a centered nameboard', t => {
+test('platforms retain their live monitors except for the center display at Marymoor Village', t => {
   signCanvas(t);
   for (const line of [1, 2]) for (const reverse of [false, true]) {
     const route = makeRoute(line, reverse);
@@ -1068,10 +1083,16 @@ test('each platform has a live two-sided monitor on the former exit hanger, not 
       const root = new Group(), frame = stationFrame(root, route, stop);
       const { name, arrivals } = platformSigns(root, route, stop);
       const local = o => frame.worldToLocal(o.getWorldPosition(new Vector3()));
-      const at = stop.ramp ? 16 : reverse ? 4 : -4;
+      const marymoor = stop.name === 'Marymoor Village';
+      const at = marymoor ? -32 : stop.ramp ? 16 : reverse ? 4 : -4;
       const displays = root.getObjectsByProperty('name', 'Arrival monitor');
       const screens = displays.filter(o => Math.abs(local(o).z - at) < .25);
       assert.equal(screens.length, stop.side > 0 || stop.name === 'Beacon Hill' ? 4 : 2, stop.name);
+      if (marymoor) {
+        const positions = displays.map(face => Math.round(local(face.parent).z)).sort((a, b) => a - b);
+        assert.deepEqual(positions, [-32, -32, 32, 38]);
+        assert.ok(displays.every(face => Math.abs(local(face).x) < .01 && face.scale.x === 3));
+      }
       root.traverse(o => assert.ok(!o.material?.map?.image.labels?.includes('EXIT'), stop.name));
       const names = root.getObjectsByProperty('material', name);
       const wallNames = stop.underground || stop.name === 'Judkins Park' || stop.name === 'Mercer Island';

@@ -74,8 +74,10 @@ The Redmond Technology garage sits over the bus lanes. On the island,
 a glass skylight twists between two white canopy wings above the train
 doors. Follow 156th Avenue NE and SR 520 north toward the Sammamish River.
 At Marymoor Village the train passes through the solar-topped garage,
-alongside the bus bays. Orbit cuts away the garage when it blocks the
-train. Follow the street around the end of the bays to NE 70th and 176th.
+alongside the bus bays. Arrival screens hang only at the platform ends,
+with the east pair on opposite sides of the lift. Orbit cuts away the
+garage when it blocks the train. Follow the street around the end of the
+bays to NE 70th and 176th.
 At Downtown Redmond, 166th crosses under the station between Cleveland
 Street and Town Center.
 
@@ -198,11 +200,12 @@ and speed limits, not the road signs, to drive the train.
 Passenger view
 Press 3 to look down the aisle. The overhead LCD highlights the current
 or next stop, with station numbers and connecting lines. The green EXIT
-arrow appears with the "Now arriving" announcement, even with sound off.
-It points to the platform doors from either side of the screen. Blue door
-lights turn green on the boarding side when the doors are open. A smaller
-amber display above the far cab door repeats the station name. Drag to
-look around the car, including the wheelchair-access decal on the right.
+panel appears on the edge nearest the platform doors with the "Now
+arriving" announcement, even with sound off. Its arrow points toward
+the doors from either face of the display. Blue door lights turn green on
+the boarding side when the doors are open. A smaller amber display above
+the far cab door repeats the station name. Drag to look around the car,
+including the wheelchair-access decal on the right.
 
 Training mode
 Turn on Training mode before starting to drive an empty train. Hold Power

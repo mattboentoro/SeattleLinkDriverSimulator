@@ -2,7 +2,7 @@ import * as T from 'three';
 import { PI, TAU, group, panel, place, point, random, texture, yaw } from './gfx.js';
 import { HEADWAY } from './drive.js';
 import { paintedSteel } from './surfaces.js';
-import { displayCase } from './transit-display.js';
+import { displayCase, displayGlass } from './transit-display.js';
 import { platformDestinations } from './routes.js';
 import { GUIDEWAY, MID } from './roads.js';
 
@@ -302,7 +302,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
     return directions.get(key);
   }
 
-  const airport = stop.name === 'SeaTac/Airport';
+  const airport = stop.name === 'SeaTac/Airport', marymoor = stop.name === 'Marymoor Village';
   if (airport) {
     const terminal = board((c, w, h) => {
       airplane(c, 66, h / 2, 86);
@@ -329,7 +329,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
     const glass = airport || stop.name === 'Northgate' || stop.name === 'Downtown Redmond';
     const inset = glass ? .06 : 0;
     const reach = elevated ? GUIDEWAY.width / 2 - GUIDEWAY.railInset :
-      (stop.name === 'Marymoor Village' ? 2.45 : 3.58) - MID;
+      (marymoor ? 2.45 : 3.58) - MID;
     for (const side of [-1, 1]) {
       const post = MID + side * (reach - inset);
       for (const z of [-31, -15, 15, 31]) {
@@ -372,12 +372,16 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
         const face = panel(frame, material, 0, 0, (monitor ? .178 : .092) * k, width, height, k > 0 ? 0 : PI, tilt);
         if (monitor) {
           face.name = 'Arrival monitor';
-          displayCase(casework, face, frame);
+          if (marymoor) {
+            // Keep the original tilted enclosures and upgrade only the glass.
+            casework.box(...point(s - k * .115, x, y), width + .1, height + .072, .112, 0x0c1117, k * tilt, yaw(s));
+            material.onBeforeCompile = displayGlass;
+          } else displayCase(casework, face, frame);
         }
       }
     };
     // Hang Redmond Technology's main screen beyond the foot of the ramp.
-    hang(stop.ramp ? clearHalf(16) : -28, true);
+    if (!marymoor) hang(stop.ramp ? clearHalf(16) : -28, true);
     const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 :
       stop.name === 'Stadium' || stop.name === 'SODO' ? 8.5 : 10;
     const arrows = stop.ramp ? [7, 26].map(clearHalf) : stop.underground ? [-37, -13] : [-24 - bay, -24 + bay];
@@ -388,7 +392,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
     if (stop.ramp) {
       hang(clearHalf(-30), true, { ceiling: 6.58, spacing: .62 });
       hang(clearHalf(36), true);
-    } else if (stop.name === 'Marymoor Village') {
+    } else if (marymoor) {
       // The east lift blocks the back of the canopy display. Hang that
       // face from the garage on the approach side of the lift instead.
       hang(-24 - dir * 32, true);

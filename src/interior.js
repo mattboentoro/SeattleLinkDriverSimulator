@@ -229,7 +229,9 @@ function stopLabel(name) {
 }
 
 function stopScreen(c, route, next, side, open) {
-  const { width:w, height:h } = c.canvas, left = side ? 210 : 0;
+  const { width:w, height:h } = c.canvas;
+  const exitWidth = side ? 210 : 0, routeWidth = w-exitWidth;
+  const left = side < 0 ? exitWidth : 0, right = left+routeWidth;
   const connection = route.stops[next].services.find(line => line !== route.line);
   c.fillStyle = '#0b111c';
   c.fillRect(0,0,w,h);
@@ -238,26 +240,26 @@ function stopScreen(c, route, next, side, open) {
   lineBadge(c,route.line,left+28,23,19);
   c.textAlign = 'left';
   c.font = '600 34px Inter,Arial';
-  c.fillText(`Line to ${stopLabel(route.destination)}`,left+55,24,w-left-(connection ? 345 : 70));
+  c.fillText(`Line to ${stopLabel(route.destination)}`,left+55,24,routeWidth-(connection ? 345 : 70));
   if (connection) {
     c.textAlign = 'right';
-    c.fillText('Connect to',w-58,24);
+    c.fillText('Connect to',right-58,24);
     c.font = 'bold 30px Inter,Arial';
-    lineBadge(c,connection,w-28,23,19);
+    lineBadge(c,connection,right-28,23,19);
   }
 
   // The green exit tile takes the previous stop's place on approach.
   // Keep the route in travel order, including at both terminals.
-  const count = side ? 2 : 3, spacing = (w-left)/count;
+  const count = side ? 2 : 3, spacing = routeWidth/count;
   const first = Math.max(0, Math.min(next-(side ? 0 : 1), route.stops.length-count));
   const backlight = c.createLinearGradient(0,46,0,h);
   backlight.addColorStop(0,'#adc8eb');
   backlight.addColorStop(.6,'#c9dcf4');
   backlight.addColorStop(1,'#bbcfe9');
   c.fillStyle = backlight;
-  c.fillRect(left,46,w-left,h-46);
+  c.fillRect(left,46,routeWidth,h-46);
   c.fillStyle = route.line === 1 ? '#00a354' : '#0877d1';
-  c.fillRect(left,78,w-left,22);
+  c.fillRect(left,78,routeWidth,22);
   c.textAlign = 'center';
   for (let i = 0; i < count; i++) {
     const index = first+i, stop = route.stops[index];
@@ -286,15 +288,14 @@ function stopScreen(c, route, next, side, open) {
     }
   }
   if (side) {
+    const x = side < 0 ? 0 : right, center = x+exitWidth/2;
     c.fillStyle = '#007856';
-    c.fillRect(0,0,left,h);
+    c.fillRect(x,0,exitWidth,h);
     c.fillStyle = '#f4fbff';
     c.font = `bold ${open ? 33 : 58}px Inter,Arial`;
-    c.fillText(open ? 'Doors open' : 'EXIT',left/2,47,left-24);
-    c.font = 'bold 35px Inter,Arial';
-    c.fillText(side < 0 ? 'Left' : 'Right',left/2,181);
+    c.fillText(open ? 'Doors open' : 'EXIT',center,58,exitWidth-24);
     c.save();
-    c.translate(left/2,114);
+    c.translate(center,148);
     c.scale(side,1);
     c.fill(new Path2D('M-54 -11H12L-6 -34H22L56 0L22 34H-6L12 11H-54Z'));
     c.restore();

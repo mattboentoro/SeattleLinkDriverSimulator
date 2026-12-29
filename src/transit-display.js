@@ -47,7 +47,7 @@ export function displayCase(parts, face, hanger) {
 
 // Composite the LCD and its cover glass in the live map's opaque pass.
 // The sky is world-aligned; the soffit and lamps run along the platform.
-function displayGlass(shader) {
+export function displayGlass(shader) {
   shader.uniforms.panorama = skyTexture;
   shader.uniforms.daylight = reflectionLight;
   shader.uniforms.detail = { value: detail };
