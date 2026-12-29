@@ -209,11 +209,11 @@ export function print(text, fg = '#ffffff', bg = '#132b42', width = 640, height 
   return new T.MeshBasicMaterial({ map });
 }
 
-export function ledText(c, text, x, y, w, h) {
+export function ledText(c, text, x, y, w, h, color) {
   c.textBaseline = 'middle';
   c.textAlign = 'center';
-  c.fillStyle = '#ffca64';
-  c.shadowColor = '#ff8b23';
+  c.fillStyle = color ?? '#ffca64';
+  c.shadowColor = color ?? '#ff8b23';
   c.shadowBlur = 6;
   c.font = `bold ${h * .67}px monospace`;
   c.fillText(text.toUpperCase(), x + w / 2, y + h * .54, w - 24);

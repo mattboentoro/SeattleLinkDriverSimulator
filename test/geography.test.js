@@ -30,7 +30,8 @@ import { undergroundStation } from '../src/underground.js';
 import { tunnelRuns } from '../src/tunnel.js';
 import { leds, railSignal } from '../src/rail-signal.js';
 import { freightYard, guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
-import { bus, busAtlas, crossingBus, vehicle } from '../src/vehicles.js';
+import { bus, busAtlas, crossingBus, vehicle, workCar } from '../src/vehicles.js';
+import { stationGlass } from '../src/surfaces.js';
 import { buildStadiumDistrict } from '../src/stadiums.js';
 import { junction, stadiumTurnout } from '../src/junction.js';
 import { water } from '../src/water.js';
@@ -47,7 +48,7 @@ function signCanvas(t) {
     measureText: () => ({ width: 120 }), createLinearGradient: gradient, createRadialGradient: gradient };
   globalThis.document = { createElement() {
     const canvas = { labels: [], getContext: () => c };
-    const c = { ...ctx, canvas, fillText(value) { canvas.labels.push(String(value)); } };
+    const c = { ...ctx, canvas, fillText(value) { canvas.labels.push(String(value)); canvas.ink = this.fillStyle; } };
     return canvas;
   } };
   globalThis.Path2D = class {};
@@ -335,6 +336,51 @@ test('same-color cars keep their registrations when moving and changing batch sl
   }
   assert.deepEqual(render([34, 12], 60), [b, a]);
   dispose(root);
+});
+
+test('the work car holds STOP through red, shows SLOW as it pulls away and blanks at a distance', t => {
+  signCanvas(t);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), root = new Group();
+    setTrack(route);
+    const move = workCar(root), d = new Drive(route,route.legs.findIndex(l => l.hazard === 'work'));
+    function render() {
+      move(d);
+      root.updateMatrixWorld(true);
+      const meshes = [];
+      root.traverseVisible(o => { if (o.isMesh) meshes.push(o); });
+      return meshes;
+    }
+    assert.equal(render().length,0);
+    d.completeStop(true);
+    const approach = render();
+    assert.ok(approach.length && !approach.some(o => o.material.map?.image.labels));
+    d.s = d.leg.stopAt;
+    const s = d.s-1.76, eye = new Vector3(...route.geo.track.point(s,0,route.height(s)+2.07));
+    function read(text) {
+      const meshes = render(), screens = meshes.filter(o => o.material.map?.image.labels);
+      assert.deepEqual(screens.flatMap(o => o.material.map.image.labels),[text]);
+      const [face] = screens, target = face.getWorldPosition(new Vector3());
+      const ray = new Raycaster(eye,target.clone().sub(eye).normalize());
+      assert.ok(ray.intersectObjects(meshes)[0]?.object === face, 'Roof sign hidden from cab');
+      const { r,g,b } = new Color(face.material.map.image.ink);
+      assert.ok(r>.8 && b<.1 && (text==='STOP' ? g<.1 : g>.65), `Wrong color for ${text}`);
+      return eye.distanceTo(target);
+    }
+    d.tick(SIGNAL_HOLD-.1);
+    const stopped = read('STOP');
+    d.tick(.1);
+    d.tick(1);
+    assert.ok(read('SLOW') > stopped+1);
+    d.tick(5);
+    const far = render();
+    assert.ok(far.length && !far.some(o => o.material.map?.image.labels), 'Car remains, sign goes dark');
+    d.s += 12;
+    read('SLOW');
+    d.completeStop(true);
+    assert.equal(render().length,0);
+    dispose(root);
+  }
 });
 
 test('the cab sees exactly one lit aspect under the visors before and after clearance', () => {
@@ -1201,7 +1247,7 @@ test('the cab sees the right-hand station names and the island information board
 test('ORCA readers leave room to tap from either side of a platform entrance', t => {
   signCanvas(t);
   const ray = new Raycaster(), matrix = new Matrix4();
-  for (const [line, station] of [[1,'Columbia City'],[2,'Wilburton'],[2,'Judkins Park'],[2,'Redmond Technology']]) {
+  for (const [line, station] of [[1,'Mount Baker'],[1,'Columbia City'],[2,'Wilburton'],[2,'Judkins Park'],[2,'Redmond Technology']]) {
     const route = makeRoute(line), stop = route.stops.find(st => st.name === station);
     const root = new Group(), frame = stationFrame(root, route, stop);
     platformEquipment(frame, stop, route.height(stop.s) - STREET_Y);
@@ -1355,6 +1401,35 @@ test('open-air road bridges land at grade and clear the running wires in both di
       }
       dispose(scene);
     }
+  }
+});
+
+test('Mount Baker shelters the platforms but not the tracks, with stairs down to the plaza', () => {
+  const ray = new Raycaster();
+  for (const reverse of [false,true]) {
+    const route = makeRoute(1,reverse), stop = route.stops.find(st => st.name==='Mount Baker');
+    const root = new Group(), frame = stationFrame(root,route,stop), h = route.height(stop.s)-STREET_Y;
+    stationArchitecture(frame,route,stop,new MeshBasicMaterial());
+    root.updateMatrixWorld(true);
+    function vertical(x,y,z,dir) {
+      ray.ray.origin.copy(frame.localToWorld(new Vector3(x,y,z)));
+      ray.ray.direction.set(0,dir,0);
+      return ray.intersectObject(root)[0];
+    }
+    const plaza = vertical(0,1,-6,-1).point.y-STREET_Y;
+    for (const k of [-1,1]) {
+      for (const z of [-21,-4,11,25]) assert.ok(!vertical(3.45*k,h+1,z,1), 'Track must be open to the sky');
+      assert.ok(vertical(6.4*k,h+4,-21,1)?.object.material===stationGlass);
+      assert.ok(!vertical(6.4*k,h+4,25,1), 'Exposed end bay');
+      let last = h+.523;
+      for (let z=12; z>-6; z-=.15) {
+        const step = vertical(10.69*k,h+.85,z,-1).point.y-STREET_Y;
+        assert.ok(step<=last+.05 && last-step<.24, `Broken stair at ${z}`);
+        last = step;
+      }
+      assert.ok(Math.abs(last-plaza)<.02);
+    }
+    dispose(root);
   }
 });
 

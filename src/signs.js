@@ -283,7 +283,7 @@ function edgeName(root, base, name, s, post, floor, bracket, backed = false) {
 
 // Underside at the hanging rails, measured above the running rail.
 const signCeilings = {
-  Northgate: 8.2, Pinehurst: 4.57, 'Mount Baker': 7.65, 'Columbia City': 5.02,
+  Northgate: 8.2, Pinehurst: 4.57, 'Columbia City': 5.02,
   Othello: 5.02, 'Rainier Beach': 5.02, 'Tukwila International Boulevard': 8.57,
   'SeaTac/Airport': 4.88, 'Angle Lake': 4.35, 'Judkins Park': 4.36,
   'South Bellevue': 4.66, 'East Main': 4.32, 'Bellevue Downtown': 4.94,

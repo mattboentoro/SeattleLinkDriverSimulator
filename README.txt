@@ -4,8 +4,11 @@ Play
 Open Link-Driver.html in a browser with WebGL 2 enabled. The file is
 self-contained. A static web host can also serve it unchanged. The loading
 screen stays up until the game has downloaded, the scenery and fonts are
-ready, and the 3D menu has rendered. Voice announcements use the browser's
-speech support; captions are built in.
+ready, and the 3D menu has rendered. Announcements use a male voice on
+the 1 Line and a female voice on the 2 Line when available. The game
+prefers installed English voices. If the browser has no matching voice,
+it requests a lower pitch for the 1 Line and a higher pitch for the 2 Line.
+Captions work without speech support.
 
 Choose a line, then select either terminal under Start from. Route map
 also lets you begin at an intermediate station. Tap Seattle for a downtown
@@ -34,6 +37,10 @@ the college. At Judkins Park, Rainier Avenue passes below the platform
 and 23rd Avenue crosses above it. At Spring District, the stairs lead up
 to the plaza on NE Spring Boulevard. The camera cuts away an obstructing
 span and its approaches together when they would hide the train.
+
+Mount Baker has separate glass canopies over the side platforms, with
+open sky above the tracks. Lower the Orbit camera to see the colored
+glass over the west stairs and the lit plaza beneath the station.
 
 For the school tracks, look west of Shoreline North/185th or east of
 Mount Baker. Follow the 2 Line from Redmond Technology past the Sammamish
@@ -104,6 +111,10 @@ and the numbered signal beside the track. The curved visors shade each
 lens. Red at the top means stop; green at the bottom means proceed.
 The junction uses a two-lens LED signal. Its route appears in the cab
 guidance when the switch clears.
+
+At a work stop, the gray car's roof sign shows STOP in red until the
+signal clears. It changes to yellow SLOW as the car pulls away. The
+sign goes dark when the car is more than 80 m (262 ft) ahead.
 
 As you approach a road signal, the pole stands by the right sidewalk.
 The street name sits next to the pole and the yellow-bordered lights
@@ -390,6 +401,11 @@ https://commons.wikimedia.org/wiki/Category:Pinehurst_station
 https://commons.wikimedia.org/wiki/Category:Westlake_station_(Sound_Transit)
 https://commons.wikimedia.org/wiki/Category:Judkins_Park_station
 https://commons.wikimedia.org/wiki/Category:Federal_Way_Downtown_Station
+https://www.soundtransit.org/ride-with-us/stops-stations/mount-baker-station
+https://commons.wikimedia.org/wiki/File:Wet_Mount_Baker_Station_platform.jpg
+https://www.theurbanist.org/op-ed-state-must-reform-sound-transit/
+https://www.walkermacy.com/insights/mount-baker-station-area-plan/
+https://www.kemperstudio.com/seattle-sound-transit-mt-baker
 
 Building scale
 The scenery represents neighborhood scale, not a survey of individual lots.

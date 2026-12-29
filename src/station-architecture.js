@@ -8,6 +8,7 @@ import { trailBridge, streetEntry } from './overpasses.js';
 import { starLakePassage } from './extension-stations.js';
 import { northgateHall } from './northgate.js';
 import { pinehurstStation } from './pinehurst.js';
+import { mountBakerStation } from './mount-baker.js';
 import { technologyShelter } from './technology.js';
 
 const silver = 0xb7c4ca, steel = 0x394d58, white = 0xeeefe9, concrete = 0xb8b9b4;
@@ -23,7 +24,7 @@ const platforms = {
   Northgate: ['glassHall',silver,0x567783,[-32,21]],
   Stadium: ['cable',0xa63839,steel],
   SODO: ['cable',0xa13637,steel],
-  'Mount Baker': ['hall',0x657881,0x9d4f39,[-24,21]],
+  'Mount Baker': ['baker'],
   'Columbia City': ['arc',0x516270,0x965e4c],
   Othello: ['arc',silver,0x555961],
   'Rainier Beach': ['arc',0x72a4b0,0x384d5a],
@@ -234,32 +235,6 @@ function shelter(frame,h,x,stop,profile,fascia,start,end) {
   b.finish();
 }
 
-function bakerHall(frame,h) {
-  for (const k of [-1,1]) {
-    const b = new Parts(stationCover(frame),paintedSteel,true), panes = b.layer(stationGlass);
-    const x = 9.18*k;
-    panes.box(x,h+3.79,0,.086,6.97,58,0x92b8c1);
-    panes.box(x/2,h+7.77,0,9.33,.08,59,0x91bace,0,0,-k*.109);
-    for (const z of [-24,21]) for (const end of [-1,1])
-      b.box(x,h*.5+2.85,z+end*4.61,.85,h+5.7,4.7,0xad6249);
-    for (let y = 1.3; y <= 7.3; y += 1.19) b.box(x,h+y,0,.18,.136,59,steel);
-    for (let i = -12; i <= 12; i++) {
-      const z = i*2.45;
-      b.box(x,h+3.54,z,.18,7.55,.17,steel);
-      b.beam([0,h+8.27,z],[x,h+7.26,z],.15,.26,steel);
-      if (i%3 === 0) {
-        b.beam([x,h+4.82,z],[k*5,h+7.66,z],.16,.17,silver);
-        columnHardware(b,x,h+.523,z,h+4.82);
-      }
-    }
-    downspout(b,x+k*.22,h+.523,-24.5,h+7.28);
-    stripLight(b,6.94*k,h+4.26,0,58);
-    b.box(6.94*k,h+4.48,0,.28,.28,58,steel);
-    for (const z of [-28,-14,0,14,28]) b.box(6.94*k,h+6.09,z,.13,3.29,.13,steel);
-    b.finish();
-  }
-}
-
 // The lid, stairwells, lights and lifts share a cutaway so neither bank
 // ever retains half a bridge. Both stopping marks are outside the lid.
 function springPlaza(frame,h,name) {
@@ -339,14 +314,14 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   const [profile,fascia,accent,ends] = platforms[stop.name];
   const freeway = stop.name === 'Judkins Park' || stop.name === 'Mercer Island';
   if (profile==='pinehurst') pinehurstStation(frame,h,name,icon);
+  else if (profile==='baker') mountBakerStation(frame,b,h,name,icon);
   else if (stop.name==='Star Lake') starLakePassage(frame,h);
   else if (ends) elevatedEntry(frame,b,h,stop,accent,ends,name,icon);
-  if (profile === 'hall') bakerHall(frame,h);
   if (profile === 'glassHall') northgateHall(frame,h);
   for (const x of sides ? [-6.935,6.935] : [0]) {
     const dir = Math.sign(x), outside = x+dir*1.12;
     if (profile === 'skylight') technologyShelter(frame,h);
-    else if (profile !== 'hall' && profile !== 'glassHall' && profile !== 'pinehurst') {
+    else if (profile !== 'baker' && profile !== 'glassHall' && profile !== 'pinehurst') {
       for (const [a,c] of roofSpans(stop,profile)) shelter(frame,h,x,stop,profile,fascia,a,c);
     }
     const seats = stop.ramp ? [10.7,26] : stop.name==='Judkins Park' ? [-11,11] :

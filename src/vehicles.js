@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundPoint, keep, mix, PI, random, yaw } from './gfx.js';
+import { PI, Parts, groundPoint, group, keep, ledText, mix, panel, pitch, point, random, texture, yaw } from './gfx.js';
 import { skySampling, skyTexture, reflectionLight } from './daylight.js';
 import { busAxles, metroBus } from './metro-bus.js';
 import { crossingHeight } from './roads.js';
@@ -257,6 +257,45 @@ export function vehicle(parts, [x,y,z], heading, id, large = false, grade = 0, s
   const model = large ? 3 : id % 7 === 3 ? 2 : id % 3 === 0 ? 1 : 0;
   const shape = parts.capacity || large ? models[model] : parked[model];
   parts.layer(paint).add(shape,x,y,z,scale,scale,scale,appearance(parts,key,id%colors.length,x,z),grade,heading);
+}
+
+export function workCar(parent) {
+  const car = group(parent), b = new Parts(car,undefined,true);
+  car.visible = false;
+  b.layer(paint).add(models[0],0,0,0,1,1,1,appearance(b,148,3,0,0));
+  for (const k of [-1,1]) {
+    b.box(k*.53,1.47,.28,.128,.085,.81,rubber);
+    b.box(k*.53,1.56,.28,.104,.18,.12,chrome);
+    b.beam([k*.53,1.5,-.09],[k*.53,1.87,.23],.058,.055,rubber);
+  }
+  b.box(0,2,.28,1.87,.79,.194,0x202529);
+  b.box(0,2.4,.32,1.9,.046,.31,rubber);
+  b.box(0,2,.38,1.76,.69,.015,0x060b0e);
+  b.finish();
+  const message = (text,color) => {
+    const map = texture(336,192,(c,w,h) => {
+      c.fillStyle = '#060b0e';
+      c.fillRect(0,0,w,h);
+      ledText(c,text,0,0,w,h,color);
+    });
+    return panel(car,new T.MeshBasicMaterial({ map }),0,2,.391,1.76,.69);
+  };
+  const stop = message('STOP','#ff2420'), slow = message('SLOW','#ffe222');
+  return d => {
+    const leg = d.leg;
+    car.visible = leg?.hazard === 'work' && d.s >= leg.signal-350;
+    if (!car.visible) return;
+    // Start on clearance so the departing car never says SLOW against red.
+    const t = d.clearTime === null ? 0 : d.time-d.clearTime;
+    const s = leg.obstacle + 1.96*t*t;
+    car.visible = s <= leg.end-21;
+    if (!car.visible) return;
+    car.position.set(...point(s,0,.011));
+    car.rotation.set(pitch(s),yaw(s),0,'YXZ');
+    const near = s-d.s <= 80;
+    stop.visible = near && d.red;
+    slow.visible = near && !d.red;
+  };
 }
 
 export function bus(parts, x, y, z, heading, green, scale = 1, id = 0, display = 'parked', grade = 0) {

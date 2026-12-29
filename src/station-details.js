@@ -212,7 +212,7 @@ export function platformEquipment(frame,stop,h) {
         if (stop.name==='Judkins Park' && end<0) continue;
         // Open access from the ends, with a short rail beside each landing.
         for (const side of [-1,1]) railing(b,side*1.18,floor,end*38.55,2.58);
-      } else if (stop.name!=='Star Lake' && stop.level!=='Open cut') {
+      } else if (stop.name!=='Star Lake' && stop.name!=='Mount Baker' && stop.level!=='Open cut') {
         railing(b,k*8.5,floor,end*37.48,4.71);
       }
     }
