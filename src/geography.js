@@ -13,6 +13,8 @@ export const project = (lat, lon) => [(lon + 122.32) * 75140, (47.6 - lat) * 111
 // operator's stopping mark 24 m beyond each midpoint in either direction.
 export const platformAt = (route, marker) => route.geo.outbound(marker) - 24;
 export const inExtension = (route, marker) => marker <= 2250 || marker >= (route.line === 1 ? 9200 : 9100);
+export const inSeattleDistrict = (route, marker) => route.line===1 &&
+  (marker>=5150 && marker<=5800 || marker>=6700 && marker<8080);
 export const airportAt = platformAt;
 export const inBellevue = (route, s) => {
   const marker = route.geo.outbound(s + 24);
@@ -141,8 +143,10 @@ export const stadiumDistrict = {
     [[-57,432],[-48,552],[-32,583],[-8,607],[23,623],[201,594]]
   ],
   royalBrougham: [[-1150,846],[-686,846],[-540,845],[-323,845],[-201,804]],
-  busway: [[-561,845],[-558,897],[-552,953],[-551,1050],[-553,1153],[-567,1259],[-569,1308]],
-  trail: [[-527,845],[-527,859],[-530,892],[-530,1182],[-538,1243],[-544,1274]],
+  busway: [[-561,845],[-558,897],[-552,953],[-551,1050],[-553,1153],[-567,1259],[-569,1308],
+    [-569,1541],[-569,1780],[-569,2012],[-569,2246]],
+  trail: [[-527,845],[-527,859],[-530,892],[-530,1182],[-538,1243],[-544,1274],
+    [-546,1541],[-545,1779],[-546,2012],[-546,2246],[-546,2413]],
   metroBridge: [[-561,977],[-561,953],[-522,952]],
   blocks: [
     [[-663,449],[-630,449],[-630,530],[-663,530]],

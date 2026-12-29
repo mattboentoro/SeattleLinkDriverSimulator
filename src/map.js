@@ -1,4 +1,4 @@
-import { airportDistrict, basemap, bellevueStop, inBellevue, inExtension, landmarks, project, stadiumDistrict } from './geography.js';
+import { airportDistrict, basemap, bellevueStop, inBellevue, inExtension, inSeattleDistrict, landmarks, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
 import { drawAerial } from './metro.js';
 import { highwayLabels, routeShield, streetsFor } from './road-guides.js';
@@ -225,7 +225,7 @@ export class RailMap {
       else if (route.line === 1 && at >= 8190 && at <= 9200)
         this.focus(route.geo.locate(drive.s), Math.min(this.w / 2310, this.h / 2220, .21));
       else if (inBellevue(route, drive.s)) this.focusBellevue(route.geo.locate(drive.s));
-      else if (inExtension(route,at)) this.focusExtension(route.geo.locate(drive.s));
+      else if (inExtension(route,at) || inSeattleDistrict(route,at)) this.focusExtension(route.geo.locate(drive.s));
       else this.focus(route.geo.locate(drive.s), .05);
     } else if (index) this.focusStop(route.stops[index]);
   }
@@ -259,8 +259,9 @@ export class RailMap {
     this.draw();
   }
   focusStop(stop) {
+    const marker = this.route.geo.outbound(stop.s);
     if (stop.code === 53 || stop.code === 54) this.focusDistrict();
-    else if (inExtension(this.route,this.route.geo.outbound(stop.s))) this.focusExtension(stop.xy);
+    else if (inExtension(this.route,marker) || inSeattleDistrict(this.route,marker)) this.focusExtension(stop.xy);
     else if (stop.name === 'South Bellevue') this.focus(stop.xy, Math.min(this.w/1180,this.h/1060,.48));
     else if (bellevueStop(this.route, stop)) this.focusBellevue(stop.xy);
     else if (this.route.line === 1 && stop.code >= 63 && stop.code <= 65) {
@@ -544,6 +545,8 @@ export class RailMap {
     if (route.line === 1 && scale > .088) {
       for (const [name, xy] of [['Control tower', airportDistrict.tower], ['Angle Lake Park', [1945,19165]],
         ['Bow Lake', [2016,17972]], ['Rental cars', [2008,15425]], ['SEA garage', [1550,17410]],
+        ['N gates',[1310,16820]], ['S gates',[1336,17925]], ['International Arrivals',[1690,17820]],
+        ['C Concourse',[1300,17225]], ['Main terminal',[1305,17394]],
         ['S 176th St',[2092,17161]], ['S 188th St',[1895,18430]], ['S 200th St',[1812,19772]],
         ['Airport Expressway',[1511,16160]]]) {
         label(name, ...this.xy(xy), '#bed6dc', 10.3, 0);

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { PI, groundPoint, group, keep, panel, random, texture, yaw } from './gfx.js';
-import { INNER, MID, STAR_LAKE_EXIT, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
-  frontage, riverAt, roadCenter, trail520, trailHeight } from './roads.js';
+import { INNER, MID, RAMP_TAPER, STAR_LAKE_EXIT, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
+  frontage, northRamps, riverAt, roadCenter, trail520, trailHeight } from './roads.js';
 import { highwayFont, highwayGuides, routeShield } from './road-guides.js';
 import { terrainAt } from './routes.js';
 import { platformAt } from './geography.js';
@@ -231,6 +231,7 @@ export function highwayDetails(b, route, s, lake, guides, overhead) {
     }
     for (const side of [-1, 1]) {
       if (route.line===1 && side*hwy.offset<0 && marker>=STAR_LAKE_EXIT-2 && marker<STAR_LAKE_EXIT+20) continue;
+      if (northRamps.some(([m,,k])=>marker>=m-RAMP_TAPER && marker<m+3 && side*hwy.offset*k>0)) continue;
       const edge = (first ?? hwy).edge-.19, next = (last ?? hwy).edge-.19;
       beam(side*edge,.12,.33,.68,concrete,side*next);
       beam(side*edge,.49,.22,.079,white,side*next);
@@ -355,15 +356,42 @@ function bearCreekTrail(b, route) {
   }
 }
 
-function overInterstate(b,route,s,spur,through=false) {
+const circle = keep(new T.CylinderGeometry(1,1,1,48));
+const apron = keep(new T.CylinderGeometry(.84,1,1,48));
+function shorelineRoundabout(b,x,z) {
+  const road = b.layer(asphalt);
+  const disk = (layer,r,y,h,color) => layer.add(circle,x,STREET_Y+y-h/2,z,r,h,r,color);
+  disk(road,11.8,.02,.46,roadColor);
+  road.add(apron,x,STREET_Y+.088,z,11.8,.136,11.8,roadColor);
+  disk(b,5.34,.207,.13,0xc3b9a3);
+  disk(b,5.04,.229,.11,0xac7053);
+  disk(b,4.12,.37,.18,0xc4c3bd);
+  disk(b,3.87,.39,.18,0x727c49);
+  for (let i=0; i<24; i++) {
+    const a = i*PI/12;
+    road.box(x+8.55*Math.sin(a),STREET_Y+.169,z+8.55*Math.cos(a),1.04,.018,.11,white,0,a);
+    if (i%3===0) shrub(b,x+2.69*Math.sin(a),STREET_Y+.68,z+2.69*Math.cos(a),1.72,.87,1.72);
+  }
+  for (const k of [-1,0,1]) stone(b,x+k*1.14,STREET_Y+.59,z-k*.7,1.39,.53+k*.21);
+}
+
+function overInterstate(b,route,s,name,through=false,wide=false) {
   const highway = expressway(route,s), {offset,edge} = highway, side = Math.sign(offset);
-  const wide = spur === 'S 320th St', curb = wide ? 9.1 : 6;
+  const shore = name==='NE 145th St', spur = name==='N 92nd St', federal = name==='S 320th St';
+  const curb = wide || federal ? 9.1 : 6;
   const center = Math.abs(freewayFrontage(highway,freewayDrop(route,s)));
   const street = through && (frontage(route,s-7,side)==='street' || frontage(route,s+7,side)==='street');
-  const a = spur && !wide ? 25 : street || wide ? INNER+9.41 : INNER-.4;
-  const end = center-(through ? .12 : 3.7);
+  const a = spur ? 25 : street || federal ? INNER+9.41 : INNER-.4;
+  const end = center+(shore ? -8 : wide ? .44 : through ? -.12 : -3.7);
   const deck = b.layer(bridge), metal = b.layer(railSteel), road = b.layer(asphalt);
-  const p = (x,z,h) => groundPoint(s+z,MID+side*x,STREET_Y+h);
+  // Carry the cross street's tangent across the whole bridge. Offsetting
+  // each railing along the curved track pinches the outside lane at I-5.
+  const dx = -Math.sin(yaw(s)), dz = -Math.cos(yaw(s));
+  const p = (x,z,h) => {
+    if (!wide) return groundPoint(s+z,MID+side*x,STREET_Y+h);
+    const [u,y,v] = groundPoint(s,MID+side*x,STREET_Y+h);
+    return [u+dx*z,y,v+dz*z];
+  };
   const span = (batch,z,h,w,d,tint) => batch.beam(p(a,z,h),p(end,z,h),w,d,tint);
   span(deck,0,-.49,2*curb+.26,.94,concrete);
   span(road,0,.024,2*curb-3.1,.11,roadColor);
@@ -374,7 +402,7 @@ function overInterstate(b,route,s,spur,through=false) {
     span(road,k*(curb-1.82),.098,.12,.022,white);
     span(metal,k*curb,1.21,.084,.092,steel);
     span(metal,k*(curb-.05),-.72,.15,.22,0x536165);
-    if (wide) for (let u=a; u<end-3; u+=8)
+    if (wide || federal) for (let u=a; u<end-3; u+=8)
       road.beam(p(u,k*3.68,.095),p(u+3,k*3.68,.095),.14,.028,white);
     for (let u = a; u < end; u+=1.84)
       deck.box(...p(u,k*curb,.91),.074,.69,.072,steel,0,yaw(s));
@@ -383,12 +411,18 @@ function overInterstate(b,route,s,spur,through=false) {
   }
   deck.beam(p(end-1,-curb,-.49),p(end-1,curb,-.49),3.11,1.01,concrete);
   for (let i = 2-curb; i <= curb-2; i++) road.box(...p(end-2,i,.12),2.51,.03,.44,white,0,yaw(s));
-  if (spur) {
+  if (shore) {
+    for (const offset of [center,MID-roadCenter(1)]) {
+      const [x,,z] = p(offset,0,0);
+      shorelineRoundabout(b,x,z);
+    }
+  }
+  if (spur || federal) {
     const angle = yaw(s)+(side < 0 ? PI : 0);
     const support = groundPoint(s+side*(curb+1),MID+side*(a+1),STREET_Y+2.21);
     b.cyl(...support,.088,4.55,steel);
-    streetBlade(b,spur,support[0],3.91,support[2],angle);
-    streetBlade(b,wide ? 'Gateway Center Blvd S' : '1st Ave NE',support[0],3.14,support[2],angle+PI/2);
+    streetBlade(b,name,support[0],3.91,support[2],angle);
+    streetBlade(b,federal ? 'Gateway Center Blvd S' : '1st Ave NE',support[0],3.14,support[2],angle+PI/2);
     for (const k of [-1,1]) {
       const x = a+3.88;
       shrub(b,...p(x,k*(curb+3.26),.6),3,1.53,3.76);
@@ -428,6 +462,7 @@ export function corridorDetails(b,route,s,terrain) {
   const pos = (d,u,h) => groundPoint(s+d,MID+sign*u,STREET_Y+h);
   const hwy = expressway(route,s+4);
   if (hwy?.number === 5 && !freewayDrop(route,s+4) && Math.abs(hwy.slope) < .18 &&
+      !northRamps.some(([m,,side])=>side>0 && marker>m-58 && marker<m+6) &&
       (marker > 585 && marker < 1117 || marker > 1209 && marker < 1865 || marker > 9350 && marker < 10530)) {
     // The ribbed sound panels stand on the outside shoulder, behind the
     // barrier. Follow the changing offset, not a straight track tangent.
@@ -573,10 +608,11 @@ export function localFeatures(b, route, start, end, guides, crossings) {
     if (s >= start && s < end) gantry(b,position,headingY,span,signs);
   const north = platformAt(route,2116);
   if (north >= start && north < end) overInterstate(b,route,north,'N 92nd St',true);
-  for (const {s,name,other,frontage:turnout,shortSide,through} of crossings) {
+  for (const {s,name,other,frontage:turnout,shortSide,through,wide} of crossings) {
     if (!name || s < start || s >= end) continue;
     const drop = freewayDrop(route,s);
-    if (drop > 6) overInterstate(b,route,s,name==='S 320th St' ? name : null,through);
+    if (drop > 6) overInterstate(b,route,s,name,through,wide);
+    if (name==='NE 145th St') continue;
     if (drop < -6) underInterstate(b,route,s);
     if (drop < -6 && !through && expressway(route,s).number !== 599) {
       // Continue the far end under the freeway to the local frontage,
@@ -592,7 +628,7 @@ export function localFeatures(b, route, start, end, guides, crossings) {
     for (const k of [-1,1]) {
       const kind = frontage(route,s,k);
       if (kind === 'freeway' || k === shortSide) continue;
-      const mark = s+k*6.31, u = roadCenter(k), angle = yaw(mark) + (k < 0 ? PI : 0);
+      const mark = s+k*(wide ? 10.31 : 6.31), u = roadCenter(k), angle = yaw(mark) + (k < 0 ? PI : 0);
       const edge = u+k*5.04;
       const first = (k > 0) !== route.reverse;
       const label = first || !other ? name : other;
@@ -646,7 +682,18 @@ export function freightYard(b, route, s) {
     for (const dir of [-1, 1]) run(dir * .72, .007, .101, .14, steel);
     for (let i = 0; i < 8; i++) b.box(...groundPoint(s + i, x, -.033), 2.29, .06, .22, 0x867568, 0, yaw(s + i));
   }
-  const at = Math.floor(route.geo.outbound(s + 4) / 8);
+  const marker = route.geo.outbound(s+28), at = Math.floor(marker/8);
+  // Close both sidings on their final rendered tie, clear of the
+  // loading court and the Lander crossing in either direction.
+  if (marker<5538 || marker>=5686) {
+    const end = marker<5538 ? -1 : 1, a = s+4+side*end*3;
+    for (const dist of [25,30]) {
+      const offset = MID+side*dist;
+      b.box(...groundPoint(a,offset,.49),2.31,1.01,.34,steel,0,yaw(a));
+      b.box(...groundPoint(a,offset,.94),2.48,.36,.49,0xc94a33,0,yaw(a));
+    }
+    return;
+  }
   if (at % 9 < 2) return;
   const colors = [0xb95834, 0xbc7736, 0x2e6284, 0x367972, 0xd3d4ca];
   for (const dir of [-1, 1]) {

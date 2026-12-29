@@ -38,6 +38,14 @@ look down at the freeway bus island, the walkway to the garage and the
 236th Street crossing. The bus plaza at Shoreline North is on the garage
 roof, level with NE 185th. The Shoreline South garage is on 5th Avenue NE.
 
+South of the garage, NE 145th crosses I-5 between two roundabouts. The
+148th pedestrian bridge is staged beside the freeway, not yet open. Farther
+south, look for Lakeside School and the ponds at Jackson Park Golf Course.
+At Pinehurst the glass stairs lead down to the bike lockers and bus stops.
+Follow NE 130th across I-5 and through 5th Avenue NE. It bends southeast
+as Roosevelt Way NE; the residential stretch of 130th branches off the bend.
+Northacres Park's two ball diamonds are west of the freeway.
+
 At Northgate look east across the transit island to Copperleaf, Thornton
 Place and the creek channel. The Kraken Community Iceplex is north of the
 station near Northgate Way. To the west, the John Lewis Memorial Bridge
@@ -102,6 +110,17 @@ Downtown Redmond, then pick Judkins Park on the route map. On the way to
 International District/Chinatown, look for T-Mobile Park to the left of
 Lumen Field. For a closer look, start at Stadium on the southbound 1 Line.
 Choose Orbit (4), zoom out and drag right to face the ballpark.
+Between Stadium and SODO the busway runs west of Link, opposite the trail
+and warehouse murals. Look for the crossing at Holgate, the freight
+sidings and the station entrance on S Lander Street.
+
+Rainier Valley to Tukwila
+From Columbia City, follow the median of MLK Jr Way S past the Filipino
+Community Center and the school field. At Othello look for King Plaza,
+Assembly 118 and Othello Square. The protected bike lane at Rainier Beach
+runs along the north side of S Henderson. Past Boeing Access Road, follow
+the Duwamish crossing to Interurban Avenue S, the SR 599 interchange and
+the bus bays and planted parking aisles at Tukwila International Boulevard.
 
 SeaTac/Airport
 Select the southbound 1 Line and pick Tukwila International Boulevard on
@@ -109,8 +128,11 @@ the route map. After crossing SR 518, the train descends between the Airport
 Expressway lanes, passes under S 160th Street and climbs over S 170th.
 The control tower, terminal and garage are on the right. At SeaTac/Airport
 choose Orbit (4), zoom out and drag right for the trusses and pedestrian
-bridges. Continue on the viaduct along 28th Avenue S to Angle Lake. On the
-northbound trip, start at Angle Lake and look left for the airport.
+bridges. Face west with the horizon in view to follow arriving and departing
+aircraft. Look beyond the spiral ramps of the garage for the raised C
+Concourse and the aerial walkway from the S gates to International Arrivals.
+Continue on the viaduct along 28th Avenue S to Angle Lake. On the northbound
+trip, start at Angle Lake and look left for the airport.
 
 Bellevue
 Select South Bellevue on the 2 Line map to see Bellevue Way SE, the
@@ -171,11 +193,14 @@ Controls
   Backspace   Hold to increase braking, release to coast (also S / Down)
   C / 1-4     Cycle or select cab, chase, passenger, orbit
   M / Esc     Map / pause
-Touch pedals build force in the same way. The brake takes priority if both
-pedals are held. Release and reapply when warned: at speed, crossing the
-80% brake mark in passenger service jolts riders and costs 5 points once
-per application.
-Drag to look around; pinch to zoom in orbit.
+Touch pedals build force in the same way. With both pedals released, the
+train loses 1 mph per second down to 15 mph. At or below 15 mph it holds
+its speed. Use the brake to slow further or stop. Braking takes priority
+if both pedals are held. Use short applications and release when warned:
+at speed, reaching 60% brake jolts riders and costs 5 points once per
+application in passenger service.
+Drag to look around; pinch to zoom in orbit. After dragging in the cab,
+tap Recenter beside the camera controls or press 1 to look forward again.
 
 Passenger service starts at 100. Complete each exchange and close the doors
 for +10. Watch for lower limits, leave time to coast, and stop before red
@@ -357,7 +382,7 @@ Where space permits, the cross streets taper into the mapped roads.
 The track is much shorter than the real route, so distant neighborhoods
 are sampled rather than continuous city maps.
 
-Extension and Northgate references
+Extension, Northgate and Seattle corridor references
 The detailed station maps, garage outlines, streets, parks and waterways
 use OpenStreetMap ways checked in December 2026. Street and building
 placement in Orbit is adapted to the short driving distances. The main
@@ -383,7 +408,26 @@ https://www.openstreetmap.org/way/1141452288
 https://www.openstreetmap.org/way/1433102302
 https://www.soundtransit.org/ride-with-us/stops-stations/shoreline-north-185th-station
 https://www.soundtransit.org/ride-with-us/stops-stations/shoreline-south-148th-station
+https://www.shorelinewa.gov/our-city/145th-street-corridor
+https://www.shorelinewa.gov/government/projects-initiatives/148th-street-pedestrian-bicycle-bridge
+https://www.soundtransit.org/system-expansion/pinehurst-station
+https://www.openstreetmap.org/way/1561071376
+https://www.openstreetmap.org/way/215332492
+https://www.openstreetmap.org/way/10667110
+https://www.openstreetmap.org/way/23060588
+https://www.openstreetmap.org/way/53594531
 https://www.soundtransit.org/ride-with-us/stops-stations/northgate-station
+https://www.openstreetmap.org/way/749610607
+https://www.openstreetmap.org/way/1434806151
+https://www.openstreetmap.org/way/226194054
+https://www.openstreetmap.org/way/1479980037
+https://www.openstreetmap.org/way/234836853
+https://www.openstreetmap.org/way/342666032
+https://www.openstreetmap.org/way/586454550
+https://www.openstreetmap.org/way/1038156957
+https://www.openstreetmap.org/way/35090276
+https://www.openstreetmap.org/way/88026059
+https://www.seattle.gov/transportation/projects-and-programs/safety-first/vision-zero/projects/s-henderson-st-school-safety-project
 https://www.soundtransit.org/ride-with-us/stops-stations/kent-des-moines-station
 https://www.soundtransit.org/ride-with-us/stops-stations/star-lake-station
 https://www.soundtransit.org/ride-with-us/stops-stations/federal-way-downtown-station
@@ -474,9 +518,16 @@ areas, roof details, aircraft and train crossovers are illustrative.
 Google Maps satellite and Street View were used for visual comparison only.
 All models are drawn in the game; no Google images are stored or requested.
 https://www.openstreetmap.org/#map=15/47.4454/-122.2988
+https://www.openstreetmap.org/way/158268880
+https://www.openstreetmap.org/way/23772634
+https://www.openstreetmap.org/way/23772636
+https://www.openstreetmap.org/way/23772637
+https://www.openstreetmap.org/way/734002404
+https://www.openstreetmap.org/way/869951038
 https://hewittseattle.com/project/tukwila-international-boulevard-station/
 https://hewittseattle.com/project/seatac-airport-station/
 https://www.portseattle.org/sea/parking/parking-information
+https://www.portseattle.org/projects/c-concourse-expansion
 https://www.portseattle.org/projects/international-arrivals-facility
 https://www.railworks.com/projects/sound-transit-south-200th-street-link-extension
 https://www.soundtransit.org/get-to-know-us/news-events/news-releases/angle-lake-light-rail-station-achieves-leed-gold

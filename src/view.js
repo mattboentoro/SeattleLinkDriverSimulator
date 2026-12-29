@@ -207,7 +207,9 @@ export class View {
     this.scene.fog.color.set(enclosed ? 0x1b2c3d : 0xc6d6df);
     this.scene.fog.near = enclosed ? 49 : 38;
     const city = nearBellevue(d.route, cameraS) ? ease(clamp(Math.min(marker - 6590, 7970 - marker) / 275, 0, 1)) : 0;
-    this.scene.fog.far = enclosed ? 175 : 427 + city * 338;
+    const airfield = this.mode === 3 && d.route.line === 1 ?
+      ease(clamp((779 - Math.abs(marker - 8745)) / 330, 0, 1)) : 0;
+    this.scene.fog.far = enclosed ? 175 : 427 + Math.max(city, airfield) * 338;
     const [east, south] = d.route.geo.locate(s);
     const mx = this.rainier[0] - east, mz = this.rainier[1] - south;
     this.ranges.visible = true;

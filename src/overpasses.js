@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { PI, Parts, faces, stairs } from './gfx.js';
+import { PI, Parts, faces, group, stairs } from './gfx.js';
 import { platformAt } from './geography.js';
 import { MID, SOUTH_BELLEVUE, STREET_Y, freewayEdge, roadCenter, roadReservation, sr599Edge, streetSeam } from './roads.js';
 import { bridgeCover, roadHalfWidth, roadNetwork, trackCoordinates, trackFrame } from './district-roads.js';
@@ -21,7 +21,8 @@ const common = [
 const south = [
   [9371,'S 216th St',2,23,58]
 ];
-const interurban = [[7876,-42],[7904,-43],[7928,-45],[7942,-51],[7954,-61],[7966,-65],[8002,-65]];
+const interurban = [[7876,-32,.012],[7876,-36,.045],[7880,-40,.082],[7890,-42],[7904,-43],[7928,-45],
+  [7942,-51],[7954,-61],[7966,-65],[8002,-65]];
 const east = [
   [5322,'23rd Ave S',2,31,31],
   [5959,'77th Ave SE',2,32,32], [6031,'80th Ave SE',4,32,32],
@@ -65,7 +66,7 @@ export function overheadRoads(route) {
     const s = platformAt(route,7860), [x,,z] = route.geo.track.point(s,MID);
     const angle = route.geo.track.yaw(s)+(route.reverse ? 0 : PI);
     const c = Math.cos(angle), t = Math.sin(angle);
-    const street = interurban.map(([m,u]) => route.geo.track.point(platformAt(route,m),MID+(route.reverse ? -u : u)));
+    const street = interurban.map(([m,u]) => route.geo.track.point(platformAt(route,streetSeam(route,m)),MID+(route.reverse ? -u : u)));
     const verge = street.slice(1).map(([x,,z],i) => roadReservation(street[i][0],street[i][2],x,z,6));
     roads.push({ name:'E Marginal Way S', marker:7860, s, half:8, extent:306, occupies:(u,v,r) => {
       const a = (u-x)*c-(v-z)*t, b = (u-x)*t+(v-z)*c;
@@ -124,7 +125,10 @@ function southBank(root,route,frame,marker) {
     }});
   // The two-lane riverside road is fenced off from SR 599, not another
   // motorway lane. It connects the three streets below the guideway.
-  road('Interurban Ave S',interurban.map(([m,u]) => at(m,u,.112)),2,{speed:11,onSpan(a,c,w) {
+  // S 116th turns along the bank before SR 599. Begin on the cross
+  // street's flat pavement so the outside lane also makes the turn.
+  const turn = interurban.map(([m,u,h=.112])=>at(streetSeam(route,m),u,h));
+  road('Interurban Ave S',turn,2,{speed:11,onSpan(a,c,w) {
     const z = a(0)[2];
     if (z < 18 || z > 65) return;
     b.beam(a(w+1.08,1.23),c(w+1.08,1.23),.064,.071,steel);
@@ -612,11 +616,18 @@ export function walkway(parent, points, width, cycle = false) {
 
 export function trailBridge(frame, stop) {
   const root = bridgeCover(frame);
-  const b = new Parts(root,bridge,true), metal = b.layer(railSteel);
   const north = stop.name === 'Northgate', arch = stop.name === 'Shoreline South/148th';
-  const z = north ? 24 : arch ? -37 : 30;
-  const a = north ? -71 : arch ? -57 : -23, end = north || arch ? -9 : 48;
-  const h = north ? 6.41 : arch ? 6.13 : 7.86, length = end-a, mid = (a+end)/2;
+  const span = arch ? group(root) : root;
+  if (arch) {
+    // The steelwork is staged parallel to I-5 on the west side.
+    // Shoreline delayed the lift across the freeway until 2027.
+    span.position.set(-61,0,-10);
+    span.rotation.y = PI/2;
+  }
+  const b = new Parts(span,bridge,true), metal = b.layer(railSteel);
+  const z = north ? 24 : arch ? 0 : 30;
+  const a = north ? -71 : arch ? -24 : -23, end = north ? -9 : arch ? 24 : 48;
+  const h = north ? 6.41 : arch ? 1.41 : 7.86, length = end-a, mid = (a+end)/2;
   const width = 4.12, color = north ? 0x9aa7ac : arch ? 0xc6c5bf : 0x365456;
   b.box(mid,h-.26,z,length,.52,width,concrete);
   b.box(mid,h+.01,z,length,.024,.085,0xdab952);
@@ -656,12 +667,28 @@ export function trailBridge(frame, stop) {
     walkway(root,[[end,h,z],[-7.8,5.31,31],[-8.55,2.74,40],[-9,.11,48]],3.34,true);
     pad(-9,49,4.7,4.2);
   } else if (arch) {
-    walkway(root,[[a,h,z],[-62,5.8,-38],[-74,3.65,-41],[-90,1.94,-39],[-108,.12,-31]],width,true);
-    pad(-110,-31,8,7);
-    b.box(-110,-.32,-21,4.31,.9,18,paving);
-    walkway(root,[[end,h,z],[-10.48,5.88,-31],[-10.45,3.28,-14],[-9.4,.13,-2]],3.37,true);
-    pad(-8.71,-1,6,6);
-    b.box(-9,-.29,2,4.4,.81,9.23,paving);
+    pad(0,0,56,14);
+    pad(-16,-12,6,11.5);
+    for (const x of [-21,-7,7,21]) {
+      b.box(x,.54,0,1.21,.93,5.04,0xcb8e39);
+      for (const side of [-1,1]) {
+        b.box(x,5.33,side*3.17,.27,10.67,.26,0xe0a044);
+        metal.beam([x,4,side*3.17],[x+3,.21,side*3.17],.16,.19,0xbe7830);
+      }
+      b.box(x,10.69,0,.33,.28,6.76,0xe5ab4e);
+    }
+    for (const k of [-1,1]) for (let i=-26; i<=26; i+=4) {
+      if (k<0 && Math.abs(i+16)<4) continue;
+      b.box(i,.52,k*6.6,3.97,.92,.44,(i+26)%8 ? white : 0xdb692e);
+    }
+    const landing = new Parts(root,bridge,true);
+    walkway(root,[[-10.48,6.13,-37],[-10.48,5.88,-31],[-10.45,3.28,-14],[-9.4,.13,-2]],3.37,true);
+    landing.box(-8.71,-.29,0,6,.88,10,concrete);
+    landing.box(-10.48,5.81,-38,4.02,.61,2.84,concrete);
+    landing.box(-10.48,3,-38,1.76,5.87,3.03,concrete);
+    landing.box(-10.48,6.64,-39.28,3.96,1.03,.21,steel);
+    for (let j=-2; j<=2; j++) landing.box(-10.48+j*.74,6.79,-39.14,.37,.59,.09,0xe88a2d,0,0,.42);
+    landing.finish();
   } else {
     // 152nd Ave: the stairs and bike loop share the southeast landing.
     b.box(mid,h+3.63,z,length,.18,width+.43,0x475855);

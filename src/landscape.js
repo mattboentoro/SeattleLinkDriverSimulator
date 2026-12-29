@@ -167,13 +167,9 @@ export class Landscape {
     if (sea && !this.airport) this.airport = buildAirport(this.root, d.route, this.ground);
     if (this.airport) this.airport.root.visible = sea;
     if (sea) {
-      const { plane, cutaways } = this.airport;
+      const { moveFlights, cutaways } = this.airport;
       for (const part of cutaways) part.visible = true;
-      // Runway-relative takeoff, independent of train position or direction.
-      const run = (d.time * 19 + 45) % 1200;
-      plane.position.z = 239 - run;
-      plane.position.y = .11 + Math.max(0, run - 274) * .155;
-      plane.rotation.x = Math.min(.14, Math.max(0, (run - 251) / 160));
+      moveFlights(d.time);
     }
     for (const { obj, xy, kind } of this.items) {
       const dx = xy[0] - east, dz = xy[1] - south;

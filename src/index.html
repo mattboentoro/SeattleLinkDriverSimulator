@@ -22,6 +22,7 @@
     <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
     <symbol id="star" viewBox="0 0 24 24"><path d="m12 2.5 2.87 6.18 6.72.89-4.94 4.71 1.27 6.65L12 17.56l-5.93 3.37 1.26-6.65-4.92-4.71 6.72-.89Z"/></symbol>
     <symbol id="camera" viewBox="0 0 24 24"><path d="M3 8q0-1 1-1h3l2-3h6l2 3h3q1 0 1 1v10q0 1-1 1H4q-1 0-1-1Z"/><circle cx="12" cy="12.5" r="3.7"/></symbol>
+    <symbol id="center" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" stroke-width="2.4"/></symbol>
     <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14a5 5 0 0 1 3.5 4.5V20"/></symbol>
     <symbol id="doors" viewBox="0 0 24 24"><path d="M12 3v18M3 20V4q0-1 1-1h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1ZM8 8v4m8-4v4"/></symbol>
@@ -91,6 +92,9 @@
         <svg><use href="#camera"/></svg><span id="view-name">Cab</span><svg class="caret"><use href="#down"/></svg>
       </button>
       <div class="tile count" title="Passengers on board" data-service><svg><use href="#people"/></svg><span id="onboard">0</span></div>
+      <button id="recenter" class="tile" title="Recenter cab view (1)" aria-label="Recenter cab view" aria-keyshortcuts="1" hidden>
+        <svg><use href="#center"/></svg><span>Recenter</span>
+      </button>
       <span class="tile" id="setting" hidden>Lake Washington</span>
     </div>
     <div id="views" class="tile" hidden></div>
@@ -145,9 +149,9 @@
         <div data-service><b>Serve the platform</b><p>Open the doors <kbd>D</kbd>. Let passengers off and on, then close the doors <kbd>D</kbd> for <em>+10 points</em>.</p></div>
         <div data-training hidden><b>Practice at your own pace</b><p>Drive an empty train without scoring. Hold power to leave immediately. Skip intermediate stops or practice opening and closing the doors with <kbd>D</kbd> while stopped at a platform.</p></div>
       </div>
-      <div class="help-step"><span>2</span><div><b>Drive smoothly</b><p>Hold <kbd>Space</kbd> to build power. Release to coast. Hold <kbd>Backspace</kbd> to increase braking. <span data-service>At speed, the red part of the brake meter means a passenger jolt. </span>Release and reapply when prompted. The on-screen pedals work the same way.</p></div></div>
+      <div class="help-step"><span>2</span><div><b>Drive smoothly</b><p>Hold <kbd>Space</kbd> to build power. Release to coast down to 15 mph. Below that, coasting holds your speed. Use short presses of <kbd>Backspace</kbd> to brake. <span data-service>At speed, reaching the red part of the meter jolts passengers. </span>Release and reapply when prompted. The on-screen pedals work the same way.</p></div></div>
       <div class="help-step"><span>3</span><div><b>Follow the signals</b><p>Leaving Chinatown toward Stadium (1) or Judkins Park (2), stop near the yellow marker before the red light. Keep the doors closed and wait three seconds for the switch to line up and the light to turn green. <span data-service>Passing this red light derails the train and ends your run immediately.</span><span data-training hidden>Passing this red light resets you at the junction.</span> At stations, aim for the green dots within 23 ft of the marker.</p></div></div>
-      <div class="help-step"><span>4</span><div><b>Look around</b><p>Use the camera menu, <kbd>C</kbd> or <kbd>1</kbd>–<kbd>4</kbd>. Drag in the cab, passenger or orbit view. Pinch or scroll to zoom in orbit. Tap the station name or press <kbd>M</kbd> for the map. Pause with <kbd>Esc</kbd>.</p></div></div>
+      <div class="help-step"><span>4</span><div><b>Look around</b><p>Use the camera menu, <kbd>C</kbd> or <kbd>1</kbd>–<kbd>4</kbd>. Drag in the cab, passenger or orbit view. Tap Recenter or press <kbd>1</kbd> to look forward in the cab. Pinch or scroll to zoom in orbit. Tap the station name or press <kbd>M</kbd> for the map. Pause with <kbd>Esc</kbd>.</p></div></div>
       <div class="rules" data-service>
         <b>Serve the final station with points left to win.</b>
         <p>Start with 100 points. Zero points or a derailment ends your run.</p>

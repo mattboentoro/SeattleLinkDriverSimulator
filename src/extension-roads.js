@@ -1,12 +1,13 @@
 import { Parts, PI, faces } from './gfx.js';
 import { platformAt } from './geography.js';
-import { I5_SOUTH, MID, STAR_LAKE_EXIT, STREET_Y, expressway, freewayFrontage, freewaySeam, roadCenter,
-  roadReservation, streetSeam } from './roads.js';
+import { I5_SOUTH, MID, OUTLET_RADIUS, RAMP_TAPER, STAR_LAKE_EXIT, STREET_Y, expressway, freewayFrontage,
+  freewaySeam, northRamps, roadCenter, roadReservation, streetSeam } from './roads.js';
 import { LANE, WALK } from './pavement.js';
 import { roadHalfWidth, roadNetwork, roadPath, streetLane } from './district-roads.js';
 import { ANGLE_LAKE, angleLakeEdge } from './airport-roads.js';
 import { bridge, surfaceFinish } from './surfaces.js';
 import { campusEntrance } from './technology.js';
+import { seattleRoads } from './seattle-roads.js';
 
 // Use the *built* cross street and ramp feet as junctions. Interpolating
 // between map locations instead puts the far curb in a different block
@@ -28,9 +29,9 @@ export function extensionRoads(route, crossings, bridges) {
     const {left,right,run,bend} = bridges.find(o => o.marker===m);
     return local(m)(k*((k>0 ? left : right)+run+6),k*bend,.105);
   };
-  function street(name,first,last,points,lanes=2,speed=0,{startEdge,endEdge,divided=false,frontage=false}={}) {
+  function street(name,first,last,points,lanes=2,speed=0,{startEdge,endEdge,divided=false,frontage=false,rampSide}={}) {
     const marker = (first+last)/2;
-    const half = divided ? lanes*LANE/2+2.7 : frontage ? WALK : roadHalfWidth(lanes);
+    const half = divided ? lanes*LANE/2+2.7 : frontage ? WALK+(lanes===4 ? LANE : 0) : roadHalfWidth(lanes);
     const samples = roadPath(points,divided ? 2 : startEdge || endEdge ? 1.5 : 3.5), {path} = samples;
     const verge = [];
     for (let i=0; i<path.length-1; i+=3) {
@@ -41,7 +42,7 @@ export function extensionRoads(route, crossings, bridges) {
     const west = Math.min(...xs)-half-5, east = Math.max(...xs)+half+5;
     const north = Math.min(...zs)-half-5, south = Math.max(...zs)+half+5;
     const occupies = (x,z,r) => x>west-r && x<east+r && z>north-r && z<south+r && verge.some(test=>test(x,z,r));
-    roads.push({name,points,samples,lanes,speed,half,startEdge,endEdge,divided,frontage,
+    roads.push({name,points,samples,lanes,speed,half,startEdge,endEdge,divided,frontage,rampSide,
       marker,s:at(marker),extent:(last-first)/2+120,occupies});
   }
   // A turning approach must start on the full painted cross-section,
@@ -96,18 +97,108 @@ export function extensionRoads(route, crossings, bridges) {
     p(1083,-77),local(1163)(-98,-31)]);
   street('Trailside neighborhood',974,1250,[foot(974,1),p(1014,61),cross('N 175th St',57),
     p(1105,51),p(1155,51),p(1192,54),cross('N 155th St',58)]);
+  const pine = local(1670), ramp = local(1832), gate = local(2005);
+  const curb = roadCenter(1)-MID, west145 = cross('NE 145th St'), east145 = cross('NE 145th St',curb);
+  const west130 = cross('NE 130th St');
+  const school = cross('NE 145th St',-151), first = pine(-148,44);
   street('3rd Ave NE Shoreline',1250,1388,[cross('N 155th St'),shore(-75,-42),shore(-78,-11),
-    shore(-74,33),cross('NE 145th St')]);
+    shore(-74,33),west145]);
+  street('N 148th St',1275,1300,[shore(-152,-42),shore(-115,-42),shore(-75,-42)]);
+  street('N 145th St',1380,1410,[west145,cross('NE 145th St',-104),school,cross('NE 145th St',-205)],4);
   street('5th Ave NE south',1250,1388,[cross('N 155th St',58),shore(64,-39),shore(64,-9),
-    shore(63,28),cross('NE 145th St',62)],2,8);
-  street('NE 148th St',1286,1310,[shore(16.45,-32),shore(42,-32),shore(64,-32)]);
+    shore(63,28),shore(60,42),shore(49,48),shore(31,49),shore(22,54),east145]);
+  street('NE 148th St',1286,1310,[shore(curb,-32),shore(42,-32),shore(64,-32),
+    shore(102,-32),shore(148,-32),shore(199,-32)]);
+  street('NE 145th St east',1380,1404,[cross('NE 145th St',61),cross('NE 145th St',108),
+    cross('NE 145th St',158),cross('NE 145th St',212)],4,10);
+  street('6th Ave NE',1250,1388,[shore(100,-72),shore(102,-32),shore(103,9),cross('NE 145th St',108)]);
+  street('8th Ave NE at 148th',1250,1388,[shore(148,-67),shore(148,-32),shore(150,9),cross('NE 145th St',158)]);
+  street('10th Ave NE at 148th',1250,1388,[shore(198,-66),shore(199,-32),shore(202,9),cross('NE 145th St',212)]);
+  street('NE 152nd St',1240,1264,[cross('N 155th St',58),cross('N 155th St',68),shore(100,-72),
+    shore(148,-67),shore(198,-66)]);
+  street('NE 147th St',1320,1340,[shore(63,9),shore(103,9),shore(150,9),shore(202,9)]);
 
-  const gate = local(2005), ramp = local(1832);
+  // The two curved end streets at Pinehurst are owned by streetLinks.
+  // Meet the straight portion just beyond the turn, on both approaches.
+  const southTurn = streetSeam(route,1758), northTurn = 2*1670-southTurn;
+  const northEnd = p(northTurn,curb+OUTLET_RADIUS);
+  const southEnd = (u,h=0) => p(southTurn+3,curb+OUTLET_RADIUS+2-u,.06+h);
+  street('5th Ave NE at Jackson Park',1388,1582,[east145,p(1416,20),p(1472,20),
+    pine(20,-137),pine(21,-108),pine(25,-97),northEnd],1);
+  street('1st Ave NE at Lakeside',1283,1832,[shore(-152,-42),shore(-151,4),school,
+    pine(-158,-197),pine(-157,-145),pine(-154,-89),pine(-152,-45),first,
+    pine(-150,83),pine(-153,116)]);
+  street('4th Ave NE at Lakeside',1388,1550,[west145,pine(-70,-236),pine(-67,-178),
+    pine(-71,-145),pine(-84,-129)]);
+  street('NE 140th St',1511,1541,[pine(-157,-145),pine(-117,-137),pine(-84,-129)]);
+  street('3rd Ave NE at Haller Lake',1541,1714,[pine(-84,-129),pine(-86,-85),
+    pine(-86,-43),pine(-85,1),pine(-84,44)]);
+  street('NE 135th St',1572,1596,[pine(-154,-89),pine(-119,-87),pine(-86,-85)]);
+  street('Roosevelt Way north',1625,1671,[pine(-152,-45),pine(-126,-29),pine(-85,1)]);
+  street('NE 130th St west',1690,1724,[west130,pine(-84,44),first,pine(-215,44)],4,10);
+  street('Corliss Ave N at Haller Lake',1388,1832,[cross('NE 145th St',-205),
+    pine(-209,-172),pine(-211,-94),pine(-212,-23),pine(-215,44),pine(-216,115)],2,9);
+  street('N 117th St',1800,1832,[pine(-216,115),pine(-153,116),ramp(-82,-15)],2,8);
+  street('N 135th St',1560,1596,[pine(-211,-94),pine(-154,-89)]);
+  street('N 120th St',1760,1800,[pine(-215,81),pine(-150,83)]);
+
+  // Follow each actual freeway shoulder into the taper. I-5 is already
+  // below the local streets by the time the ramps reach the crosswalk.
+  for (const [m,name,side] of northRamps) {
+    const edge = (d,offset,h=.085) => {
+      const highway = expressway(route,at(m-d));
+      return p(m-d,-Math.abs(highway.offset)-side*(highway.edge+offset),h);
+    };
+    // Begin in the full outer lane. Starting with a narrow ribbon at
+    // the edge of the shoulder leaves grass inside the barrier opening.
+    const {stretch} = expressway(route,at(m)), half = roadHalfWidth(1);
+    const tie = (u,h=0) => edge(0,-(1.2+LANE/2+side*u*(LANE/2-.09)/half)*stretch,h+.006);
+    const {s,frontage} = crossings.find(j=>j.name===name);
+    const end = route.geo.outbound(s+24), circle = side>0 && name==='NE 145th St';
+    // Flare across the sidewalk, ending just inside the receiving lane
+    // (or the circulating pavement), clear of both bridge parapets.
+    const approach = local(end), x = side<0 ? 6.6 : Math.abs(frontage)+(circle ? 0 : 4.4);
+    const y = side<0 ? .009 : circle ? .16 : .093;
+    const landing = (u,h=0) => approach(u*3.1/half-x,circle ? 8.42 : 6.5,y+h);
+    street(`I-5 ${name} ${side>0 ? 'southbound' : 'northbound'}`,end,m,
+      [tie(0),edge(8,-1.82,.012),edge(16,-.32,.016),edge(RAMP_TAPER,2.57,.021),edge(45,4.85),
+        approach(side>0 ? -x+1.5 : -8.6,26),approach(-x,15,y),landing(0)],1,0,
+      {startEdge:tie,endEdge:landing,rampSide:side});
+  }
+
   const way = cross('Northgate Way',67), mall = cross('NE 103rd St',66), college = cross('Northgate Way');
   const west92 = p(2116,.65-Math.abs(freewayFrontage(expressway(route,at(2116)),1)));
-  street('Meridian Ave N',1689,1916,[cross('NE 130th St'),p(1753,-73),ramp(-82,-30),
+  street('Meridian Ave N',1714,1916,[pine(-84,44),pine(-81,58),pine(-78,81),ramp(-82,-30),
     ramp(-82,-15),ramp(-82,12),p(1880,-72),college],2,10);
-  street('1st Ave NE',1887,1916,[ramp(-10,55),p(1896,-11),p(1906,-14),cross('Northgate Way',-16.45)]);
+  street('Corliss Ave N north',1820,1916,[pine(-216,115),pine(-207,162),gate(-180,-116)]);
+  street('1st Ave NE at Baldwin',1832,1916,[pine(-153,116),pine(-153,168),gate(-129,-112)]);
+  street('N 115th St',1850,1895,[pine(-207,162),pine(-153,168),p(1880,-72)]);
+  street('5th Ave NE Pinehurst',1758,1885,[southEnd(0),pine(28,104),pine(32,112),pine(48,130),pine(68,146),
+    pine(83,162),gate(147,-140)],2,9,{startEdge:southEnd});
+  // Carry 130th straight through 5th, then bend southeast. The local
+  // two-lane portion of 130th forks off Roosevelt farther up the block.
+  const junction = crossings.find(j=>j.name==='NE 130th St');
+  const east130 = (u,h=0) => point(junction.s+sign*u,MID-sign*junction.end,STREET_Y+h);
+  street('Roosevelt Way NE',1714,1916,[east130(0),cross('NE 130th St',30,.04),pine(39,46),
+    pine(56,57),pine(84,79),pine(124,103),pine(138,119),pine(142,146),pine(143,183),gate(185,-100)],
+    4,10,{frontage:true,startEdge:east130});
+  street('NE 130th St east',1714,1728,[pine(59,53,.109),pine(65,46,.109),pine(74,44),
+    pine(97,44),pine(150,44),pine(197,44)]);
+  street('NE 127th St',1744,1758,[p(southTurn,58),pine(63,88),pine(84,79)]);
+  street('8th Ave NE at Roosevelt',1714,1780,[pine(97,44),pine(95,66),pine(94,85)]);
+  street('8th Ave NE Pinehurst',1610,1714,[pine(97,44),pine(97,4),pine(99,-48),pine(140,-47),
+    pine(148,4),pine(150,44)]);
+  street('NE 131st Pl',1666,1678,[pine(curb,4),pine(48,4),pine(97,4),pine(148,4)]);
+  street('10th Ave NE',1714,1840,[pine(150,44),pine(158,74),pine(163,104),pine(162,145),pine(142,146)]);
+  street('NE 125th St',1758,1784,[pine(124,103),pine(163,104),pine(202,104)]);
+  street('Pinehurst Way NE',1714,1916,[pine(197,44),pine(202,104),pine(186,162),
+    pine(161,197),gate(185,-100)]);
+  street('NE 117th St east',1810,1838,[pine(6,144),pine(36,145),pine(68,146),pine(104,146),pine(142,146)]);
+  street('3rd Ave NE at 117th',1772,1860,[pine(32,112),pine(13,124),pine(6,144),gate(60,-155)]);
+  street('NE 112th St',1861,1881,[gate(147,-140),pine(112,182),pine(143,183)]);
+  const firstAve = (u,h=0) => ramp(-10-u,54.8,.103+h);
+  street('1st Ave NE',1887,1916,[firstAve(0),p(1896,-11),p(1906,-14),cross('Northgate Way',-curb)],
+    2,9,{startEdge:firstAve});
   street('N Northgate Way',1870,1916,[college,gate(-87,-106),gate(-129,-112),gate(-180,-116),
     gate(-209,-143)],4,11);
   street('NE Northgate Way',1916,1940,[way,gate(103,-79),gate(158,-80),gate(185,-100)],4,11);
@@ -150,6 +241,7 @@ export function extensionRoads(route, crossings, bridges) {
   street('S King St',4895,4912,[plaza(17,-12),plaza(59,-12)]);
 
   if (route.line===1) {
+    seattleRoads(route,{street,local,cross,p});
     const sea = local(8745), freeway = interstate(I5_SOUTH,-1);
     // The two compressed districts meet on different bearings. Run I-5
     // around Angle Lake and over S 200th, merging the outside lanes into
@@ -265,11 +357,26 @@ export function extensionRoads(route, crossings, bridges) {
 }
 
 export function buildExtensionRoad(root,street) {
-  const {name,points,lanes,speed,marker,startEdge,endEdge,divided,frontage} = street;
+  const {name,points,lanes,speed,marker,startEdge,endEdge,divided,frontage,rampSide} = street;
   const {road,paths,traffic} = roadNetwork(root);
   const base = new Parts(root,bridge), apron = [], colors = [];
+  let along = 0;
   road(name,points,lanes,{speed,marked:!!speed,samples:street.samples,frontage,divided,startEdge,endEdge,
     onSpan(a,c,w,raised) {
+      if (rampSide) {
+        const [x,,z] = a(0), [u,,v] = c(0);
+        const step = Math.hypot(u-x,v-z);
+        along += step;
+        const left = street.samples.length-along;
+        if (rampSide<0 && left<2.8 && left+step>=2.8)
+          base.beam(a(.35-w,.021),a(w-.35,.021),.39,.024,0xedeadf);
+        for (const side of [-1,1]) {
+          const outside = side===-rampSide, edge = side*(w-.35);
+          if (along<(outside ? 10 : RAMP_TAPER) || left<3) continue;
+          base.beam(a(edge,.018),c(edge,.018),.123,.021,outside ? 0xedeadf : 0xe5bb51);
+          if (!outside && left>6) base.beam(a(side*w,.32),c(side*w,.32),.31,.71,0xb8bcb8);
+        }
+      }
       if (divided) base.beam(a(0,.44),c(0,.44),.49,.89,0xb8bcb8);
       if (raised) return;
       // Fill to the lower, mapped ground on the outside of the verge.

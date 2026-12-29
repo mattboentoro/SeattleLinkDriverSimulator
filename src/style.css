@@ -112,6 +112,7 @@ h1 span { color:var(--mint); }
 .subrow { position:absolute; top:calc(var(--top) + 80px); left:var(--left); gap:7px; }
 .subrow .tile { display:flex; align-items:center; gap:8px; padding:0 13px; border-radius:30px; font-size:13px; font-weight:650; height:39px; }
 .subrow svg { width:18px; }
+#recenter { color:var(--mint); }
 #setting { color:#e2d2ff; }
 #view-button .caret { width:15px; }
 #view-button[aria-expanded="true"] .caret { transform:rotate(180deg); }
@@ -134,6 +135,9 @@ h1 span { color:var(--mint); }
 #hud.passenger #notices:has(#toast:not([hidden]) + #caption:not([hidden])) { top:46%; }
 @media(max-width:1000px),(max-height:705px) {
   #hud.passenger #notices { top:46%; }
+  #recenter { width:39px; padding:0; }
+  #recenter span { display:none; }
+  .subrow:has(#recenter:not([hidden])) .tile { padding-inline:8px; gap:5px; }
 }
 #notices .tile { padding:10px 17px; font-weight:650; font-size:14px; border-radius:24px; }
 #notices #caption { font-size:13px; font-weight:550; color:#f2f7ff; }
@@ -461,6 +465,7 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   #map-note { font-size:11px; }
   #door-monitor:not([hidden]) ~ #notices { top:calc(var(--top) + 188px); }
   #hud:has(#door-monitor:not([hidden])) #setting { display:none; }
+  #hud:has(#door-monitor:not([hidden])) #recenter { position:absolute; top:46px; left:0; }
   #setting { font-size:11px; padding:0 10px; }
   .route-inset>svg { display:block; width:15px; }
 }

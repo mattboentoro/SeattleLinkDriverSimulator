@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Matrix4, Vector3 } from 'three';
 import { PI, Parts, ease, faces, groundPoint, group, lit, mix, panel, point, print, random, yaw } from './gfx.js';
 import { stadiumDistrict } from './geography.js';
-import { MID, STREET_Y, downtownFreeway, expressway, freewaySeam, overFreeway } from './roads.js';
+import { MID, STREET_Y, downtownFreeway, expressway, freewaySeam, overFreeway, stadiumAvenues } from './roads.js';
 import { LANE, asphalt as roadColor, carriageway } from './pavement.js';
 import { Buildings, tree } from './scenery.js';
 import { depotBus } from './vehicles.js';
@@ -19,7 +19,7 @@ const whiteRail = 0xd4d9dd;
 function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48, tie) {
   const root = group(parent), b = new Parts(root,bridge,true);
   const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
-  const subdivisions = rail ? 1 : 4;
+  const subdivisions = 4;
   const path = curve.getPoints((points.length - 1) * subdivisions).map(p => p.toArray());
   const vertices = [], colors = [];
   const quad = (a, p, q, c, color) => {
@@ -88,7 +88,7 @@ function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48
     if (!rail) continue;
     run(0, 5.65, .043, .041, dark);
     run(0, 6.31, .032, .034, dark);
-    if (i % 5 === 0) {
+    if (i % (5 * subdivisions) === 0) {
       b.cyl(...p(2.16, 3.47), .091, 6.94, dark);
       b.rod(p(2.16, 6.51), p(-.48, 6.36), .058, dark);
       b.rod(p(2.16, 5.18), p(.33, 6.34), .052, dark);
@@ -383,7 +383,7 @@ function streets(b, pos, mapped) {
   // over the railway. These streets do not bend with the Link tracks.
   const pavement = b.layer(asphalt);
   const lane = (p, q, width, color, height = .032) => pavement.beam(p, q, width, height, color);
-  for (const [x, end] of [[-685, 1440], [-424, 1156]]) {
+  for (const [x,end] of stadiumAvenues) {
     const p = (dx, z, h = .044) => mapped([x + dx, z], STREET_Y + h);
     lane(p(0, 344), p(0, end), 11.9, roadColor);
     for (const k of [-1, 1]) {

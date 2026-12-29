@@ -6,6 +6,7 @@ import { bridge, glazing, masonry, railSteel } from './surfaces.js';
 import { trailBridge, streetEntry } from './overpasses.js';
 import { starLakePassage } from './extension-stations.js';
 import { northgateHall } from './northgate.js';
+import { pinehurstStation } from './pinehurst.js';
 
 const silver = 0xb7c4ca, steel = 0x394d58, white = 0xeeefe9, amber = 0xe7a532, concrete = 0xb8b9b4;
 
@@ -15,8 +16,8 @@ const platforms = {
   'Lynnwood City Center': ['wing',0xf1ae85,0x336891,[-21,26]],
   'Mountlake Terrace': ['wing',0x9bbcb8,0xb44634,[-10,24]],
   'Shoreline North/185th': ['blade',0x83b9b4,0xe57a37],
-  'Shoreline South/148th': ['wing',0xe4b331,0x276293,[-25,25]],
-  Pinehurst: ['blade',0xe9ede7,0x206394,[-22,33]],
+  'Shoreline South/148th': ['wing',0xf1bc2c,0xe7b027,[-25,25]],
+  Pinehurst: ['pinehurst',silver,0x138bb8],
   Northgate: ['glassHall',silver,0x567783,[-32,21]],
   Stadium: ['cable',0xa63839,steel],
   SODO: ['cable',0xa13637,steel],
@@ -298,13 +299,14 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   const sides = stop.side === 1;
   const [profile,fascia,accent,ends] = platforms[stop.name];
   const freeway = stop.name === 'Judkins Park' || stop.name === 'Mercer Island';
-  if (stop.name==='Star Lake') starLakePassage(frame,h);
+  if (profile==='pinehurst') pinehurstStation(frame,h,name,icon);
+  else if (stop.name==='Star Lake') starLakePassage(frame,h);
   else if (ends) elevatedEntry(frame,b,h,stop,accent,ends,name,icon);
   if (profile === 'hall') bakerHall(frame,h);
   if (profile === 'glassHall') northgateHall(frame,h);
   for (const x of sides ? [-6.935,6.935] : [0]) {
     const dir = Math.sign(x), outside = x+dir*1.34;
-    if (profile !== 'hall' && profile !== 'glassHall') {
+    if (profile !== 'hall' && profile !== 'glassHall' && profile !== 'pinehurst') {
       for (const [a,c] of roofSpans(stop,profile)) shelter(frame,h,x,profile,fascia,a,c);
     }
     const seats = stop.ramp ? [12,26] : freeway || stop.code === 42 ? [-9,9] :
@@ -323,7 +325,7 @@ export function stationArchitecture(frame,route,stop,name,icon) {
         b.box(dir*9.24,h+.93,0,.71,.39,66,0x526831);
       }
     }
-    if (!ends && !freeway && stop.code !== 42) {
+    if (!ends && !freeway && stop.code !== 42 && profile !== 'pinehurst') {
       for (const z of stop.ramp ? [36] : [-37,37]) {
         gate(b,outside,h,z,accent);
         if (!sides || profile === 'cable' || stop.level === 'Open cut') continue;
@@ -335,6 +337,18 @@ export function stationArchitecture(frame,route,stop,name,icon) {
     }
   }
   if (['Northgate','Overlake Village','Shoreline South/148th'].includes(stop.name)) trailBridge(frame,stop);
+  if (stop.code===43) {
+    const ceiling = new Parts(stationCover(frame),railSteel,true);
+    ceiling.box(0,h+4.28,0,2.93,.13,70,fascia);
+    for (let z=-33; z<=33; z+=3) ceiling.box(0,h+4.19,z,3.12,.09,.095,accent);
+    for (const k of [-1,1]) {
+      ceiling.box(k*1.36,h+4.17,0,.089,.073,69.82,white);
+      ceiling.box(0,h+2.36,25*k,1.62,3.79,3.32,fascia);
+      ceiling.layer(glazing).box(0,h+1.94,k*23.31,1.14,2.77,.16,steel);
+      ceiling.box(0,h+3.79,k*23.26,1.27,.21,.19,steel);
+    }
+    ceiling.finish();
+  }
   if (stop.code === 42) {
     const deck = new Parts(bridgeCover(frame),bridge,true);
     deck.box(0,7.24,-31,22,.71,5.96,concrete);

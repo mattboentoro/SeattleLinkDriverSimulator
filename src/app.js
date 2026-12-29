@@ -261,6 +261,7 @@ function draw() {
   if (!drive) return view.renderMenu();
   view.render(drive);
   const d = drive;
+  el('recenter').hidden = view.mode !== 0 || Math.hypot(view.pan, view.tilt) < 1e-6;
   text(el('station'), d.stop.name);
   text(el('stage'), `${d.platform ? 'At station' : 'Next stop'} · ${d.next + 1 - origin} / ${route.stops.length - origin}`);
   if (!d.training) {
@@ -408,6 +409,7 @@ function wireControls() {
   el('map-button').onclick = el('stations').onclick = () => showPage('map');
   el('reverse').onclick = reverseMap;
   el('pause-btn').onclick = () => showPage('pause');
+  el('recenter').onclick = () => camera(0, false);
   panel.oncancel = e => { e.preventDefault(); dismiss(); };
   door.onclick = () => drive.toggleDoors();
   brake.style.setProperty('--jolt', `${JOLT_LEVEL * 100}%`);

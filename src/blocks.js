@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three';
-import { basemap, inBellevue, inExtension } from './geography.js';
+import { basemap, inBellevue, inExtension, inSeattleDistrict } from './geography.js';
 import { BLOCK_Y, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, SOUTH_BELLEVUE, STREET_Y,
   downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
   riverAt, riverBanks, roadCenter, roadReservation } from './roads.js';
@@ -58,7 +58,7 @@ function anchors(route) {
     const [x,,z] = route.geo.track.point(s-24, MID);
     const angle = route.geo.track.yaw(s-24)-route.geo.direction(s, stop ? 10 : 22);
     const marker = route.geo.outbound(s);
-    const extension = inExtension(route,marker);
+    const extension = inExtension(route,marker) || inSeattleDistrict(route,marker);
     centers.push({ x, z, xy: route.geo.locate(s), stop, extension, angle, c:Math.cos(angle), t:Math.sin(angle), edges: [] });
   }
   for (const stop of route.stops) if (!stop.underground) add(stop.s,stop);
@@ -107,13 +107,19 @@ function footprint(route, centers, exclusions, banks) {
   };
   reserve(40,[[-173,-58,-96,90]]);
   reserve(41,[[-147,-83,-36,56],[65,116,-22,34]]);
-  reserve(43,[[-116,-55,-49,38]]);
+  reserve(43,[[-145,-52,-39,39]]);
+  reserve(44,[[25,248,-273,-98],[-151,-76,-239,-93],[-145,-84,51,107],
+    [-197,-162,87,108],[27,77,151,171],[96,129,150,177],[106,127,185,214]]);
   reserve(45,[[-224,-65,-100,157],[47,173,-163,137]]);
   reserve(42,[[-141,-66,-85,31]]);
   if (route.line === 1) {
     reserve(66,[[-200,-66,-42,71]]);
     reserve(68,[[-143,-65,-64,68],[-143,-39,75,141]]);
-    reserve(54,[[54,78,-55,96]]);
+    reserve(54,[[54,78,-55,96],[22,138,100,375],[-83,-27,117,368]]);
+    reserve(55,[[53,139,-222,36]]);
+    reserve(58,[[70,165,-43,46],[69,152,165,240]]);
+    reserve(60,[[68,105,-36,45],[66,135,66,117],[-113,-68,64,121]]);
+    reserve(61,[[70,133,-99,105],[-131,-90,-117,-90]]);
     reserve(57,[[68,161,-12,81]]);
     reserve(64, [[-477,120,-379,314],[117,264,-348,-224],[-103,101,310,471],[37,308,156,374]],0,true);
     reserve(64, [[436,493,-532,-386],[420,472,-418,-350],[348,526,-356,-218],[372,449,-225,-112],
@@ -196,7 +202,7 @@ const roadSteps = length => Math.ceil(length/4);
 // An unprojected map coordinate can belong to a different leg at a bend.
 function streetLinks(route, junctions, tiles, reserved) {
   const { point, yaw } = route.geo.track, links = [];
-  const outlets = junctions.filter(j => j.name && !['236th St SW','Northgate Way','NE 103rd St',
+  const outlets = junctions.filter(j => j.name && !['236th St SW','NE 145th St','NE 130th St','Northgate Way','NE 103rd St',
     'NE 100th St','S 236th St','S 240th St','S 317th St','S 320th St'].includes(j.name));
   // A station's access street can end at the edge of the detailed site,
   // well before the next cross street. Only turn out if a mapped road is
@@ -381,8 +387,8 @@ function joinBlocks(tiles,streets,reserved,links) {
       }
     }
   }
-  for (const {samples,half,divided} of streets) {
-    if (divided) continue;
+  for (const {samples,half,divided,rampSide} of streets) {
+    if (divided || rampSide) continue;
     const {path} = samples;
     for (let i=0; i<path.length; i++) {
       const {x,y,z} = path[i];

@@ -91,6 +91,34 @@ async function play(mobile) {
   }
   assert.equal(await page.locator('.controller button').count(), 2);
   const session = mobile ? await page.context().newCDPSession(page) : null;
+  const look = async (dx, dy) => {
+    const x = viewport.width / 2, y = viewport.height / 2;
+    if (mobile) {
+      const touch = (type,touchPoints) => session.send('Input.dispatchTouchEvent', {type,touchPoints});
+      await touch('touchStart',[{x,y}]);
+      await touch('touchMove',[{x:x+dx,y:y+dy}]);
+      await touch('touchEnd',[]);
+    } else {
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+dx,y+dy);
+      await page.mouse.up();
+    }
+  };
+  const recenter = page.locator('#recenter');
+  assert.ok(await recenter.isHidden());
+  await look(68,0);
+  await recenter.waitFor();
+  await look(-68,0);
+  await recenter.waitFor({state:'hidden'});
+  await look(0,58);
+  await recenter.waitFor();
+  await click('#recenter');
+  await recenter.waitFor({state:'hidden'});
+  await page.keyboard.press('3');
+  await look(54,32);
+  assert.ok(await recenter.isHidden());
+  await page.keyboard.press('1');
   async function pedal(name, down) {
     if (!mobile) {
       const key = name === 'power' ? 'Space' : 'Backspace';

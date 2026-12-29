@@ -12,6 +12,11 @@ import { glazing, masonry } from './surfaces.js';
 
 const white = 0xf1f3f2, gray = 0xb8bebd, steel = 0x586773, dark = 0x293b4a;
 const blue = 0x15547d, pavement = 0x747c7e, gold = 0xf0bd50;
+// Anchor both sides of the terminal drives to the level-four garage
+// entrance. The airside setback leaves room for the two full-width curbs.
+const project = ([x,z], airside = false) =>
+  [airside ? -29.6+(x-1735)*.28-Math.min(10,Math.max(0,(z-17352)*.16)) : -23.2+(x-1735)*.26,
+    (z-17197)*.207];
 
 function sign(parent, text, x, y, z, w, h, angle = 0, bg = '#14466b') {
   const material = print(text, '#ffffff', bg, 768, Math.round(768 * h / w));
@@ -22,8 +27,7 @@ function sign(parent, text, x, y, z, w, h, angle = 0, bg = '#14466b') {
 // northeast corner at the end of the station's level-four pedestrian bridge.
 function parkingGarage(root) {
   const b = new Parts(root), rng = random(784);
-  const project = ([x, z]) => [-23.2 + (x - 1735) * .26, (z - 17197) * .207];
-  const shape = airportDistrict.garage.map(project);
+  const shape = airportDistrict.garage.map(p=>project(p));
   const pitch = SEA_WALK / 3, top = pitch * 7;
   surface(root, shape, top, 0xb9bdba);
   for (let i = 0; i < shape.length; i++) {
@@ -119,12 +123,13 @@ function jet(b, x, y, z, heading, scale, paint) {
   b.transform = null;
 }
 
-function airfield(root) {
+export function airfield(root) {
+  root.name = 'SEA airfield';
   const b = new Parts(root), rng = random(567);
   const runwayX = x => (x - 1735) * .253 - 29;
-  b.box(-291, -.37, -28, 369, .61, 753, 0x989962);
-  b.box(-143, -.13, -76, 137, .29, 544, 0x999c9b);
-  for (const [i, [x, z, u, v]] of airportDistrict.runways.entries()) {
+  b.box(-291,-.37,-28,369,.61,753,0x989962);
+  b.box(-145,-.13,-76,141,.29,544,0x999c9b);
+  const lanes = airportDistrict.runways.map(([x,z,u,v],i) => {
     const cx = runwayX((x + u) / 2), start = (z - 17197) * .169, end = (v - 17197) * .169;
     const mid = (start + end) / 2, d = end - start;
     b.box(cx, .01, mid, 16, .07, d, 0x5b6064);
@@ -132,17 +137,23 @@ function airfield(root) {
     b.box(cx + 22, .07, mid, .22, .04, d, gold);
     for (const k of [-1, 1]) {
       b.box(cx + 7.4 * k, .07, mid, .19, .044, d, white);
-      for (let j = 0; j < 5; j++)
+      for (let j = 0; j < 5; j++) {
         b.box(cx + (j + 1) * 1.18 * k, .08, start + 8, .65, .05, 12, white);
+        b.box(cx + (j + 1) * 1.18 * k, .08, end - 8, .65, .05, 12, white);
+      }
+      for (let j=start+2; j<end; j+=12) b.cyl(cx+8.3*k,.18,j,.13,.37,0xd7e5ed);
     }
-    for (let j = start + 23; j < end; j += 15) b.box(cx, .08, j, .31, .05, 8, white);
+    for (let j = start + 32; j < end-31; j += 15) b.box(cx, .08, j, .31, .05, 8, white);
     for (let j = start + 18; j < end; j += 61) {
       b.beam([cx + 8,.03,j], [cx + 24,.03,j + 13], 7.8, .046, 0x878887);
       b.beam([cx + 8,.068,j], [cx + 24,.068,j + 13], .19, .045, gold);
     }
     panel(root, print(['16L','16C','16R'][i], '#ffffff', '#5b6064', 140, 190), cx, .115, start + 21,
       7, 9, PI, -PI / 2);
-  }
+    panel(root, print(['34R','34C','34L'][i], '#ffffff', '#5b6064', 140, 190), cx, .115, end - 21,
+      7, 9, 0, -PI / 2);
+    return { x:cx, touchdown:end-56, takeoff:end-[156,207,98][i] };
+  });
   for (let i = 0; i < 94; i++) {
     const x = -199 + 119 * rng(), z = -270 + 436 * rng();
     b.box(x, .04, z, 2 + 4 * rng(), .036, .09, 0xb3b6b2);
@@ -153,63 +164,151 @@ function airfield(root) {
   }
   b.finish();
 
-  const moving = group(root), plane = new Parts(moving);
-  jet(plane, 0, 0, 0, PI, 1.48, 0x155f98);
-  plane.finish();
-  moving.position.x = runwayX(908);
-  return moving;
+  // Space the runway movements apart. Aircraft returning downwind
+  // west of the field stay above the terminal even on a narrow screen.
+  const length = 2700;
+  const flight = (i,x,heading) => {
+    const moving = group(root), plane = new Parts(moving);
+    moving.name = 'SEA flight';
+    moving.position.x = x;
+    jet(plane,0,0,0,heading,[1.56,1.38,1.61][i%3],[blue,0x388c88,0xab4442,0x23568a,0x268c68][i%5]);
+    plane.finish();
+    return moving;
+  };
+  const flights = Array.from({length:9},(_,i)=>flight(i,lanes[i%lanes.length].x,PI));
+  const downwind = Array.from({length:15},(_,i)=>flight(i,lanes.at(-1).x-38-i%3*14,0));
+  return time => {
+    const progress = time*19;
+    for (const [i,plane] of flights.entries()) {
+      const runway = lanes[i%lanes.length];
+      const z = length/2-(progress+1430+i*length/flights.length)%length;
+      const landing = z-runway.touchdown, climb = runway.takeoff-z;
+      plane.position.z = z;
+      plane.position.y = .11+Math.max(0,landing)*.126+Math.max(0,climb)*.173;
+      plane.rotation.x = landing>0 ? -Math.min(.095,landing/110) : T.MathUtils.clamp((climb+16)/110,0,.16);
+    }
+    for (const [i,plane] of downwind.entries()) {
+      const z = (progress+i*length/downwind.length)%length-length/2;
+      plane.position.z = z;
+      plane.position.y = 56+8*Math.sin(i*2.71)-.021*z;
+      plane.rotation.x = .021;
+    }
+  };
 }
 
-function terminal(root, arrivals) {
-  let b = new Parts(root,masonry,true);
-  const hall = ([x,z], [u,v], w, h) => {
-    const row = (width, y, height, color) => b.beam([x,y,z], [u,y,v], width, height, color);
-    row(w, h / 2, h, 0xb6bcbe);
-    b.layer(glazing).beam([x,h*.56,z],[u,h*.56,v],w+.24,h*.51,0x47657a);
-    for (const y of [.34, .61, .83]) row(w + .43, y * h, .28, 0xdae2e5);
-    row(w + 1.3, h, .53, white);
-    row(w * .46, h + .51, .76, 0xb9c4c9);
-    const angle = Math.atan2(u - x, v - z), n = Math.ceil(Math.hypot(u - x,v - z) / 4);
-    for (let i = 0; i <= n; i++) b.box(x + (u - x) * i / n, h * .52, z + (v - z) * i / n,
-      w + .56, h * .93, .24, white, 0, angle);
-  };
-  hall([-74,-35], [-149,40], 18, 11);
-  hall([-149,40], [-68,121], 18, 11);
-  hall([-149,39], [-178,11], 15, 8.5);
-  hall([-174,5], [-174,-34], 11, 7.2);
-  hall([-145,47], [-172,79], 15, 7.6);
-  hall([-172,79], [-172,118], 11, 7.6);
-  hall([-150,-100], [-102,-60], 19, 8.6);
-  hall([-159,149], [-115,140], 17, 8.3);
-  for (const [x,z,u,v] of [[-105,1,-82,20],[-120,16,-96,34],[-145,40,-106,40],
-    [-135,54,-94,54],[-115,72,-82,51],[-95,92,-75,69]]) {
-    b.layer(glazing).beam([x,SEA_WALK + 1,z], [u,SEA_WALK + 1,v], 2.8, 2.18, 0x72919c);
-    b.beam([x,SEA_WALK + 2.15,z], [u,SEA_WALK + 2.15,v], 3.02, .26, white);
+export function terminal(root, arrivals) {
+  const at = p => project(p,true);
+  const b = new Parts(root,masonry,true);
+  function hall(parent,b,name,ring,height) {
+    const outline = ring.map(at);
+    const roof = surface(parent,outline,height,white);
+    roof.name = name;
+    roof.castShadow = true;
+    for (let i=0; i<outline.length; i++) {
+      const [x,z] = outline[i], [u,v] = outline[(i+1)%outline.length];
+      const band = (parts,w,y,h,color) => parts.beam([x,y,z],[u,y,v],w,h,color);
+      band(b,.46,height/2-.13,height+.28,gray);
+      band(b.layer(glazing),.68,height*.54,height*.62,0x385b6e);
+      for (const y of [.23,.5,.83]) band(b,.91,height*y,.25,white);
+      band(b,1.25,height,.55,white);
+      const n = Math.ceil(Math.hypot(u-x,v-z)/2.89);
+      for (let j=0; j<n; j++) b.box(x+(u-x)*j/n,height*.51,z+(v-z)*j/n,.64,height,.64,gray);
+    }
   }
+  hall(root,b,'SEA Main Terminal',airportDistrict.terminal,10.63);
+  hall(root,b,'N gates',airportDistrict.north,9.21);
+  hall(root,b,'S gates',airportDistrict.south,8.42);
+  // Curved Great Window overlooking the apron, between B and C.
+  const window = (a,r,y) => [-158-r*Math.cos(a),y,40+r*Math.sin(a)];
+  for (let i=-9; i<9; i++) {
+    const a = i*.071, c = a+.071;
+    b.layer(glazing).beam(window(a,21,7.1),window(c,21,7.1),.51,12.8,0x527d92);
+    b.beam(window(a,21.29,1),window(a,21.29,13.6),.18,.17,white);
+    for (const y of [1.4,5.58,9.42,13.62]) b.beam(window(a,21.32,y),window(c,21.32,y),.18,.17,white);
+    const rim = window(a,21.9,13.81);
+    b.beam(rim,[-148,13.81,rim[2]],1.78,.39,white);
+  }
+  for (const k of [-1,1]) {
+    const edge = window(k*9*.071,21,7.1);
+    b.layer(glazing).beam(edge,[-148,7.1,edge[2]],.51,12.8,0x527d92);
+    b.beam([edge[0],13.81,edge[2]],[-148,13.81,edge[2]],1.78,.39,white);
+  }
+  b.box(-144,11.96,40,11,3.95,26,white);
+  b.box(-144,14.11,40,7.2,.47,22.5,0x6692a6);
+  for (let j=-4; j<=4; j++) b.box(-144,14.41,40+j*2.73,7.7,.17,.21,white);
+  // Four stepped floors above C1, with the glass lookout facing the ramp.
+  for (let j=0; j<4; j++) {
+    const y = 11.97+j*2.73, width = 25.1-j*.96;
+    b.layer(glazing).box(-144,y,17,width,2.78,17.12,0x354f60);
+    b.box(-144,y+1.33,17,width+1,.25,18.21,0xe1ddd1);
+    for (let k=-4; k<=4; k++) b.box(-144+k*2.65,y,17,.12,2.71,17.29,0xb48758);
+  }
+  b.box(-144,21.63,17,26.8,.41,20.61,white);
+  b.box(-144,21.33,17,26.2,.19,20.12,0xbb8957);
+  b.layer(glazing).box(-156.6,18.82,17,6.61,4.71,9.5,0x436d7e);
+  for (const [x,z,w,d,angle] of [[-102,-2,6,59,-.81],[-109,81,7,63,.84],[-184,85,4.5,31,-.11],
+    [-177,-7,5,25,.08],[-148,-75,5,47,1.05],[-151,150,5,33,-1.39]]) {
+    const y = z>135 ? 8.7 : z<-50 ? 9.48 : 10.93;
+    b.box(x,y,z,w,.27,d,0xa9b3b8,0,angle);
+    for (let j=-d/2+3; j<d/2; j+=5.2)
+      b.box(x+j*Math.sin(angle),y+.29,z+j*Math.cos(angle),w*.67,.46,2.24,0xd9dedd,0,angle);
+  }
+  const walk = (x,z,u,v) => {
+    b.layer(glazing).beam([x,SEA_WALK+1.53,z],[u,SEA_WALK+1.53,v],2.82,2.11,0x527587);
+    for (const h of [.43,2.65]) b.beam([x,SEA_WALK+h,z],[u,SEA_WALK+h,v],3.1,.24,white);
+    for (let i=0; i<=10; i++) {
+      const a = x+(u-x)*i/10, c = z+(v-z)*i/10;
+      b.box(a,SEA_WALK+1.51,c,2.93,2.26,.092,white,0,Math.atan2(u-x,v-z));
+    }
+  };
+  for (const [x,z,u,v] of [[-94,0,-69,16],[-105,11,-86,25],[-123,25,-99,36],[-141,40,-105,40],
+    [-133,54,-97,49],[-117,70,-84,60],[-101,86,-66,75]]) walk(x,z,u,v);
   const paints = [0x25879c, 0x284574, 0xb94832, 0x118663];
-  const stands = [[-163,-82,.86],[-143,-65,.83],[-123,-47,.83],[-86,-77,-2.32],[-108,-95,-2.32],
-    [-137,-117,-2.32],[-191,-24,PI/2],[-191,-4,PI/2],[-191,75,PI/2],[-191,101,PI/2],
-    [-154,128,0],[-132,122,0],[-182,146,1.69],[-110,154,PI],[-96,120,2.46]];
-  for (const [i, [x,z,a]] of stands.entries()) {
+  const stands = [[-179,-74,-163,-82],[-157,-59,-150,-74],[-137,-45,-130,-63],
+    [-119,-93,-130,-72],[-140,-108,-151,-84],[-197,-11,-178,-11],[-192,12,-169,10],
+    [-202,76,-180,76],[-201,98,-184,98],[-164,123,-159,151],[-141,119,-147,148],
+    [-192,146,-164,150],[-109,156,-130,150],[-98,125,-88,103],[-115,-26,-103,-5],
+    [-96,-42,-86,-16],[-124,109,-114,85]];
+  for (const [i,[x,z,u,v]] of stands.entries()) {
+    const a = Math.atan2(u-x,v-z);
     const scale = i % 4 === 1 ? 1.18 : .98;
     jet(b, x, .07, z, a, scale, paints[i % paints.length]);
     const end = d => [x + Math.sin(a) * d, 2, z + Math.cos(a) * d];
-    b.beam(end(6.76 * scale), end(14.5), 1.31, 1.52, 0x8e999d);
+    b.beam(end(6.76 * scale), [u,3.51,v], 1.31, 1.52, 0x8e999d);
     b.cyl(...end(7.2 * scale), .91, 1.67, white);
+    b.box(x,.095,z,.14,.025,19,gold,0,a);
+    b.box(x,1.34,z-6.25,1.87,1.38,1.1,white);
   }
+  // Paired curbs below the white canopy, light poles and numbered doors.
+  for (const [x,z,u,v] of [[-73,-17,-102,12],[-102,12,-128,35],[-128,35,-136,42],
+      [-136,42,-94,83],[-94,83,-64,112]]) {
+    const heading = Math.atan2(u-x,v-z), n = Math.ceil(Math.hypot(u-x,v-z)/7);
+    b.beam([x,10.42,z],[u,10.42,v],6.98,.32,white);
+    b.beam([x,3.58,z],[u,3.58,v],4.9,.39,gray);
+    b.beam([x,.011,z],[u,.011,v],4.81,.1,gray);
+    for (let j=0; j<n; j++) {
+      const a = x+(u-x)*j/n, c = z+(v-z)*j/n;
+      b.cyl(a,5.22,c,.19,10.41,white);
+      b.box(a,5.79,c,1.84,.69,.13,blue,0,heading+PI/2);
+      for (const k of [-1,1]) b.cyl(a+k*.81*Math.sin(heading),.49,c+k*.81*Math.cos(heading),.084,1.01,steel);
+    }
+  }
+  sign(root,'Seattle-Tacoma International Airport',-94.5,11.62,6.45,32,2.11,PI*.727);
+  b.box(-94.6,11.62,6.56,32.56,2.55,.21,blue,0,PI*.727);
   b.finish();
-  b = new Parts(arrivals,masonry,true);
-  hall([-69,119], [-44,131], 16, 12.3);
-  hall([-37,112], [-37,134], 13, 13);
-  sign(arrivals, 'International Arrivals', -30.14, 9.8, 123, 21, 2.25, PI / 2);
-  // The high glass walkway reaches S Concourse, not the Link platform.
-  const from = [-116, 140], to = [-37, 122];
+  const iaf = new Parts(arrivals,masonry,true);
+  hall(arrivals,iaf,'International Arrivals Facility',airportDistrict.arrivals,13.23);
+  iaf.box(-37.91,9.81,131.6,.34,2.57,19.92,blue,0,.017);
+  sign(arrivals,'International Arrivals',-37.56,9.81,131.6,19.52,2.12,PI/2+.017);
+  // Both end towers share the exact aerial walkway endpoints with the map.
+  const [from,to] = airportDistrict.walkway.map(at);
   for (const [y, width, depth, color] of [[18,4.8,1.8,steel],[19.9,4.6,2.8,0x60889c],[21.55,5,.38,white]])
-    b.beam([from[0],y,from[1]], [to[0],y,to[1]], width, depth, color);
-  for (const [x,z] of [from,to]) b.box(x, 10.2, z, 5.7, 20.4, 6, 0xd4dadb);
-  for (let i = 0; i <= 26; i++)
-    b.box(-116 + 79 * i / 26, 19.9, 140 - 18 * i / 26, .16, 3.07, 4.89, white, 0, .22);
-  b.finish();
+    iaf.beam([from[0],y,from[1]], [to[0],y,to[1]], width, depth, color);
+  for (const [x,z] of [from,to]) iaf.box(x,10.2,z,5.7,20.4,6,0xd4dadb);
+  const dx = to[0]-from[0], dz = to[1]-from[1];
+  for (let i=0; i<=26; i++)
+    iaf.box(from[0]+dx*i/26,19.9,from[1]+dz*i/26,.16,3.07,4.89,white,0,Math.atan2(-dz,dx));
+  iaf.finish();
 }
 
 function controlTower(root, at) {
@@ -243,7 +342,7 @@ function cargo(root, { at, angle }) {
   const b = new Parts(root), rng = random(206);
   for (const [s, u, w, d, h, label] of [[8464,58,24,27,10,'Air Cargo'], [8484,51,24,17,7],
     [8503,50,26,17,9], [8559,48,31,18,9], [8582,54,32,18,9], [8593,79,19,11,8],
-    [8900,40,21,20,14,'DELTA'], [8902,76,32,20,14,'Maintenance']]) {
+    [8906,70,18,12,13,'DELTA'], [8906,92,21,12,13,'Maintenance']]) {
     const p = group(root);
     p.position.set(...at(s,u));
     p.rotation.y = angle(s);
@@ -292,24 +391,25 @@ function tukwilaLots(root, { at, angle }) {
   site.position.set(...at(8270));
   site.rotation.y = angle(8270);
   const b = new Parts(site), city = new Buildings(site);
-  b.box(-32, -.05, -12, 55, .12, 79, pavement);
+  b.box(-32, -.05, -11, 56, .12, 82, pavement);
   for (const x of [-31,-51]) {
-    for (let z = -39; z < 26; z += 21) city.lot(x, .02, z, 0, rng);
-    tree(b, x+5, 0, -51, 6 + rng() * 3, rng());
+    for (const z of [-36,-15,14]) city.lot(x, .02, z, 0, rng);
+    for (const z of [-52,32]) b.box(x,.011,z,6.21,.088,15,pavement);
   }
   // The public lot is broken up by narrow planted islands. Keep the
   // cross aisles between rows and the bus loop east of the islands open.
-  for (let z=-45; z<=25; z+=10) {
+  for (const z of [-41,-31,-21,-10,9,19]) {
     b.box(-41,.11,z,1.71,.22,7.53,0xbfc2b8);
     b.box(-41,.241,z,1.45,.096,7.15,0x6b7f51);
     tree(b,-41,.29,z,6.26+rng()*3,rng());
     for (const k of [-1,1]) shrub(b,-41,.6,z+k*2,1.08,.75,1.72,k>0);
-    if (z%20 === -5) {
+    if (z===-41 || z===-21 || z===9) {
       b.cyl(-41,4.21,z+3,.081,8.38,steel);
       b.box(-41,8.34,z+3,2.83,.18,.69,white);
     }
   }
   for (let i = -5; i <= 3; i++) {
+    if (i===0) continue;
     shrub(b,-20,.54,i*8,1.12,.88,4.15);
     if (i % 2) tree(b, -20, 0, i * 8, 5.1, rng());
   }
@@ -317,7 +417,17 @@ function tukwilaLots(root, { at, angle }) {
     shrub(b,13,.61,z,1.77,1.37,2.86);
     if (z % 8 === 0) tree(b, 13, 0, z, 7.5 + rng() * 3.4, rng());
   }
-  for (const z of [-26,-4,18]) parkedBus(b,-12.8,.09,z,0);
+  b.box(-41,.059,0,42,.058,3.14,gray);
+  b.box(-20,.062,0,3.63,.066,3.14,0xecc555);
+  for (let i=0; i<8; i++) b.box(-18.22+i,.107,0,.51,.043,3.14,white);
+  for (const [z,bay] of [[-30,3],[-10,2],[17,1]]) {
+    parkedBus(b,-12.8,.09,z,0);
+    b.cyl(-10.32,1.52,z+6.73,.068,3.05,steel);
+    b.box(-10.32,2.71,z+6.73,.13,.81,1.52,blue);
+    sign(site,`Bay ${bay}`,-10.4,2.71,z+6.73,1.43,.72,-PI/2);
+  }
+  sign(site,'P   Tukwila International Blvd',-38,3.41,28.2,14,1.36);
+  for (const x of [-42,-34.7]) b.cyl(x,1.69,28,.091,3.4,steel);
   b.finish();
   city.finish();
 }
@@ -495,7 +605,7 @@ function neighborhood(root, cutaways, layout, streets) {
   // and screen the backs of the warehouse lots on the east side.
   for (const [x,z,dx,dz,n] of [[487,-508,-1.02,6,19],[477,-399,-.58,6,15],
     [467,-310,-.97,6,6],[446,-251,1.03,6,3],[451,-178,1.12,6,28],[407,-131,1.51,6,19],
-    [366,-346,-.73,6,9],[380,-334,.97,6,9],[395,-314,.73,6,6]]) {
+    [366,-346,-.73,6,9],[375,-334,.97,6,9],[390,-314,.73,6,6]]) {
     for (let i=0; i<n; i++) {
       const u=x+i*dx+rng()*4, v=z+i*dz+rng()*2;
       (i%4 ? fir : tree)(b,u,-.31,v,8.2+10*rng(),rng());
@@ -518,7 +628,7 @@ function neighborhood(root, cutaways, layout, streets) {
   b.box(157.9,2.01,-403,6.1,4.12,14.8,0xe5e6de);
   b.box(157.9,3.81,-403,6.32,.67,14.99,0x1f5182);
   b.box(157.9,4.27,-403,6.61,.26,15.2,white);
-  for (const x of [158,164,172,179,186]) tree(b,x,0,-384+(x-174)*.64,6+rng()*3,rng());
+  for (const x of [158,164,172,179,186]) tree(b,x,0,-387+(x-174)*.64,6+rng()*3,rng());
   building(233,-356,11.4,9.1,2,7.3,false);
   building(east+29,south-82,10,14,1,4.76,false);
   for (const [x,z] of [[223,-353],[243,-361],[244,-352],[east+30,south-71]]) {
@@ -563,13 +673,15 @@ function neighborhood(root, cutaways, layout, streets) {
     b.box(x,.048,south+3,11.93,.12,5.61,pavement);
     parkingRow(b,x-5.6,.12,south+3,5,rng);
   }
-  for (let v=-87; v<-13; v+=18) {
+  const poles = [-87,-69,-51,-39];
+  for (const [i,v] of poles.entries()) {
     b.cyl(east+5.5,4.37,south+v,.16,8.88,0x655342);
     b.box(east+5.5,8.69,south+v,2.82,.15,.17,steel);
-    if (v+18>=-13) continue;
+    if (i===poles.length-1) continue;
+    const span = poles[i+1]-v;
     for (const u of [4.3,5.5,6.7]) {
-      b.beam([east+u,8.8,south+v],[east+u,8.41,south+v+9],.034,.034,dark);
-      b.beam([east+u,8.41,south+v+9],[east+u,8.8,south+v+18],.034,.034,dark);
+      b.beam([east+u,8.8,south+v],[east+u,8.41,south+v+span/2],.034,.034,dark);
+      b.beam([east+u,8.41,south+v+span/2],[east+u,8.8,south+v+span],.034,.034,dark);
     }
   }
   for (const side of [-1,1]) for (let v=-16; v<=9; v+=3.3) {
@@ -669,13 +781,13 @@ function streetDetails(root, { at }, paths) {
     const { line } = paths.filter(path => path.root.name === road)[lane];
     const i = Math.round((line.length-1)*fraction);
     const [a,,c] = line[i-1], [x,,z] = line[i+1];
-    gantry(b,line[i],Math.atan2(a-x,c-z),10.28,signs);
+    gantry(b,line[i],Math.atan2(a-x,c-z),road==='SR 518' ? 9.48 : 10.28,signs);
   };
   over('SR 518',4,.465,[
     {shield:518,direction:'WEST',lines:['Burien']},
     {shield:'plane',lines:['Sea-Tac','Airport'],only:true,turn:1}
   ]);
-  over('SR 518',1,.247,[
+  over('SR 518',1,.167,[
     {shield:518,direction:'EAST',lines:['Renton']},
     {shield:99,lines:['International Blvd','S 154th St'],turn:1}
   ]);
@@ -752,8 +864,8 @@ export function buildAirport(parent, route, ground) {
   const apron = new Parts(root);
   apron.box(-57,-.46,-56,130,.55,478,0x929891);
   apron.finish();
-  const plane = airfield(group(root));
-  terminal(group(root), plot('International Arrivals'));
+  const moveFlights = airfield(group(root));
+  terminal(plot('SEA terminal'),plot('International Arrivals'));
   parkingGarage(plot('SEA parking garage'));
   garageApproach(group(root));
   controlTower(root, layout.at);
@@ -765,5 +877,5 @@ export function buildAirport(parent, route, ground) {
   neighborhood(group(root),cutaways,layout,ground.blocks.streets.filter(s=>s.marker>8700 && s.marker<9500));
   streetDetails(group(root),layout,paths);
   root.updateMatrixWorld(true);
-  return { root, paths, cutaways, plane, vehicles };
+  return { root, paths, cutaways, moveFlights, vehicles };
 }

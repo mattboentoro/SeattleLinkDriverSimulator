@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { PI, Parts, faces, group, panel, random, texture } from './gfx.js';
 import { landmarks, stadiumDistrict } from './geography.js';
-import { MID, STREET_Y, downtownFreeway } from './roads.js';
+import { STREET_Y, downtownFreeway, stadiumOrigin } from './roads.js';
 import { Buildings, tree } from './scenery.js';
 import { depotBus } from './vehicles.js';
 import { asphalt, bridge, glazing } from './surfaces.js';
@@ -578,14 +578,20 @@ function southBlocks(root, route) {
     stadiumFrontage(root, b, lots, route, rng);
   } else {
     b.box(-286, -20.9, 951, 383, 40, 932, 0x91958d);
+    // South of these parcels the workshops use the SODO street grid,
+    // including the return run's earlier Holgate crossing.
+    const westEnd = route.reverse ? 1375 : 1260;
     for (const [x, z, w, d, n] of stadiumDistrict.industrial) {
-      if (x - w / 2 > -380 || (x < -580 && z + d / 2 < 1430))
+      if ((x - w / 2 > -380 && z + d / 2 < 1384) || (x < -580 && z + d / 2 < westEnd))
         districtBlock(b, rng, x, z, w, d, n, 'shed');
     }
     for (const [x, z, w, d] of [[-273, 918, 39, 66], [-255, 986, 16, 24]])
       districtBlock(b, rng, x, z, w, d, 2, 'shed');
   }
-  for (const lot of stadiumDistrict.buildings) districtBlock(b, rng, ...lot);
+  for (const lot of stadiumDistrict.buildings) {
+    if (route.line===1 && route.reverse && lot[0]===-720 && lot[1]===1418) continue;
+    districtBlock(b, rng, ...lot);
+  }
   // Lumen's North Lot leaves the plaza open between the long brick blocks.
   b.box(-881, -.27, 332, 193, .65, 68, 0x8c9092);
   for (const z of [314, 349]) {
@@ -604,7 +610,8 @@ function southBlocks(root, route) {
   lots.finish();
   const pavement = 0x4a565f;
   for (const [x, north, w] of [[-1067, 132, 21], [-1137, 1090, 13], [-996, 1080, 13], [-750, 1085, 9]]) {
-    const length = 1935 - north, z = north + length / 2;
+    const end = route.line===1 ? 2246 : 1935;
+    const length = end - north, z = north + length / 2;
     b.box(x, 0, z, w, .39, length, pavement);
     b.box(x, .21, z, .52, .09, length, 0xe7c468);
     for (const k of [-1, 1]) {
@@ -615,7 +622,9 @@ function southBlocks(root, route) {
       }
     }
   }
-  for (const [z, x1, x2] of [[1080, -1284, -978], [1312, -1250, -873], [1541, -996, -716]]) {
+  for (const [z, x1, x2] of [[1080, -1284, -978], [1312, -1250, -873],
+    [1541, -1137, -716], [2246,-1137,-750]]) {
+    if (route.line!==1 && z===2246) continue;
     b.box((x1 + x2) / 2, .31, z, x2 - x1, .39, 19.4, pavement);
     b.box((x1 + x2) / 2, .55, z, x2 - x1, .1, .48, 0xe1aa42);
   }
@@ -692,15 +701,13 @@ function waterfront(root) {
 }
 
 export function buildStadiumDistrict(parent, route) {
-  const station = route.stops.find(st => st.code === 53);
-  const [x, , z] = route.geo.track.point(station.s, MID);
+  const {origin,scale,x,z} = stadiumOrigin(route);
   const root = group(parent);
   // One fixed local projection keeps the two venues, the open roof and
   // the tracks together as the train sweeps around the compressed curve.
-  const scale = route.line === 1 ? .43 : .24;
-  root.userData.origin = station.xy;
+  root.userData.origin = origin;
   root.scale.setScalar(scale);
-  root.position.set(x - station.xy[0] * scale, STREET_Y + .065, z - station.xy[1] * scale);
+  root.position.set(x, STREET_Y + .065, z);
   for (const { xy, name, kind } of landmarks) {
     if (kind !== 'football' && kind !== 'ballpark') continue;
     const site = group(root);

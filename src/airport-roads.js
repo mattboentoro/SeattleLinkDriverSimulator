@@ -81,14 +81,22 @@ export function airportRoads(parent, { at, route }) {
   const [x,,z] = split(0);
   road('SR 599 to I-5', [merge(0),p(390,-335,3.28),p(399,-322,1.15),p(408,-311,.09),
     p(416,-298,.09),p(420,-287,.09),p(420,-276,.065)],2,{speed:17,oneWay:true,startEdge:merge});
-  road('I-5 to SR 599', [p(434,-278,.065),p(442,-292,.09),p(454,-310,3.92),
+  road('I-5 to SR 599', [p(434,-278,.065),p(446,-296,.09),p(454,-310,3.92),
     p(456,-324,7.14),p(448,-333,7.24),p(432,-336,7.24),p(413,-338,7.14),
     p(x+5,z+7.5,6.46),split(0)],2,{speed:17,oneWay:true,endEdge:split});
   for (const [x,z,h] of [[390,-335,3.28],[413,-338,7.14],[456,-324,7.14]]) column(p(x,z,h),1.84);
   road('Southcenter exit', [p(385,-197,.12),p(404,-169,.12),p(434,-119,.12)],2);
   // SR 518 is beside the south side of Tukwila, then crosses below Link.
-  road('SR 518', [p(557,-190), p(451,-197), p(394,-197), lane(8184,-31), lane(8240,-30), lane(8300,-34), lane(8324,-27), lane(8347,0),
+  const freeway = road('SR 518', [p(557,-190), p(451,-197), p(394,-197), lane(8184,-31), lane(8240,-30), lane(8300,-34), lane(8324,-27), lane(8347,0),
     lane(8364,35), lane(8380,79), lane(8392,190)], 6, { speed: 21, divided: true });
+  // Anchor all three airport lanes to the center of the actual eastbound
+  // carriageway. A fixed track offset misses its shoulder on the return.
+  const eastbound = paths.filter(path=>path.root===freeway)[1].line;
+  const merge518 = ([x,,z]) => {
+    const d = ([u,,v]) => (x-u)**2+(z-v)**2;
+    const [u,y,v] = eastbound.reduce((a,b)=>d(a)<d(b) ? a : b);
+    return p(u,v,y+.012);
+  };
   // Both cross streets pass under Link but over the freeways. Their
   // sidewalks, parapets and supports cut away with the whole bridge.
   const streetBridge = (name,points,piers,angle) => {
@@ -136,7 +144,8 @@ export function airportRoads(parent, { at, route }) {
     corner(0,18,7.16),corner(0,47,7.16),corner(0,83),p(east,-110)],
     [corner(0,17),corner(0,48)],0);
   for (const x of [50,0]) column(p(x,-421 + x * .12,5.7),1.7);
-  road('Tukwila bus loop', [lane(8210,70), lane(8206,26), lane(8217,15), lane(8296,15),
+  road('Tukwila bus loop', [lane(8210,70), lane(8206,26), lane(8217,15), lane(8232,15),
+    lane(8280,15), lane(8296,15),
     lane(8307,22), lane(8308,77)], 2);
 
   // International Boulevard is a separate arterial, east of the airport.
@@ -151,17 +160,18 @@ export function airportRoads(parent, { at, route }) {
     const path = [lane(8384, k * 15), lane(8416, k * 15), lane(8442, k * 14),
       lane(8480, k * 13.5), lane(8515, k * 13.5), lane(8558, k * 13.5), lane(8590, k * 13.5)];
     if (k > 0) {
-      path.unshift(lane(8375,48,.11), lane(8368,23,.11));
+      path.unshift(merge518(lane(8375,48)), lane(8368,23,.11));
       path.push(p(-44,-133,3.2), p(-42,-111,5.8), p(-41,-97,5.8), p(-34,-85,3.75), p(-25,-79,3.75),
         p(-17,-54), p(-20,-34), p(-47,-14), p(-84,7), p(-117,35), p(-119,47),
         p(-104,65), p(-70,95), p(-45,101), p(-28,98), p(-16,85), p(9,80), p(15,65));
     } else {
-      path.unshift(lane(8300,-41,.12), lane(8323,-39,.12), lane(8357,-25));
+      path.unshift(merge518(lane(8300,-41)), lane(8323,-39,.12), lane(8357,-25));
       path.push(p(-3,-126,4.4), p(1,-110,5.8), p(7,-95,5.8), p(14,-71), p(15,-26), p(15,65));
       path.reverse();
     }
     road(k > 0 ? 'Airport Expressway to terminal' : 'Airport Expressway to Seattle',
-      path, 3, { speed: k > 0 ? 14 : 18, oneWay: true });
+      path, 3, { speed: k > 0 ? 14 : 18, oneWay: true,
+        opening:(a,c,side) => k>0 && side>0 && c.z>-89 && a.z< -73 });
     for (const z of [-125,-96]) column(p(k > 0 ? -42 : z === -125 ? -3 : 7, z, z < -110 ? 4.5 : 5.8), 2);
   }
   // S 160th and the narrower return ramp go OVER the median; at S 170th
@@ -183,11 +193,12 @@ export function airportRoads(parent, { at, route }) {
   road('Air Cargo Rd', [lane(8420,36), lane(8480,31), lane(8530,24), lane(8570,27), p(-67,-111)], 2);
   road('S 176th St', [p(37,3,.16), p(268,3,.16)], 2, { speed: 9 });
   road('S 182nd St', [p(-17,85,.17), p(7,91,.17), p(40,91,.17)], 2);
-  road('Departures Drive', [p(-37,-83,3.75), p(-36,-75,3.75), p(-31,-58,3.75), p(-35,-37,3.75),
+  road('Departures Drive', [p(-32.5,-82,3.76), p(-32.5,-77,3.75), p(-31,-58,3.75), p(-35,-37,3.75),
     p(-53,-16,3.75), p(-84,7,3.75),
     p(-117,35,3.75), p(-119,47,3.75), p(-104,65,3.75), p(-70,95,3.75), p(-45,101,3.75),
-    p(-20,99,3.75), p(5,99,3.75), p(22,86,3.75), p(22,65,.09), p(18,46,.09)], 2, { speed: 9, oneWay: true });
-  for (const [x,z] of [[-31,-58],[-45,-27],[-71,-9],[-97,9],[-120,29],[-124,52],[-100,76],[-75,97],[-51,106],
+    p(-20,99,3.75), p(5,99,3.75), p(22,86,3.75), p(22,65,.09), p(16.55,46,.09)], 2,
+    { speed: 9, oneWay: true, opening:a=>a.z< -73 });
+  for (const [x,z] of [[-31,-58],[-45,-27],[-71,-9],[-97,9],[-120,29],[-124,52],[-101,77],[-76,98],[-51,106],
     [-15,99],[11,98]])
     column(p(x,z,3.8), .87);
   road('Garage entry', [p(-18,-48,.13), p(-15,-11,.13), p(-19,4,.13), p(-39,16,.13)], 2);

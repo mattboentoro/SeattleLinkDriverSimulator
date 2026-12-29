@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Drive, ZONE } from '../src/drive.js';
+import { Drive, MPH, ZONE } from '../src/drive.js';
 import { makeRoute } from '../src/routes.js';
 
 function run(d, seconds, power = false, brake = false) {
@@ -87,9 +87,30 @@ test('power builds while held, coasts on release and restarts gently', () => {
   const moving = d.v;
   run(d, .5);
   assert.equal(d.traction, 'Coast');
-  assert.ok(d.v < moving && d.v > moving * .95);
+  assert.equal(d.v, moving);
   run(d, .5, true);
   assert.ok(d.accel > 0 && d.accel < light);
+});
+
+test('coasting eases down to 15 mph without accelerating a slow or stopped train', () => {
+  const d = new Drive(makeRoute(1));
+  serve(d);
+  run(d, 1);
+  assert.ok(d.stopped);
+  d.v = 25.25 / MPH;
+  run(d, 5);
+  assert.ok(Math.abs(d.mph - 20.25) < .01);
+  run(d, 9);
+  assert.equal(d.mph, 15);
+  assert.equal(d.accel, 0);
+  run(d, 2, false, true);
+  assert.ok(d.mph < 12 && d.mph > 0);
+  const slow = d.v;
+  run(d, 2);
+  assert.equal(d.v, slow);
+  run(d, 6, false, true);
+  assert.ok(d.stopped);
+  assert.equal(d.jolts, 0);
 });
 
 test('sustained braking builds force, warns, then jolts passengers once per application', () => {
@@ -102,7 +123,7 @@ test('sustained braking builds force, warns, then jolts passengers once per appl
   const mild = d.accel;
   assert.ok(mild < 0);
   assert.equal(d.powerLevel, 0);
-  run(d, 3, false, true);
+  run(d, 2, false, true);
   assert.ok(d.accel < mild);
   assert.ok(d.joltRisk);
   assert.equal(d.score, 110);
@@ -120,7 +141,7 @@ test('releasing a brake resets its force and lets passengers avoid a jolt', () =
   const d = new Drive(makeRoute(1));
   serve(d);
   run(d, 13, true);
-  run(d, 4, false, true);
+  run(d, 3, false, true);
   const strong = d.accel;
   run(d, .2);
   assert.equal(d.traction, 'Coast');

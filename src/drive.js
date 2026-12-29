@@ -4,9 +4,10 @@ export const SIGNAL_HOLD = 3;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 export const feet = m => `${Math.round(Math.abs(m) * 3.28084)} ft`;
 const POWER_SECONDS = 4, BRAKE_SECONDS = 6;
-const DRAG = .038, BRAKE_FORCE = 2.1, BRAKE_RATE = BRAKE_FORCE / BRAKE_SECONDS;
-export const JOLT_LEVEL = .8;
-const JOLT_SPEED = 2, RELEASE_CUE = .6;
+const COAST_SPEED = 15 / MPH, DRAG = 1 / MPH;
+const BRAKE_FORCE = 2.8, BRAKE_RATE = BRAKE_FORCE / BRAKE_SECONDS;
+export const JOLT_LEVEL = .6;
+const JOLT_SPEED = 2, RELEASE_CUE = .4;
 const HEADWAY = 120, DWELL = 10, FIRST_ARRIVAL = 15;
 const TERMINAL_SPEED = 25 / MPH;
 
@@ -22,6 +23,10 @@ function opposingTimetable({ stops, legs }) {
     if (leg) arrival += DWELL + leg.length / speed + speed;
   }
   return calls;
+}
+
+function coastSpeed(v, seconds) {
+  return v > COAST_SPEED ? Math.max(COAST_SPEED, v - DRAG * seconds) : v;
 }
 
 function risksJolt(v, level, goal = 0) {
@@ -43,8 +48,9 @@ function brakeDistance(v, level, goal = 0, gentle = false) {
     distance += v * t - force * t * t / 2 - BRAKE_RATE * t ** 3 / 6;
     v -= force * t + BRAKE_RATE * t * t / 2;
     if (!release) return distance + Math.max(0, v * v - goal * goal) / (2 * (DRAG + BRAKE_FORCE));
-    distance += .45 * v;
-    v -= .45 * DRAG;
+    const coast = coastSpeed(v, .45);
+    distance += .45 * (v + coast) / 2;
+    v = coast;
     level = 0;
   }
   return distance;
@@ -231,7 +237,7 @@ export class Drive {
 
   coast() {
     this.powerLevel = this.brakeLevel = 0;
-    this.accel = this.stopped ? 0 : -DRAG;
+    this.accel = this.v > COAST_SPEED ? -DRAG : 0;
   }
 
   signal(dt) {
@@ -301,10 +307,10 @@ export class Drive {
     } else {
       this.coast();
     }
-    const v0 = this.v;
-    this.v = clamp(v0 + this.accel * dt, 0, 59 / MPH);
+    const v0 = this.v, coasting = !this.powerLevel && !this.brakeLevel;
+    this.v = coasting ? coastSpeed(v0, dt) : clamp(v0 + this.accel * dt, 0, 59 / MPH);
     if (this.stopped) this.coast();
-    if (this.v === 59 / MPH) this.accel = 0;
+    if (this.v === 59 / MPH || coasting && this.v === COAST_SPEED) this.accel = 0;
     this.s += .5 * (v0 + this.v) * dt;
     this.signal(dt);
     if (this.state !== 'driving') return;
@@ -362,7 +368,7 @@ export class Drive {
         return ['Brake to 25 mph', 'caution'];
       if (untilLimit < brakeToLimit + this.v * 2.4) return ['Coast · 25 mph ahead', 'caution'];
     }
-    if (this.accel < -.4 && margin > 10 && this.target < 120) return ['Ease off brake', 'normal'];
+    if (this.brakeLevel && margin > 10 && this.target < 120) return ['Ease off brake', 'normal'];
     if (margin < this.v * 2.1) return ['Coast · prepare to brake', 'caution'];
     if (!this.red && this.target < 180 && this.mph > 22) return ['Coast toward platform', 'normal'];
     if (this.red && this.junction) {
