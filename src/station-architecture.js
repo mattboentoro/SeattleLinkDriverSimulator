@@ -8,6 +8,7 @@ import { trailBridge, streetEntry } from './overpasses.js';
 import { starLakePassage } from './extension-stations.js';
 import { northgateHall } from './northgate.js';
 import { pinehurstStation } from './pinehurst.js';
+import { technologyShelter } from './technology.js';
 
 const silver = 0xb7c4ca, steel = 0x394d58, white = 0xeeefe9, concrete = 0xb8b9b4;
 
@@ -35,13 +36,12 @@ const platforms = {
   'Spring District': ['blade',0xd1dbda,0x46616c],
   BelRed: ['lattice',0x9baf51,0x768838],
   'Overlake Village': ['blade',0x46565d,0xb6cb39],
-  'Redmond Technology': ['gable',0xb5c3cd,0x526e7f],
+  'Redmond Technology': ['skylight',white,silver],
   'Marymoor Village': ['wing',0x8d9b7d,0xbc683f],
   'Downtown Redmond': ['fold',0x5d9dba,0xb36e47,[-21,24]]
 };
 
 function roofSpans(stop, profile) {
-  if (stop.ramp) return [[2,36]];
   if (stop.name === 'Mercer Island') return [[-11.75,11.75]];
   if (stop.name === 'Judkins Park') return [[-35,-9],[-8,14]];
   if (stop.name === 'Spring District') return [[-39,-26],[19,39]];
@@ -134,7 +134,7 @@ function shelter(frame,h,x,stop,profile,fascia,start,end) {
   const b = new Parts(stationCover(frame),paintedSteel,true), panes = b.layer(stationGlass);
   const middle = (start+end)/2, length = end-start, side = Math.sign(x);
   const cable = profile === 'cable', glazed = ['arc','blade','lattice','wing'].includes(profile);
-  const bays = Math.max(2,Math.round(length/(stop.ramp ? 7 : 6))), step = length/bays;
+  const bays = Math.max(2,Math.round(length/6)), step = length/bays;
   const z = i => start+i*step, outer = x+1.37*side;
   const gable = profile==='gable';
   const ridge = gable ? 5.42 : profile === 'fold' ? 4.96 : profile === 'arc' ? 4.79 : 4.36;
@@ -183,9 +183,8 @@ function shelter(frame,h,x,stop,profile,fascia,start,end) {
     const v = z(i);
     // Carry island screens on a column rather than a bay behind it.
     // Cantilever the end bays to leave the platform approaches clear.
-    const signBay = (!side || cable) && !stop.ramp && Math.abs(v)>24;
-    const support = stop.ramp && Math.abs(v-16)<1 ? 16 :
-      !side && Math.abs(v)>4 && Math.abs(v)<7 ? Math.sign(v)*4 :
+    const signBay = (!side || cable) && Math.abs(v)>24;
+    const support = !side && Math.abs(v)>4 && Math.abs(v)<7 ? Math.sign(v)*4 :
       signBay && !gable && Math.abs(v)>32 ? Math.sign(v)*32 : v;
     const cantilever = signBay && i!==0 && i!==bays;
     if (cable && !cantilever) {
@@ -346,7 +345,8 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   if (profile === 'glassHall') northgateHall(frame,h);
   for (const x of sides ? [-6.935,6.935] : [0]) {
     const dir = Math.sign(x), outside = x+dir*1.12;
-    if (profile !== 'hall' && profile !== 'glassHall' && profile !== 'pinehurst') {
+    if (profile === 'skylight') technologyShelter(frame,h);
+    else if (profile !== 'hall' && profile !== 'glassHall' && profile !== 'pinehurst') {
       for (const [a,c] of roofSpans(stop,profile)) shelter(frame,h,x,stop,profile,fascia,a,c);
     }
     const seats = stop.ramp ? [10.7,26] : stop.name==='Judkins Park' ? [-11,11] :

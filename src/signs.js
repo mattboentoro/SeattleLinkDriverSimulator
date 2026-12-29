@@ -2,6 +2,7 @@ import * as T from 'three';
 import { PI, TAU, group, panel, place, point, random, texture, yaw } from './gfx.js';
 import { HEADWAY } from './drive.js';
 import { paintedSteel } from './surfaces.js';
+import { displayCase } from './transit-display.js';
 import { platformDestinations } from './routes.js';
 import { GUIDEWAY, MID } from './roads.js';
 
@@ -21,31 +22,36 @@ function board(paint, width = 1152, height = 240) {
   return new T.MeshBasicMaterial({ map });
 }
 
-function codeWidth(services, h) {
+export function lineBadge(c, line, x, y, r, baseline = 0) {
+  c.fillStyle = colors[line];
+  c.beginPath();
+  c.arc(x, y, r, 0, TAU);
+  c.fill();
+  c.fillStyle = white;
+  c.textAlign = 'center';
+  c.fillText(line, x, y + baseline);
+}
+
+export function codeWidth(services, h) {
   return h * (1.18 + .94 * services.length);
 }
 
-function codePill(c, services, number, x, y, h) {
+export function codePill(c, services, number, x, y, h, light = false) {
   const width = codeWidth(services, h);
   c.save();
   c.beginPath();
   c.roundRect(x, y - h / 2, width, h, h / 2);
-  c.fillStyle = ink;
+  c.fillStyle = light ? '#d3e4f6' : ink;
   c.fill();
-  c.strokeStyle = white;
+  c.strokeStyle = light ? ink : white;
   c.lineWidth = .042 * h;
   c.stroke();
   c.textAlign = 'center';
   c.font = `bold ${h * .688}px ${sans}`;
   for (const [i, line] of services.entries()) {
-    const cx = x + (.51 + .94 * i) * h;
-    c.fillStyle = colors[line];
-    c.beginPath();
-    c.arc(cx, y, h * .431, 0, TAU);
-    c.fill();
-    c.fillStyle = white;
-    c.fillText(line, cx, y + .014 * h);
+    lineBadge(c, line, x + (.51 + .94 * i) * h, y, h * .431, .014 * h);
   }
+  c.fillStyle = light ? ink : white;
   c.fillText(number, x + width - .601 * h, y + .016 * h);
   c.restore();
 }
@@ -148,27 +154,19 @@ export function nameBoard(stop) {
 function arrivalBoard(stop, route, opposite) {
   const index = route.stops.indexOf(stop);
   const destination = platformDestinations(stop, route.reverse !== opposite).find(row => row.line === route.line);
-  const rows = [55, 153], black = '#05080d';
+  const rows = [55, 153], black = '#10151b';
   const material = board((c, w, h) => {
     c.fillStyle = black;
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#1c2530';
-    c.fillRect(12, h / 2 - 1, w - 24, 2);
     for (const y of rows) {
-      c.fillStyle = colors[route.line];
-      c.beginPath();
-      c.arc(51, y, 35, 0, TAU);
-      c.fill();
-      c.fillStyle = white;
-      c.textAlign = 'center';
       c.font = `bold 50px ${sans}`;
-      c.fillText(route.line, 51, y);
+      lineBadge(c, route.line, 51, y, 35);
       c.textAlign = 'left';
       c.font = `600 52px ${sans}`;
       c.fillText(destination.name, 99, y, 435);
     }
   }, 768, 208);
-  const c = material.map.image.getContext('2d');
+  const canvas = material.map.image, c = canvas.getContext('2d');
   c.textAlign = 'right';
   c.font = `bold 52px ${sans}`;
   const minutes = seconds => `${Math.ceil(seconds / 60)} min`;
@@ -181,10 +179,10 @@ function arrivalBoard(stop, route, opposite) {
     if (last === first && following === second) return;
     last = first;
     following = second;
+    c.fillStyle = black;
+    c.fillRect(559, 0, canvas.width - 559, canvas.height);
+    c.fillStyle = white;
     for (const [i, y] of rows.entries()) {
-      c.fillStyle = black;
-      c.fillRect(559, y - 44, 209, 88);
-      c.fillStyle = white;
       c.fillText(i ? second : first, 752, y, 178);
     }
     material.map.needsUpdate = true;
@@ -368,15 +366,17 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
         canopy.cyl(...point(s, hook, (mount + top) / 2), .033, mount - top, steel);
         casework.box(...point(s, hook, top + .042), .163, .092, .21, steel, 0, yaw(s));
         if (facing && k !== facing) continue;
-        if (monitor) casework.box(...point(s - k * .115, x, y), width + .1, height + .072, .112, 0x0c1117, k * tilt, yaw(s));
         const opposite = shared ? k < 0 : i === 1;
         const material = monitor ? screens[Number(opposite)].material :
           direction(k < 0 && shared ? !north : north, k > 0 || shared ? -side : side);
         const face = panel(frame, material, 0, 0, (monitor ? .178 : .092) * k, width, height, k > 0 ? 0 : PI, tilt);
-        if (monitor) face.name = 'Arrival monitor';
+        if (monitor) {
+          face.name = 'Arrival monitor';
+          displayCase(casework, face, frame);
+        }
       }
     };
-    // Redmond Technology has an access ramp instead of a central canopy.
+    // Hang Redmond Technology's main screen beyond the foot of the ramp.
     hang(stop.ramp ? clearHalf(16) : -28, true);
     const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 :
       stop.name === 'Stadium' || stop.name === 'SODO' ? 8.5 : 10;

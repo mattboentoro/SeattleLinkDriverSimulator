@@ -190,6 +190,12 @@ export function panel(parent, material, x, y, z, w, h, ry = 0, rx = 0, rz = 0) {
   return p;
 }
 
+export function roundedOutline(w, h, r) {
+  return new T.Shape().moveTo(r-w,h).lineTo(w-r,h).quadraticCurveTo(w,h,w,h-r)
+    .lineTo(w,r-h).quadraticCurveTo(w,-h,w-r,-h).lineTo(r-w,-h).quadraticCurveTo(-w,-h,-w,r-h)
+    .lineTo(-w,h-r).quadraticCurveTo(-w,h,r-w,h);
+}
+
 export function print(text, fg = '#ffffff', bg = '#132b42', width = 640, height = 112) {
   const map = texture(width, height, (ctx, w, h) => {
     ctx.fillStyle = bg;

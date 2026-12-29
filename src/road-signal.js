@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { keep } from './gfx.js';
+import { keep, roundedOutline } from './gfx.js';
 import { reflective } from './daylight.js';
 import { bezel, hood, leds } from './rail-signal.js';
 
@@ -20,17 +20,11 @@ function paint(geometry,color) {
   return geometry;
 }
 
-function outline(w,h,r) {
-  return new T.Shape().moveTo(r-w,h).lineTo(w-r,h).quadraticCurveTo(w,h,w,h-r)
-    .lineTo(w,r-h).quadraticCurveTo(w,-h,w-r,-h).lineTo(r-w,-h).quadraticCurveTo(-w,-h,-w,r-h)
-    .lineTo(-w,h-r).quadraticCurveTo(-w,h,r-w,h);
-}
-
 // Cut the wind slots through the sheet so they show sky or the street
 // behind it. The reflective border stays yellow even under a viaduct.
 function backplate() {
-  const rim = outline(.34,.8,.052), plate = outline(.307,.767,.024);
-  rim.holes.push(outline(.307,.767,.024));
+  const rim = roundedOutline(.34,.8,.052), plate = roundedOutline(.307,.767,.024);
+  rim.holes.push(roundedOutline(.307,.767,.024));
   const slot = (x,y,w,h) => plate.holes.push(new T.Path().moveTo(x,y).lineTo(x+w,y)
     .lineTo(x+w,y+h).lineTo(x,y+h).closePath());
   for (const k of [-1,1]) {

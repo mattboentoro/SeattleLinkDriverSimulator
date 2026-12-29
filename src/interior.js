@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ZONE } from './drive.js';
 import { doorCenters } from './carbody.js';
 import { PI, Parts, group, keep, ledText, panel, print, random, texture, unlit } from './gfx.js';
+import { codePill, codeWidth, lineBadge } from './signs.js';
+import { displayCase } from './transit-display.js';
 
 const cream = 0xede8dd, gray = 0x969a99, rubber = 0x1b2024;
 const steel = keep(new T.MeshPhongMaterial({
@@ -228,51 +229,75 @@ function stopLabel(name) {
 }
 
 function stopScreen(c, route, next, side, open) {
-  const w = c.canvas.width, h = c.canvas.height;
-  c.fillStyle = '#f1f8ff';
+  const { width:w, height:h } = c.canvas, left = side ? 210 : 0;
+  const connection = route.stops[next].services.find(line => line !== route.line);
+  c.fillStyle = '#0b111c';
   c.fillRect(0,0,w,h);
-  // Leave the next stop in the larger ring, even when the train is
-  // reversed or the remaining stops no longer fill a whole screen.
-  const first = Math.max(0, Math.min(next-1, route.stops.length-4));
-  const spacing = w*.19;
-  c.textAlign = 'center';
   c.textBaseline = 'middle';
-  for (let i = 0; i < 4; i++) {
+  c.font = 'bold 30px Inter,Arial';
+  lineBadge(c,route.line,left+28,23,19);
+  c.textAlign = 'left';
+  c.font = '600 34px Inter,Arial';
+  c.fillText(`Line to ${stopLabel(route.destination)}`,left+55,24,w-left-(connection ? 345 : 70));
+  if (connection) {
+    c.textAlign = 'right';
+    c.fillText('Connect to',w-58,24);
+    c.font = 'bold 30px Inter,Arial';
+    lineBadge(c,connection,w-28,23,19);
+  }
+
+  // The green exit tile takes the previous stop's place on approach.
+  // Keep the route in travel order, including at both terminals.
+  const count = side ? 2 : 3, spacing = (w-left)/count;
+  const first = Math.max(0, Math.min(next-(side ? 0 : 1), route.stops.length-count));
+  const backlight = c.createLinearGradient(0,46,0,h);
+  backlight.addColorStop(0,'#adc8eb');
+  backlight.addColorStop(.6,'#c9dcf4');
+  backlight.addColorStop(1,'#bbcfe9');
+  c.fillStyle = backlight;
+  c.fillRect(left,46,w-left,h-46);
+  c.fillStyle = route.line === 1 ? '#00a354' : '#0877d1';
+  c.fillRect(left,78,w-left,22);
+  c.textAlign = 'center';
+  for (let i = 0; i < count; i++) {
     const index = first+i, stop = route.stops[index];
-    const x = (i+.5)*spacing;
-    const past = index < next, current = index === next;
-    c.fillStyle = past ? '#bbd1db' : route.bright;
-    c.fillRect(x-spacing/2,53,spacing,13);
-    c.beginPath();
-    c.arc(x,59,current ? 32 : 24,0,2*PI);
-    c.fillStyle = current ? route.color : '#ffffff';
-    c.fill();
-    c.strokeStyle = past ? '#c4d1d9' : current ? route.color : '#536779';
-    c.lineWidth = current ? 9 : 6;
-    c.stroke();
-    if (current) {
-      c.fillStyle = '#ffffff';
-      c.font = 'bold 42px Arial';
-      c.fillText(route.line,x,61);
-    }
-    const name = stopLabel(stop.name);
-    const split = name.length > 11 ? name.indexOf(' ', Math.floor(name.length*.32)) : -1;
-    c.fillStyle = past ? '#8297a9' : '#142c43';
-    c.font = `${current ? 'bold' : 'normal'} 36px Arial`;
-    if (split < 0) c.fillText(name,x,151,spacing-12);
+    const x = left+(i+.5)*spacing, current = index === next, size = current ? 72 : 56;
+    codePill(c,stop.services,stop.code,x-codeWidth(stop.services,size)/2,89,size,true);
+    const name = stopLabel(stop.name), weight = current ? 750 : 500;
+    c.fillStyle = '#0b1827';
+    c.font = `${weight} ${current ? 53 : 44}px Inter,Arial`;
+    const split = c.measureText(name).width > spacing*1.22 ? name.indexOf(' ',Math.floor(name.length*.32)) : -1;
+    if (split < 0) c.fillText(name,x,163,spacing-26);
     else {
-      c.fillText(name.slice(0,split),x,130,spacing-12);
-      c.fillText(name.slice(split+1),x,171,spacing-12);
+      c.font = `${weight} 38px Inter,Arial`;
+      c.fillText(name.slice(0,split),x,148,spacing-20);
+      c.fillText(name.slice(split+1),x,186,spacing-20);
+    }
+    if (index < next) {
+      c.fillStyle = '#c4d7edaa';
+      c.fillRect(x-spacing/2,46,spacing,h-46);
+    }
+    if (current && next > 0) {
+      c.save();
+      c.translate(x-spacing*.37,89);
+      c.fillStyle = '#def6ff';
+      c.fill(new Path2D('M-13 -8H-7L-1 0L-7 8H-13L-7 0Z M-3 -8H3L9 0L3 8H-3L3 0Z'));
+      c.restore();
     }
   }
-  c.fillStyle = '#d9e3ec';
-  c.fillRect(w*.76,0,w*.24,h);
   if (side) {
-    c.fillStyle = open ? '#086648' : '#213d5b';
-    c.font = 'bold 36px Arial';
-    c.fillText(open ? 'Doors open' : 'Exit',w*.88,74,w*.225);
-    c.font = 'bold 42px Arial';
-    c.fillText(side < 0 ? 'Left' : 'Right',w*.88,134);
+    c.fillStyle = '#007856';
+    c.fillRect(0,0,left,h);
+    c.fillStyle = '#f4fbff';
+    c.font = `bold ${open ? 33 : 58}px Inter,Arial`;
+    c.fillText(open ? 'Doors open' : 'EXIT',left/2,47,left-24);
+    c.font = 'bold 35px Inter,Arial';
+    c.fillText(side < 0 ? 'Left' : 'Right',left/2,181);
+    c.save();
+    c.translate(left/2,114);
+    c.scale(side,1);
+    c.fill(new Path2D('M-54 -11H12L-6 -34H22L56 0L22 34H-6L12 11H-54Z'));
+    c.restore();
   }
 }
 
@@ -280,16 +305,19 @@ export class PassengerInfo {
   constructor(route) {
     this.route = route;
     this.station = print('WELCOME ABOARD', '#ffca64', '#101312', 768, 112);
-    this.lcd = new T.MeshBasicMaterial({ map: texture(1152,216,c => stopScreen(c,route,0,0,false)) });
+    this.lcd = {};
     this.indicators = {};
-    for (const k of [-1,1]) this.indicators[k] = new T.MeshBasicMaterial({ color: 0x8c97a3 });
+    for (const k of [-1,1]) {
+      this.lcd[k] = new T.MeshBasicMaterial({ map: texture(1152,216,c => stopScreen(c,route,0,0,false)) });
+      this.indicators[k] = new T.MeshBasicMaterial({ color: 0x8c97a3 });
+    }
   }
   update(d) {
-    const side = d.distance <= 100 && d.distance >= -ZONE ? d.stop.side : 0;
+    const side = d.approachCalled && d.state === 'driving' ? d.stop.side : 0;
     const open = d.doors === 'boarding' || d.doors === 'ready';
     const imminent = d.platform || (d.distance > 0 && d.distance < 17);
     for (const k of [-1,1]) {
-      const active = side === k && imminent;
+      const active = d.stop.side === k && imminent;
       const blink = Math.sin(d.time * 7) > -.45;
       this.indicators[k].color.set(!active ? 0x8996a3 : open ? 0x4cfbb1 : blink ? 0x479fff : 0x2756af);
     }
@@ -304,9 +332,11 @@ export class PassengerInfo {
     this.next = d.next;
     this.side = side;
     this.open = open;
-    const map = this.lcd.map;
-    stopScreen(map.image.getContext('2d'),this.route,d.next,side,open);
-    map.needsUpdate = true;
+    for (const k of [-1,1]) {
+      const map = this.lcd[k].map;
+      stopScreen(map.image.getContext('2d'),this.route,d.next,side*k,open);
+      map.needsUpdate = true;
+    }
   }
 }
 
@@ -323,7 +353,16 @@ export function passengerCabin(body, route, info) {
   // E-Suite retrofit: a double-sided route LCD and a dome camera.
   const overhead = 9.588;
   b.add(rounded,0,2.52,overhead,1.03,.384,.143,0x11151c);
-  for (const k of [-1,1]) panel(root,info.lcd,0,2.52,overhead+.073*k,.946,.183,k > 0 ? 0 : PI);
+  b.box(0,2.715,overhead,.98,.038,.12,0x23282d);
+  for (const k of [-1,1]) {
+    for (const y of [2.39,2.65]) {
+      b.box(0,y,overhead+.071*k,.999,.018,.013,0x292e33);
+      b.box(0,y+.009,overhead+.078*k,.995,.003,.004,0x54585b);
+    }
+    const face = panel(root,info.lcd[k],0,2.52,overhead+.073*k,.946,.183,k > 0 ? 0 : PI);
+    face.name = `Route LCD:${k}`;
+    displayCase(b,face);
+  }
   b.cyl(0,2.324,overhead,.074,.041,0x12181b);
   b.ball(0,2.298,overhead,.052,.052,.052,0x1c2932);
   light.box(-.439,2.358,overhead+.073,.018,.012,.005,0x69dfab);

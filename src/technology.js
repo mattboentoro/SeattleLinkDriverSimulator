@@ -2,7 +2,8 @@ import * as T from 'three';
 import { PI, Parts, faces, groundPoint, group, mix, point, random, stairs, yaw } from './gfx.js';
 import { MID, STREET_Y, roadCenter, trail520 } from './roads.js';
 import { fir, shrub, tree, verge } from './vegetation.js';
-import { bridge, glazing, surfaceFinish } from './surfaces.js';
+import { bridge, glazing, paintedSteel, stationGlass, surfaceFinish } from './surfaces.js';
+import { columnHardware, downspout, stripLight } from './station-details.js';
 import { asphalt } from './pavement.js';
 import { bridgeCover, roadHalfWidth, roadNetwork, stationCover, trackCoordinates } from './district-roads.js';
 import { Buildings } from './scenery.js';
@@ -14,6 +15,69 @@ const CROSSING = 9124, SKEW = Math.atan(.52), DECK = 9.05, EDGE = 6.8;
 const OPENING = -16, HALF_RAMP = 1.68, WEST_APRON = 6;
 const white = 0xe9eeeb, silver = 0x9dabb1, concrete = 0xb6b9b8;
 const lift = ([x, y, z], h) => [x, y + h, z];
+
+export function technologyShelter(frame, h) {
+  const b = new Parts(stationCover(frame), paintedSteel, true), glass = b.layer(stationGlass);
+  const center = 16, half = 21, length = 2 * half, sill = h + 4.79;
+  // The two deep, rounded gutters taper up to thin tips over the train doors.
+  const section = new T.Shape();
+  section.moveTo(.55, 4.37);
+  section.quadraticCurveTo(.55, 4.2, .7, 4.235);
+  section.lineTo(1.34, 4.39);
+  section.quadraticCurveTo(2.12, 4.57, 2.68, 4.95);
+  section.lineTo(2.68, 4.99);
+  section.lineTo(2.29, 4.99);
+  section.lineTo(.69, 4.76);
+  section.quadraticCurveTo(.55, 4.74, .55, 4.62);
+  section.closePath();
+  const wing = new T.ExtrudeGeometry(section, { depth: length, bevelEnabled: false, curveSegments: 5 });
+  wing.translate(0, 0, -half);
+
+  // Each half of the skylight rolls from flat to a pitched end, with
+  // the high edge against the garage at NE 40th and the freeway at the ramp.
+  const ridge = (k, i) => {
+    const a = i * PI / (3 * half);
+    return [-k * .8 * Math.cos(a), sill + .8 * Math.sin(a), center + k * i];
+  };
+  b.box(0, sill, center, 1.6, .12, .074, white);
+  for (const k of [-1, 1]) {
+    b.add(wing, 0, h, center, 1, 1, 1, white, 0, k < 0 ? PI : 0);
+    b.box(k * .55, h + 4.48, center, .018, .025, length - .12, 0x53616a);
+    b.box(k * .8, sill, center, .13, .09, length, silver);
+    b.box(k * 2.29, h + 4.99, center, .043, .046, length, silver);
+    stripLight(b, k * 1.9, h + 4.49, center, length - .3);
+    const anchor = k * 1.21;
+    b.box(anchor, h + 5.02, center, .018, .018, length - 1.5, silver);
+    for (let z = center - half + .75; z < center + half; z += 1.5) {
+      b.cyl(anchor, h + 4.92, z, .039, .21, silver);
+      b.box(anchor, h + 4.84, z, .15, .036, .14, 0x768991);
+    }
+    for (let z = center - half + .5; z < center + half; z += .5) {
+      b.beam([k * .84, h + 4.78, z], [k * 2.29, h + 4.99, z], .026, .033, silver);
+      b.beam([k * .95, h + 4.295, z], [k * 1.77, h + 4.5, z], .043, .032, silver);
+    }
+    for (let i = 1; i <= half; i++) {
+      const peak = ridge(k, i), pane = ridge(k, i - .5);
+      glass.beam([k * .8, sill, pane[2]], pane, 1, .038, 0x8fc6d3);
+      b.beam([-k * .8, sill, pane[2]], pane, 1, .056, 0xc9d6dc);
+      for (const side of [-1, 1]) b.beam([side * .8, sill, peak[2]], peak, .074, .12, white);
+      b.beam(ridge(k, i - 1), peak, .076, .082, silver);
+    }
+  }
+
+  // Cantilever over the bottom of the ramp. The other portal frames
+  // line up with the hanging cases instead of crossing their sightlines.
+  for (const z of [1, 7, 16, 26, 36]) {
+    b.box(0, h + 4.07, z, 1.52, .22, .19, silver);
+    for (const k of [-1, 1]) {
+      const x = k * .68;
+      b.box(x, h + 2.4, z, .154, 3.76, .144, white);
+      columnHardware(b, x, h + .523, z, h + 4.02);
+      if (z === 1) downspout(b, x, h + .523, z - .16, h + 4.27);
+    }
+  }
+  b.finish();
+}
 
 export function belowTechnologyBridge(route, s, offset, radius) {
   if (route.line !== 2 || Math.abs(route.geo.outbound(s) - CROSSING) > 155) return false;

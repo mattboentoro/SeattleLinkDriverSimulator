@@ -21,9 +21,11 @@ the last platform marks the end of your run.
 On both lines, a Link train arrives on the opposite track every two
 minutes of simulation time. The first arrival at your starting station
 is about 15 seconds into the run. Trains stop and open their platform-side
-doors in both passenger service and training. The black platform monitors
-show the next two arrivals for the selected line. Times are estimates based
-on the simulation, not live transit data. Pausing freezes the countdowns.
+doors in both passenger service and training. Each platform monitor shows
+the next two arrivals on a single backlit screen behind reflective glass.
+Times are estimates based on the simulation, not live transit data.
+Pausing freezes the countdowns. The yellow-hooded ORCA tap readers are
+station scenery; no fare or payment is required.
 
 Exploring the stations
 In Orbit (4), zoom out and drag around the train to follow a bridge to
@@ -68,12 +70,14 @@ for Town Square Park and the performing arts center. The Commons is across
 S 320th Street.
 
 Redmond
-The Redmond Technology garage sits over the bus lanes. Follow 156th Avenue
-NE and SR 520 north toward the Sammamish River. At Marymoor Village the
-train passes through the solar-topped garage, alongside the bus bays.
-Orbit cuts away the garage when it blocks the train. Follow the street
-around the end of the bays to NE 70th and 176th. At Downtown Redmond,
-166th crosses under the station between Cleveland Street and Town Center.
+The Redmond Technology garage sits over the bus lanes. On the island,
+a glass skylight twists between two white canopy wings above the train
+doors. Follow 156th Avenue NE and SR 520 north toward the Sammamish River.
+At Marymoor Village the train passes through the solar-topped garage,
+alongside the bus bays. Orbit cuts away the garage when it blocks the
+train. Follow the street around the end of the bays to NE 70th and 176th.
+At Downtown Redmond, 166th crosses under the station between Cleveland
+Street and Town Center.
 
 Underground stations
 Use Cab or Passenger for the ceilings and Orbit for a cutaway. Look for
@@ -192,11 +196,13 @@ adapted to the shortened driving distances. Use the trackside signals
 and speed limits, not the road signs, to drive the train.
 
 Passenger view
-Press 3 to look down the aisle. The near four-stop display shows the
-current or next stop and the exit side on approach. Blue door lights turn
-green on the boarding side when the doors are open. A smaller amber
-display above the far cab door repeats the station name. Drag to look
-around the car, including the wheelchair-access decal on the right.
+Press 3 to look down the aisle. The overhead LCD highlights the current
+or next stop, with station numbers and connecting lines. The green EXIT
+arrow appears with the "Now arriving" announcement, even with sound off.
+It points to the platform doors from either side of the screen. Blue door
+lights turn green on the boarding side when the doors are open. A smaller
+amber display above the far cab door repeats the station name. Drag to
+look around the car, including the wheelchair-access decal on the right.
 
 Training mode
 Turn on Training mode before starting to drive an empty train. Hold Power
@@ -502,10 +508,11 @@ buildings use generalized OpenStreetMap footprints and estimated heights.
 The playable alignment has wider tracks and tighter curves than the map,
 so some setbacks and ramp lengths differ. Google satellite and Street View
 were references only; no Google imagery is bundled or fetched. Mount Rainier
-follows its bearing from the route. During a drive, separate layers of
-Cascade peaks and wooded foothills follow the eastern horizon. The crests
-are illustrative, with exaggerated relief and approximate geographic anchors
-including Three Fingers, Mount Index, Mount Si and Tiger Mountain.
+follows its bearing from the route, with its height above the horizon
+scaled by distance. During a drive, separate layers of Cascade peaks and
+wooded foothills follow the eastern horizon. The crests are illustrative,
+with exaggerated relief and approximate geographic anchors including
+Three Fingers, Mount Index, Mount Si and Tiger Mountain.
 https://www.mlb.com/mariners/ballpark/tours/faqs
 https://www.lumenfield.com/plan-your-visit/parking-transportation
 https://www.openstreetmap.org/#map=16/47.5925/-122.3318
@@ -577,6 +584,8 @@ SR 520 and the tracks diagonally before Redmond Technology. Its connecting
 walkway descends to the middle of the island platform. Google Street View
 and project photographs were visual references, not game assets or textures.
 https://www.hntb.com/designer/transformative-pathway/
+https://commons.wikimedia.org/wiki/File:Redmond_Technology_Station_-_Overpass_View,_April_2024_01.jpg
+https://info.myorca.com/orca-tap-to-pay-press-kit/
 https://www.redmond.gov/1151/Light-Rail-Extension
 https://aiawa.org/portfolio/john-lewis-memorial-bridge/
 https://www.shorelinewa.gov/government/departments/public-works/transportation/transportation-planning/trail-along-the-rail

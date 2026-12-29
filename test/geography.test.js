@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
-import { Drive } from '../src/drive.js';
+import { Drive, SIGNAL_HOLD } from '../src/drive.js';
 import { airportAt, basemap, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
   northRamps, roadCenter, roadSurface, STREET_Y, trail520 } from '../src/roads.js';
@@ -41,12 +41,14 @@ const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol H
 
 // Record painted labels, but raycast the real sign and support geometry.
 function signCanvas(t) {
-  const ctx = { fillRect(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){},
+  const gradient = () => ({ addColorStop(){} });
+  const ctx = { fillRect(){}, strokeRect(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){}, setLineDash(){},
     moveTo(){}, lineTo(){}, arc(){}, closePath(){}, fill(){}, translate(){}, scale(){}, rotate(){}, save(){}, restore(){},
-    measureText: () => ({ width: 120 }), createLinearGradient: () => ({ addColorStop(){} }) };
+    measureText: () => ({ width: 120 }), createLinearGradient: gradient, createRadialGradient: gradient };
   globalThis.document = { createElement() {
-    const labels = [], c = { ...ctx, fillText(value) { labels.push(String(value)); } };
-    return { labels, getContext: () => c };
+    const canvas = { labels: [], getContext: () => c };
+    const c = { ...ctx, canvas, fillText(value) { canvas.labels.push(String(value)); } };
+    return canvas;
   } };
   globalThis.Path2D = class {};
   t.after(() => { delete globalThis.document; delete globalThis.Path2D; });
@@ -1020,6 +1022,44 @@ function platformSigns(root, route, stop) {
   return { ...signs, roof };
 }
 
+test('passenger LCDs wait for the arrival announcement and point to the same doors from either face', async t => {
+  signCanvas(t);
+  const { PassengerInfo } = await import('../src/interior.js');
+  const route = makeRoute(2), info = new PassengerInfo(route);
+  const drive = new Drive(route, route.stops.findIndex(st => st.name === 'Capitol Hill'));
+  const front = info.lcd[1].map.image.labels, back = info.lcd[-1].map.image.labels;
+  function refresh() {
+    front.length = back.length = 0;
+    drive.tick(1 / 60);
+    info.update(drive);
+  }
+  refresh();
+  assert.ok(!drive.events.some(e => e.type === 'arrive'));
+  assert.ok(!front.includes('Left'), 'A run starting on an island has not approached it');
+  drive.completeStop(true);
+  drive.s = drive.leg.stopAt;
+  drive.tick(SIGNAL_HOLD);
+  drive.s = drive.stop.s - 100;
+  refresh();
+  assert.ok(drive.events.some(e => e.type === 'next'));
+  assert.ok(front.includes('Capitol Hill') && front.includes('Westlake') && front.includes('Symphony'));
+  assert.ok(front.includes('Connect to') && !front.includes('EXIT'));
+  drive.s++;
+  refresh();
+  assert.ok(drive.events.some(e => e.type === 'arrive' && e.text === 'Westlake'));
+  assert.ok(front.includes('EXIT') && front.includes('Right') && back.includes('Left'));
+  drive.s = drive.stop.s;
+  drive.toggleDoors();
+  drive.tick(1.1);
+  refresh();
+  assert.ok(front.includes('Doors open') && front.includes('Right'));
+  drive.tick(10);
+  drive.toggleDoors();
+  drive.tick(1.6);
+  refresh();
+  assert.ok(front.includes('Symphony') && !front.includes('Right') && !back.includes('Left'));
+});
+
 test('each platform has a live two-sided monitor on the former exit hanger, not a centered nameboard', t => {
   signCanvas(t);
   for (const line of [1, 2]) for (const reverse of [false, true]) {
@@ -1131,6 +1171,33 @@ test('the cab sees the right-hand station names and the island information board
           return -p.x * dir + MID > 1.9 && ahead > 4 && ahead < 12;
         });
         visible(sign, delta);
+      }
+    }
+    dispose(root);
+  }
+});
+
+test('ORCA readers leave room to tap from either side of a platform entrance', t => {
+  signCanvas(t);
+  const ray = new Raycaster(), matrix = new Matrix4();
+  for (const [line, station] of [[1,'Columbia City'],[2,'Wilburton'],[2,'Judkins Park'],[2,'Redmond Technology']]) {
+    const route = makeRoute(line), stop = route.stops.find(st => st.name === station);
+    const root = new Group(), frame = stationFrame(root, route, stop);
+    platformEquipment(frame, stop, route.height(stop.s) - STREET_Y);
+    const readers = frame.children.find(o => o.material?.map?.image.labels?.includes('ORCA'));
+    assert.ok(readers, station);
+    if (station === 'Wilburton') bellevuePlatform(root, route, stop, new MeshBasicMaterial());
+    else stationArchitecture(frame, route, stop, new MeshBasicMaterial());
+    root.updateMatrixWorld(true);
+    for (let i = 0; i < readers.count; i++) {
+      readers.getMatrixAt(i, matrix);
+      matrix.premultiply(readers.matrixWorld);
+      const direction = new Vector3().setFromMatrixColumn(matrix, 2);
+      for (const y of [-.064, .056]) {
+        const target = new Vector3(0, y, 0).applyMatrix4(matrix);
+        ray.set(target.addScaledVector(direction, .7), direction.clone().negate());
+        const [hit] = ray.intersectObject(root);
+        assert.ok(hit?.object === readers && hit.instanceId === i, `${station} reader ${i} obstructed`);
       }
     }
     dispose(root);
@@ -1551,6 +1618,32 @@ test('the East Link bend clears I-5 without terrain hiding the lanes in either d
         assert.ok(hit && Math.abs(hit.point.y - (STREET_Y + .115)) < .001, `Obstructed lane ${lane} at ${offset}`);
       }
     }
+    dispose(root);
+  }
+});
+
+test('the Redmond Technology skylight twists between the white wings clear of the wires and ramp', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), stop = route.stops.find(st => st.ramp);
+    const root = new Group(), frame = stationFrame(root, route, stop);
+    stationArchitecture(frame, route, stop);
+    root.updateMatrixWorld(true);
+    const roof = (z, x) => {
+      const { foot, direction } = stop.ramp;
+      ray.ray.origin.set(...route.geo.track.point(foot + direction*z, MID - direction*x, 7));
+      return ray.intersectObject(root)[0];
+    };
+    for (const z of [-4.5, 15.5, 36.5]) {
+      assert.ok(roof(z, 0)?.object.material.transparent, `Missing glazing at ${z}`);
+      for (const k of [-1, 1]) {
+        assert.equal(roof(z, k * MID), undefined);
+        const tip = roof(z, k * 2.53);
+        assert.ok(tip && tip.point.y > 4.1 && tip.point.y < 5.3, `Door cover at ${z}`);
+      }
+    }
+    const pitch = z => roof(z, .29).point.y - roof(z, -.29).point.y;
+    assert.ok(pitch(-4.5) > .2 && pitch(36.5) < -.2 && Math.abs(pitch(15.5)) < .02);
     dispose(root);
   }
 });

@@ -419,6 +419,7 @@ export class Train {
           const physical = rear ? -side : side;
           const indicators = body.getObjectByName(`door-indicators:${side}`);
           for (const lamp of indicators.children) lamp.material = this.info.indicators[physical];
+          body.getObjectByName(`Route LCD:${side}`).material = this.info.lcd[physical];
           for (const dir of [-1, 1]) {
             leaves.push({ obj: body.getObjectByName(`leaf${side}:${dir}`), dir, side: physical });
           }

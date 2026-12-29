@@ -1,9 +1,11 @@
-import { Color } from 'three';
-import { PI, Parts, keep, panel, print, unlit } from './gfx.js';
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PI, TAU, Parts, keep, panel, print, roundedOutline, texture, unlit } from './gfx.js';
+import { reflective } from './daylight.js';
 import { paintedSteel, railSteel, stationGlass } from './surfaces.js';
 
 const graphite = 0x293943, silver = 0xb4bec1, steel = 0x62717a;
-const diffuser = new Color(0xfff5db).multiplyScalar(2.4);
+const diffuser = new T.Color(0xfff5db).multiplyScalar(2.4);
 
 export function stripLight(b,x,y,z,length) {
   b.box(x,y+.047,z,.162,.115,length,graphite);
@@ -49,16 +51,104 @@ export function bench(base,x,floor,z,side=Math.sign(x)) {
   }
 }
 
-function validator(b,x,floor,z) {
-  b.box(x,floor+.041,z,.34,.084,.34,steel);
-  b.box(x,floor+.56,z,.178,1.06,.174,graphite);
-  b.box(x,floor+1.19,z,.307,.48,.24,0xf7be35);
-  b.box(x,floor+1.43,z,.316,.065,.251,graphite);
+const yellow = 0xffb612;
+const enamel = keep(new T.MeshPhongMaterial({ emissive:0x734500, specular:0x696150, shininess:42 }));
+const readerPost = keep(new T.LatheGeometry([
+  [.158,0],[.158,.043],[.15,.056],[.094,.066],[.064,.087],[.048,.115],[.048,1.23],[0,1.23]
+].map(([r,y]) => new T.Vector2(r,y)),20));
+const readerBody = keep(new T.ExtrudeGeometry(roundedOutline(.103,.157,.026), {
+  depth:.052, bevelSize:.008, bevelThickness:.008, bevelSegments:2, curveSegments:5
+}).translate(0,0,-.026));
+const readerGlass = keep(new T.PlaneGeometry(.206,.314));
+
+// The yellow rain hood wraps the LCD, but sweeps back above the tap target.
+function readerHood() {
+  const rim = new T.Shape().moveTo(-.12,-.008).quadraticCurveTo(-.148,.016,-.148,.157)
+    .quadraticCurveTo(-.148,.202,-.103,.202).lineTo(.103,.202)
+    .quadraticCurveTo(.148,.202,.148,.157).quadraticCurveTo(.148,.016,.12,-.008)
+    .lineTo(.11,-.008).quadraticCurveTo(.138,.016,.138,.157)
+    .quadraticCurveTo(.138,.192,.103,.192).lineTo(-.103,.192)
+    .quadraticCurveTo(-.138,.192,-.138,.157).quadraticCurveTo(-.138,.016,-.11,-.008).closePath();
+  const hood = new T.ExtrudeGeometry(rim,{depth:.124,bevelEnabled:false,curveSegments:7}).translate(0,0,-.014);
+  const p = hood.attributes.position;
+  for (let i=0; i<p.count; i++) if (p.getZ(i)>0) p.setZ(i,.11-.096*((.202-p.getY(i))/.21)**3);
+  hood.computeVertexNormals();
+  const back = new T.ExtrudeGeometry(roundedOutline(.142,.098,.041),{depth:.01,bevelEnabled:false})
+    .translate(0,.099,-.02);
+  return mergeGeometries([hood,back]);
+}
+const hood = keep(readerHood());
+
+function readerFace() {
+  const map = keep(texture(384,576,c => {
+    function rect(x,y,w,h,r,color) {
+      c.beginPath(); c.roundRect(x,y,w,h,r); c.fillStyle = color; c.fill();
+    }
+    function label(text,x,y,size,color='#f4ffff') {
+      c.textAlign = 'center';
+      c.font = `bold ${size}px Inter,Arial,sans-serif`;
+      c.fillStyle = color;
+      c.fillText(text,x,y);
+    }
+    const glass = c.createLinearGradient(58,140,267,545);
+    glass.addColorStop(0,'#101316'); glass.addColorStop(.57,'#353e43'); glass.addColorStop(1,'#181b1f');
+    rect(0,0,384,576,44,'#232629');
+    rect(13,16,358,544,31,glass);
+    rect(187,26,10,10,5,'#90969b');
+    const lcd = c.createLinearGradient(40,74,318,256);
+    lcd.addColorStop(0,'#374147'); lcd.addColorStop(1,'#0a1014');
+    rect(37,69,310,193,10,lcd);
+    label('Feb 23, 2026',77,81,8);
+    label('ORCA',192,81,7);
+    label('10:52 am',311,81,8);
+    c.fillStyle = '#63dace';
+    c.fill(new Path2D('M139 127 Q168 101 212 107 Q218 107 214 91 Q231 104 244 127 Q199 101 139 127'));
+    c.strokeStyle = '#f4ffff';
+    c.lineCap = 'round';
+    c.lineWidth = 7;
+    c.stroke(new Path2D('M165 142 A11 11 0 1 1 143 142 A11 11 0 1 1 165 142 M173 153 V142 Q173 126 187 133 M211 134 A11 11 0 1 0 211 150 M241 142 A11 11 0 1 0 219 142 A11 11 0 1 0 241 142 V153'));
+    label('VISA',126,184,19);
+    for (const [x,color] of [[167,'#ff484e'],[181,'#ffb337']]) {
+      c.beginPath(); c.arc(x,177,11,0,TAU); c.fillStyle = color; c.fill();
+    }
+    rect(199,165,28,24,2,'#3199cb');
+    label('AMEX',213,180,8);
+    rect(233,165,42,24,2,'#fff8ed');
+    label('DISCOVER',254,180,7,'#222524');
+    label('G Pay   Apple Pay   Samsung Pay',192,208,11);
+    c.fillStyle = '#ffdd39';
+    c.fill(new Path2D('M165 221 H219 L192 249 Z'));
+    rect(148,354,88,88,44,'#050607');
+    rect(151,357,82,82,41,'#30353a');
+    c.strokeStyle = '#f1f6f6';
+    c.lineWidth = 2;
+    c.stroke(new Path2D('M217 395 A27 19 0 1 0 211 411 M205 400 L207 391 L223 396 L231 409 M216 412 L206 403 L210 401 L217 404'));
+    c.lineWidth = 3;
+    for (let i=0; i<4; i++) {
+      c.beginPath(); c.arc(172,398,6+5*i,-.57,.57); c.stroke();
+    }
+    label('init',319,548,21,'#a5dc71');
+  }));
+  return keep(reflective(new T.MeshPhongMaterial({
+    map, alphaTest:.5, color:0x77818b, emissiveMap:map, emissive:0xffffff, emissiveIntensity:.78,
+    specular:0x46505b, shininess:76
+  }),.066));
+}
+
+let orca;
+function validator(base,x,floor,z) {
+  const b = base.layer(railSteel);
+  b.layer(enamel).add(readerPost,x,floor,z,1,1,1,yellow);
+  b.box(x,floor+1.15,z,.128,.166,.155,0x25282c);
+  orca ??= readerFace();
   for (const k of [-1,1]) {
-    b.box(x,floor+1.207,z+k*.124,.257,.357,.035,0x17202b);
-    b.layer(unlit).box(x,floor+1.29,z+k*.146,.2,.081,.012,0x9de7da);
-    b.cyl(x,floor+1.13,z+k*.147,.078,.017,0x2587a1,PI/2);
-    b.cyl(x,floor+1.13,z+k*.16,.054,.01,0xc7e3de,PI/2);
+    b.cyl(x+k*.125,floor+.056,z,.012,.015,steel);
+    b.transform = new T.Matrix4().makeRotationX(-k*.3).setPosition(x,floor+1.15,z+k*.086);
+    const yaw = k>0 ? 0 : PI;
+    b.add(readerBody,0,0,0,1,1,1,0x17191e,0,yaw);
+    b.layer(enamel).add(hood,0,0,0,1,1,1,yellow,0,yaw);
+    b.layer(orca).add(readerGlass,0,0,k*.037,1,1,1,0xffffff,0,yaw);
+    b.transform = null;
   }
 }
 
@@ -108,7 +198,10 @@ export function platformEquipment(frame,stop,h) {
     stop.name==='Mercer Island' ? 34 :
     stop.ramp || stop.name==='Rainier Beach' ? 24 : island ? 22.8 :
     stop.name==='Spring District' ? 23.4 : stop.name==='SODO' ? 27.8 : 30.4;
-  const reader = stop.underground ? 20.9 : stop.ramp ? 37.6 : stop.name==='Angle Lake' ? 34.5 : 36.4;
+  // Leave tapping room on both sides of each post, clear of the end
+  // lights at 37 m and beyond the Wilburton canopy columns at 36 m.
+  const reader = stop.underground ? 20.9 : stop.ramp || stop.name==='Wilburton' ? 37.6 :
+    stop.name==='Angle Lake' ? 34.5 : stop.area==='street' ? 36 : 36.4;
   for (const k of island && !beacon ? [0] : [-1,1]) {
     const x = k*(beacon ? .68 : 8.07);
     for (const end of ends) {

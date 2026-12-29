@@ -216,7 +216,7 @@ export class View {
     this.ranges.position.set(-east, 0, -south).multiplyScalar(this.ranges.scale.x);
     this.mountain.rotation.y = Math.atan2(mx, mz);
     const scale = 43000 / Math.hypot(mx, mz);
-    this.mountain.scale.set(scale * .83, scale * .67, 1);
+    this.mountain.scale.set(scale * .83, scale, 1);
     this.train.dashboard.visible = this.mode === 0;
     this.train.move(s, d.slide, d.stop.side);
     this.train.info.update(d);

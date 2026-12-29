@@ -98,7 +98,7 @@ export class Drive {
     this.holdTime = 0;
     this.clearTime = null;
     this.red = !!this.leg?.hazard;
-    this.approachCalled = this.next === this.origin;
+    this.approachCalled = false;
     this.departureCalled = false;
   }
 
@@ -342,7 +342,7 @@ export class Drive {
       this.departureCalled = true;
       this.emit('next', this.stop.name);
     }
-    if (!this.approachCalled && this.distance < 100) {
+    if (this.leg && !this.approachCalled && this.distance < 100) {
       this.approachCalled = true;
       this.emit('arrive', this.stop.name);
     }
