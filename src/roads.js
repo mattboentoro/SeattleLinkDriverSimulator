@@ -13,6 +13,7 @@ export const WATER_Y = -3.355;
 export const BLOCK_Y = STREET_Y - .31;
 export const BANK_Y = BLOCK_Y + .14;
 export const MID = OTHER / 2, INNER = 7.5 - MID;
+export const GUIDEWAY = { width: 11.65, railInset: .16 };
 export const RAINIER_AVE = 5255;
 // South garage, 112th Ave SE and north garage, in outbound platform meters.
 export const SOUTH_BELLEVUE = { center:6595, entries:[[31,-42],[39.25,-8],[29,54]], end:6700 };

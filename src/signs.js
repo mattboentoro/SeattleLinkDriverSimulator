@@ -1,7 +1,9 @@
 import * as T from 'three';
-import { PI, TAU, group, panel, place, point, texture, yaw } from './gfx.js';
+import { PI, TAU, group, panel, place, point, random, texture, yaw } from './gfx.js';
+import { HEADWAY } from './drive.js';
+import { paintedSteel } from './surfaces.js';
 import { platformDestinations } from './routes.js';
-import { MID } from './roads.js';
+import { GUIDEWAY, MID } from './roads.js';
 
 const ink = '#101f30', white = '#fafdff';
 const colors = { 1: '#2fa84c', 2: '#0098d5' };
@@ -48,34 +50,146 @@ function codePill(c, services, number, x, y, h) {
   c.restore();
 }
 
+// The original Westlake inscription has wide, flared serifs. Trace the
+// photographed letterforms once rather than depending on a device font.
+export function westlakePlaque() {
+  const map = texture(1344, 832, c => {
+    c.scale(4, 4);
+    c.translate(0, 80);
+    const stone = c.createLinearGradient(0, 0, 65, 128);
+    stone.addColorStop(0, '#493437');
+    stone.addColorStop(.6, '#311f24');
+    stone.addColorStop(1, '#41292c');
+    c.fillStyle = stone;
+    c.fillRect(0, 0, 336, 128);
+    const grain = random(50);
+    for (let i = 0; i < 5400; i++) {
+      c.fillStyle = i % 2 ? '#eadab51a' : '#180d123b';
+      c.fillRect(grain() * 336, grain() * 128, .86, .65);
+    }
+    for (const x of [15, 321]) for (const y of [14, 114]) {
+      c.save();
+      c.translate(x, y);
+      c.fillStyle = '#4c4745';
+      c.fillRect(-14, -13, 28, 26);
+      for (const color of ['#f3ead6', '#918b83', '#57514e', '#bfb7a6']) {
+        c.fillStyle = color;
+        c.fill(new Path2D('M0 0L-12 0L0 -12Z'));
+        c.rotate(PI / 2);
+      }
+      c.restore();
+    }
+    c.fillStyle = '#e1d6bf';
+    c.fill(new Path2D(`M40 44H55V45Q50 45 51 49L57 77L71 44H76L88 77L96 49Q97 45 91 45V44H104V45Q101 45 100 50L89 86H83L71 54L57 86H52L44 49Q43 45 40 45Z
+      M154 61L153 67Q150 61 145 61C137 61 136 68 144 70L149 72C163 76 153 91 133 85V79Q137 85 143 84C152 84 151 78 144 76L139 75C125 71 136 54 154 61Z
+      M162 50L169 47V61H179L177 64H169V79Q169 85 176 83L174 86Q162 89 162 80V64H158L162 60Z
+      M180 43L190 40V81Q190 85 194 85V86H179V85Q184 85 184 81L183 46Q183 44 180 44Z
+      M198 63Q205 58 213 59Q223 59 223 68V80Q223 85 227 84V86H217L216 82C207 91 196 86 197 78Q198 71 216 69Q216 55 198 66Z
+      M216 71Q204 72 204 78Q205 87 216 80Z
+      M233 43L243 40V70L254 59H261L248 69L260 81Q263 84 267 84V86H256L243 73V82Q243 85 247 85V86H232V85Q237 85 237 81L236 46Q236 44 233 44Z`), 'evenodd');
+    const e = new Path2D('M108 72C108 83 117 86 127 82L124 86C108 90 99 82 100 72C101 55 128 53 128 69L123 72ZM108 70H121C121 57 109 58 108 70Z');
+    c.fill(e, 'evenodd');
+    c.save();
+    c.translate(168, 0);
+    c.fill(e, 'evenodd');
+    c.restore();
+    // Blue crown medallion above the stone tablet.
+    c.translate(168, -40);
+    for (const [r, color] of [[40, '#100f1b'], [35, '#e2e0d1'], [34, '#15174b']]) {
+      c.beginPath();
+      c.arc(0, 0, r, 0, TAU);
+      c.fillStyle = color;
+      c.fill();
+    }
+    c.strokeStyle = '#f3f2e8';
+    c.lineWidth = 1.4;
+    c.stroke(new Path2D('M-23 8Q0 -1 23 8Q0 4 -23 8ZM-24 9L-28 -2Q-21 5 -16 0Q-8 3 -4 -3L0 -12L4 -3Q8 3 16 0Q21 5 28 -2L24 9M-18 3Q0 -4 18 3M0 -16L3 -12L0 -8L-3 -12Z'));
+    for (const k of [-1, 1]) for (const x of [8, 17, 27]) {
+      c.beginPath();
+      c.arc(k * x, x === 8 ? -5 : -3, 2.4, 0, TAU);
+      c.stroke();
+    }
+  });
+  return new T.MeshBasicMaterial({ map, alphaTest: .5 });
+}
+
 export function nameBoard(stop) {
   const name = stop.name.replace('Tukwila International Boulevard', "Tukwila Int'l Blvd")
     .replace('International District/Chinatown', "Int'l District / Chinatown").replace('SeaTac/Airport', 'SeaTac / Airport');
   return board((c, w, h) => {
-    const historic = stop.name === 'Westlake';
     const size = stop.services.length === 2 ? 115 : 126;
     const width = codeWidth(stop.services, size);
     const left = width + 69;
-    if (historic) {
-      c.fillStyle = '#55392d';
-      c.fillRect(0, 0, w, h);
-      c.strokeStyle = '#d8c0a3';
-      c.lineWidth = 6;
-      c.strokeRect(10, 10, w - 20, h - 20);
-      c.fillStyle = '#fff1d8';
-    }
     codePill(c, stop.services, stop.code, 32, h / 2, size);
     const avail = w - left - 34;
-    c.font = historic ? '126px Georgia,serif' : `600 ${name.length <= 12 ? 125 : 100}px ${sans}`;
+    c.font = `600 ${name.length <= 12 ? 125 : 100}px ${sans}`;
     const cut = name.includes(' / ') ? name.indexOf(' / ') + 2 : name.indexOf(' ', Math.floor(name.length * .38));
     if (cut > 0 && c.measureText(name).width > avail * 1.42) {
       c.font = `600 91px ${sans}`;
       c.fillText(name.slice(0, cut), left + avail / 2, 65, avail);
       c.fillText(name.slice(cut + 1), left + avail / 2, 166, avail);
-    } else {
-      c.fillText(name, left + avail / 2, h * .49, avail);
+    } else c.fillText(name, left + avail / 2, h * .49, avail);
+    // The enamel wears at the folded edges, not through the lettering.
+    const rng = random(stop.code);
+    c.fillStyle = '#ffffff36';
+    c.fillRect(0,0,w,4);
+    for (let i=0; i<96; i++) c.fillRect(rng()*w,rng()*6,1+rng()*11,1+rng()*3);
+    c.fillStyle = '#050c16a6';
+    c.fillRect(0,h-5,w,5);
+    for (const x of [17,w-17]) for (const y of [18,h-18]) {
+      c.beginPath();
+      c.arc(x,y,4,0,TAU);
+      c.fillStyle = '#a5a7a3';
+      c.fill();
     }
   });
+}
+
+function arrivalBoard(stop, route, opposite) {
+  const index = route.stops.indexOf(stop);
+  const destination = platformDestinations(stop, route.reverse !== opposite).find(row => row.line === route.line);
+  const rows = [55, 153], black = '#05080d';
+  const material = board((c, w, h) => {
+    c.fillStyle = black;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1c2530';
+    c.fillRect(12, h / 2 - 1, w - 24, 2);
+    for (const y of rows) {
+      c.fillStyle = colors[route.line];
+      c.beginPath();
+      c.arc(51, y, 35, 0, TAU);
+      c.fill();
+      c.fillStyle = white;
+      c.textAlign = 'center';
+      c.font = `bold 50px ${sans}`;
+      c.fillText(route.line, 51, y);
+      c.textAlign = 'left';
+      c.font = `600 52px ${sans}`;
+      c.fillText(destination.name, 99, y, 435);
+    }
+  }, 768, 208);
+  const c = material.map.image.getContext('2d');
+  c.textAlign = 'right';
+  c.font = `bold 52px ${sans}`;
+  const minutes = seconds => `${Math.ceil(seconds / 60)} min`;
+  let last, following;
+  function update(d) {
+    const seconds = d.platformArrival(index, opposite);
+    const first = !opposite && d.training && index === d.next ? 'Training' :
+      seconds === 0 ? 'Now' : seconds < 12 ? 'Arriving' : minutes(seconds);
+    const second = minutes(seconds + HEADWAY);
+    if (last === first && following === second) return;
+    last = first;
+    following = second;
+    for (const [i, y] of rows.entries()) {
+      c.fillStyle = black;
+      c.fillRect(559, y - 44, 209, 88);
+      c.fillStyle = white;
+      c.fillText(i ? second : first, 752, y, 178);
+    }
+    material.map.needsUpdate = true;
+  }
+  return { material, update };
 }
 
 function arrow(c, x, y, side) {
@@ -123,18 +237,6 @@ function directionBoard(stop, north, arrowSide) {
   });
 }
 
-function exitBoard() {
-  return board((c, w, h) => {
-    c.fillStyle = '#008753';
-    c.fillRect(189, 0, w - 378, h);
-    c.fillStyle = white;
-    c.font = `bold 118px ${sans}`;
-    c.fillText('EXIT', w / 2, h / 2, 261);
-    arrow(c, 90, h / 2, -1);
-    arrow(c, w - 90, h / 2, 1);
-  }, 672, 172);
-}
-
 function twoCarMarker() {
   const map = texture(156, 156, c => {
     c.fillStyle = '#ff9b27';
@@ -164,8 +266,34 @@ export function entranceIcon() {
   }, 212, 212);
 }
 
-export function stationSigns(root, roof, base, canopy, stop, route, platforms, customStation) {
-  const name = nameBoard(stop), exit = exitBoard();
+function edgeName(root, base, name, s, post, floor, bracket = 0) {
+  const center = post + bracket, steel = 0x52616c;
+  const width = floor < 0 ? 5.1 : 4, height = width / 5;
+  const y = floor + 2.5, bottom = y - height / 2;
+  const frame = place(group(root), s, center, y);
+  base.box(...point(s, center, y), .15, height + .05, width + .07, steel, 0, yaw(s));
+  for (const k of [-1, 1]) {
+    const at = s + k * width * .36;
+    base.box(...point(at, post, floor + .047), .246, .096, .27, steel, 0, yaw(s));
+    base.box(...point(at, post, (bottom + floor) / 2), .095, bottom - floor, .095, steel, 0, yaw(s));
+    base.box(...point(at, (post + center) / 2, bottom), Math.abs(bracket) + .15, .103, .122, steel, 0, yaw(s));
+    panel(frame, name, k * .082, 0, 0, width, height, k * PI / 2).name = 'Platform name';
+  }
+}
+
+// Underside at the hanging rails, measured above the running rail.
+const signCeilings = {
+  Northgate: 8.2, Pinehurst: 4.57, 'Mount Baker': 7.65, 'Columbia City': 5.02,
+  Othello: 5.02, 'Rainier Beach': 5.02, 'Tukwila International Boulevard': 8.57,
+  'SeaTac/Airport': 4.88, 'Angle Lake': 4.35, 'Judkins Park': 4.36,
+  'South Bellevue': 4.66, 'East Main': 4.32, 'Bellevue Downtown': 4.94,
+  Wilburton: 4.86, 'Redmond Technology': 4.36, 'Downtown Redmond': 4.66
+};
+
+export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
+  const name = nameBoard(stop), judkins = stop.name === 'Judkins Park', beacon = stop.name === 'Beacon Hill';
+  const screens = [arrivalBoard(stop, route, false), arrivalBoard(stop, route, true)];
+  const casework = canopy.layer(paintedSteel);
   const directions = new Map();
   const steel = 0x89969f;
   function direction(north, arrowSide) {
@@ -188,43 +316,74 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms, c
       for (const x of [-1.35, 1.35]) canopy.cyl(...point(s, MID + x, 4.4), .034, .96, steel);
     }
   }
+  const island = stop.side < 0, mercer = stop.name === 'Mercer Island';
   const clearHalf = distance => stop.ramp.foot - stop.s + stop.ramp.direction * distance;
-  for (const [i, x] of platforms.entries()) {
-    const side = Math.sign(x);
-    const island = stop.side === -1;
-    const north = i === 0 ? route.reverse : !route.reverse;
-    // Platform identification stays on its own posts in the exterior
-    // cutaway views, where the canopy and its hanging signs are hidden.
-    for (const offset of stop.underground ? [-46,-2] : [island ? -56 : -48, 8]) {
-      const s = stop.s + offset, y = 3.26;
-      const frame = place(group(root), s, x, y);
-      base.box(...point(s, x + side * .87, 1.94), .164, 2.84, .18, steel, 0, yaw(s));
-      base.box(...point(s, x, y), 3.78, .846, .337, steel, 0, yaw(s));
-      for (const k of [-1, 1]) panel(frame, name, 0, 0, .173 * k, 3.73, .79, k === 1 ? 0 : PI);
+  // On these islands the boarding edge is on the left. Mount the names
+  // on the driver's right instead, on the viaduct curb or the campus verge.
+  if (stop.code === 40 || stop.code === 41 || stop.ramp) {
+    const post = stop.ramp ? 3.58 : MID + GUIDEWAY.width / 2 - GUIDEWAY.railInset;
+    for (const offset of [-54, -38, -10, 6]) {
+      edgeName(root, base, name, stop.s + offset, post, stop.ramp ? -.31 : -.015);
     }
-    for (const offset of stop.ramp ? [11, 21].map(clearHalf) : stop.underground ? [-39,-24,-9] : [-43, -22, -4]) {
-      const s = stop.s + offset, edge = island ? x : x + side * 1.72;
-      const frame = place(group(root), s, edge, 2.87);
-      for (const k of [-1, 1]) base.box(...point(s + 1.58 * k, edge, 1.69), .081, 2.34, .091, steel, 0, yaw(s));
-      base.box(...point(s, edge, 2.87), .135, .852, 4.32, steel, 0, yaw(s));
-      for (const k of [-1, 1]) panel(frame, name, k * .074, 0, 0, 4.26, .804, k * PI / 2);
+  } else if (!stop.underground && !judkins && !mercer) {
+    const span = island || stop.name === 'Mount Baker' ? 30 : 20;
+    const labels = stop.code === 42 ? [-24] : [-24 - span, -22, -24 + span];
+    for (const [i, x] of platforms.entries()) {
+      // Stay inside the tactile strip and bring the sign forward of the shelter posts.
+      const right = i ? -1 : 1;
+      for (const offset of labels) edgeName(root, base, name, stop.s + offset, x + right * 1.32, .523, island ? 0 : -right * .37);
     }
-    const hanging = stop.ramp ? [6, 16, 26].map(clearHalf) : [-37, -28, -13];
-    for (const [index, offset] of hanging.entries()) {
-      const s = stop.s + offset, isExit = index === 1;
-      const width = isExit ? 2.24 : 3.72, height = isExit ? .57 : .81;
-      const frame = place(group(roof), s, x, 3.35);
-      canopy.box(...point(s, x, 3.35), width + .065, height + .065, .174, steel, 0, yaw(s));
-      const drop = stop.underground ? .92 : customStation ? (stop.code === 63 ? 4.5 : stop.area === 'eastMain' ? .58 : 1.48) : .81;
-      for (const k of [-1, 1]) canopy.cyl(...point(s, x + k * width * .33, 3.625 + drop / 2), .034, drop, steel);
-      panel(frame, isExit ? exit : direction(north, -side), 0, 0, .092, width, height);
-      panel(frame, isExit ? exit : direction(island ? !north : north, island ? -side : side),
-        0, 0, -.092, width, height, PI);
+  }
+
+  // Beacon Hill's island is divided by a full-height wall. Give each cavern
+  // its own screens, as on a pair of side platforms.
+  const hanging = beacon ? [MID + 1.2, MID - 1.2] : platforms;
+  for (const [i, x] of hanging.entries()) {
+    const shared = hanging.length === 1, north = i === 0 ? route.reverse : !route.reverse;
+    const side = beacon ? (i === 0 ? -1 : 1) : Math.sign(x);
+    const hang = (offset, monitor, ceiling = signCeilings[stop.name] ?? 4.53) => {
+      const s = stop.s + offset, y = monitor ? 3.12 : 3.35, frame = place(group(roof), s, x, y);
+      const width = beacon ? 1.42 : monitor ? 3 : 3.72;
+      const height = monitor ? width * 208 / 768 : beacon ? .43 : .81;
+      const top = y + height / 2 + .036, tilt = monitor ? PI / 30 : 0;
+      casework.box(...point(s, x, y), width + .1, height + .072, .174, monitor ? 0x0c1117 : steel, 0, yaw(s));
+      if (monitor) casework.box(...point(s, x, top), width + .12, .033, .456, 0x283039, 0, yaw(s));
+      for (const k of [-1, 1]) {
+        const hook = x + k * (beacon ? .42 : 1.04);
+        // The outer hanger under Spring District's stairs meets the sloping soffit.
+        const mount = stop.area === 'spring' && monitor ? (i && k < 0 ? 5.53 : 6.68) : ceiling;
+        canopy.cyl(...point(s, hook, (mount + top) / 2), .033, mount - top, steel);
+        casework.box(...point(s, hook, top + .042), .163, .092, .21, steel, 0, yaw(s));
+        if (monitor) casework.box(...point(s - k * .115, x, y), width + .1, height + .072, .112, 0x0c1117, k * tilt, yaw(s));
+        const opposite = shared ? k < 0 : i === 1;
+        const material = monitor ? screens[Number(opposite)].material :
+          direction(k < 0 && shared ? !north : north, k > 0 || shared ? -side : side);
+        const face = panel(frame, material, 0, 0, (monitor ? .178 : .092) * k, width, height, k > 0 ? 0 : PI, tilt);
+        if (monitor) face.name = 'Arrival monitor';
+      }
+    };
+    // At Redmond Technology all three hangers stay beyond the access ramp.
+    hang(stop.ramp ? clearHalf(16) : -28, true);
+    const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 :
+      stop.name === 'Stadium' || stop.name === 'SODO' ? 8.5 : 10;
+    const arrows = stop.ramp ? [7, 26].map(clearHalf) : stop.underground ? [-37, -13] : [-24 - bay, -24 + bay];
+    for (const offset of arrows) hang(offset, false);
+    if (stop.name === 'Lynnwood City Center') {
+      // The terminal also has an information board ahead of the stopped cab.
+      for (const offset of [-56, 8]) hang(offset, true);
+    }
+    if (judkins) {
+      // Between the Rainier lifts and under the 23rd Ave bridge, respectively.
+      const dir = route.reverse ? -1 : 1;
+      hang(-24 - dir * 29.5, true);
+      hang(-24 + dir * 37, true, 6.82);
     }
   }
   const end = stop.s + 5.5, edge = 1.82 * stop.side;
   base.box(...point(end, edge, 1.39), .068, 1.76, .068, steel, 0, yaw(end));
   const pole = place(group(root), end, edge, 2.19);
   panel(pole, twoCarMarker(), 0, 0, .042, .47, .47);
-  return name;
+  return { name, arrivals(d) {
+    for (const screen of screens) screen.update(d);
+  } };
 }

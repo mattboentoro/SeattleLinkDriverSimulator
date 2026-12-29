@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
+import { Drive } from '../src/drive.js';
 import { airportAt, basemap, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
   northRamps, roadCenter, roadSurface, STREET_Y, trail520 } from '../src/roads.js';
@@ -20,27 +21,35 @@ import { buildBusBase, busBases } from '../src/bus-bases.js';
 import { riverBend } from '../src/scenery.js';
 import { overheadRoads, roadBridge } from '../src/overpasses.js';
 import { stationArchitecture } from '../src/station-architecture.js';
+import { stationSigns } from '../src/signs.js';
+import { platformEquipment } from '../src/station-details.js';
 import { stationSite } from '../src/station-sites.js';
 import { buildExtensionRoad, extensionRoads } from '../src/extension-roads.js';
 import { shorelineTransit, transferGarage } from '../src/extension-stations.js';
 import { undergroundStation } from '../src/underground.js';
+import { tunnelRuns } from '../src/tunnel.js';
 import { leds, railSignal } from '../src/rail-signal.js';
 import { guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
 import { bus, busAtlas, crossingBus, vehicle } from '../src/vehicles.js';
 import { buildStadiumDistrict } from '../src/stadiums.js';
-import { junction } from '../src/junction.js';
+import { junction, stadiumTurnout } from '../src/junction.js';
 import { water } from '../src/water.js';
 import atlas from '../src/metro-atlas.json' with { type: 'json' };
 
 const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol Hill',
   'Westlake', 'Symphony', 'Pioneer Square', 'International District/Chinatown'];
 
-// Stub the painted textures, but raycast the real street geometry.
+// Record painted labels, but raycast the real sign and support geometry.
 function signCanvas(t) {
-  const ctx = { fillRect(){}, fillText(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){},
-    moveTo(){}, arc(){}, closePath(){}, fill(){}, createLinearGradient: () => ({ addColorStop(){} }) };
-  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
-  t.after(() => { delete globalThis.document; });
+  const ctx = { fillRect(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){},
+    moveTo(){}, lineTo(){}, arc(){}, closePath(){}, fill(){}, translate(){}, scale(){}, rotate(){}, save(){}, restore(){},
+    measureText: () => ({ width: 120 }), createLinearGradient: () => ({ addColorStop(){} }) };
+  globalThis.document = { createElement() {
+    const labels = [], c = { ...ctx, fillText(value) { labels.push(String(value)); } };
+    return { labels, getContext: () => c };
+  } };
+  globalThis.Path2D = class {};
+  t.after(() => { delete globalThis.document; delete globalThis.Path2D; });
 }
 
 test('the raked Link cab meets continuous painted headers without filling the sliding doorways', () => {
@@ -105,6 +114,30 @@ test('rail heads follow both track curves and grades through the joins between s
       }
       dispose(root);
     }
+  }
+});
+
+test('both Stadium tracks connect to the East Link flyover outside the Chinatown portal', t => {
+  signCanvas(t);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, .24);
+  for (const reverse of [false, true]) {
+    const route = makeRoute(1, reverse), root = new Group();
+    setTrack(route);
+    junction(root, route, buildStadiumDistrict(root, route));
+    root.updateMatrixWorld(true);
+    const { toe, rise } = stadiumTurnout(route);
+    const at = route.geo.outbound;
+    assert.notEqual(terrainAt(route, at(toe)).area, 'tunnel');
+    for (const side of [-1, 1]) for (const rail of [-.72, .72]) {
+      // Probe the running gauge at the toe and either side of the ramp seam.
+      for (const [marker, offset] of [[toe + .2, 3.45], [rise - .15, 9.21], [rise + .15, 9.21]]) {
+        const s = at(marker), x = MID + side * offset + rail;
+        ray.ray.origin.set(...route.geo.track.point(s, x, route.height(s) + .2));
+        const [hit] = ray.intersectObject(root);
+        assert.ok(hit && hit.distance < .21, `Missing ${reverse ? 'inbound' : 'outbound'} rail at ${marker}, ${x}`);
+      }
+    }
+    dispose(root);
   }
 });
 
@@ -240,6 +273,34 @@ test('highway guides stay over their own carriageway and face approaching traffi
         assert.ok((a-x)*Math.sin(headingY) + (b-z)*Math.cos(headingY) > 2);
       }
     }
+  }
+});
+
+test('the 148th Ave NE bridge clears both westbound SR 520 panels on the approach to BelRed', t => {
+  signCanvas(t);
+  const ray = new Raycaster();
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), root = new Group(), b = new Parts(root);
+    setTrack(route);
+    const crossing = intersections(route).find(j=>j.name==='148th Ave NE');
+    const guide = guideLocations(route).filter(g=>g.signs[0].direction==='WEST' && g.signs[1]?.lines[0]===crossing.name)
+      .sort((a,b)=>Math.abs(a.s-crossing.s)-Math.abs(b.s-crossing.s))[0];
+    localFeatures(b,route,crossing.s-1,crossing.s+1,[],[crossing]);
+    b.finish();
+    root.updateMatrixWorld(true);
+    const dir = reverse ? 1 : -1;
+    for (const lane of [0,1,2]) {
+      const s = guide.s-dir*35, road = expressway(route,s);
+      const x = MID+road.offset+dir*(road.median+1+LANE*(lane+.5));
+      const eye = new Vector3(...route.geo.track.point(s,x,STREET_Y-freewayDrop(route,s)+1.4));
+      for (const u of [-3,3]) {
+        const target = new Vector3(...guide.position).add(new Vector3(u*Math.cos(guide.headingY),6.85,-u*Math.sin(guide.headingY)));
+        ray.far = eye.distanceTo(target);
+        ray.set(eye,target.sub(eye).normalize());
+        assert.equal(ray.intersectObject(root).length,0,`Bridge blocks SR 520 lane ${lane+1}`);
+      }
+    }
+    dispose(root);
   }
 });
 
@@ -887,6 +948,39 @@ test('the Shoreline roof bus lane meets NE 185th and Marymoor trains clear the g
   }
 });
 
+test('bored and cut tunnels enclose both tracks across streamed joins without fouling the train', () => {
+  const ray = new Raycaster();
+  for (const [line, marker] of [[1, 3500], [2, 7120]]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse), root = new Group();
+    setTrack(route);
+    const edge = Math.floor(route.geo.outbound(marker) / 8) * 8;
+    for (const s of [edge - 8, edge]) {
+      const body = new Parts(root), top = new Parts(root), lights = new Parts(root);
+      const walls = { '-1': new Parts(root), '1': new Parts(root) };
+      tunnelRuns(route, [s], body, top, lights, walls);
+      for (const parts of [body, top, lights, ...Object.values(walls)]) parts.finish();
+    }
+    root.updateMatrixWorld(true);
+    const lining = root.getObjectsByProperty('name', 'Tunnel lining');
+    for (const x of [0, OTHER]) for (const s of [edge - 4, edge - .01, edge + .01, edge + 4]) {
+      const { point, yaw } = route.geo.track, h = route.height(s);
+      ray.ray.origin.set(...point(s, x, h + 2));
+      for (const k of [-1, 1]) {
+        ray.ray.direction.set(k * Math.cos(yaw(s)), 0, -k * Math.sin(yaw(s)));
+        const [wall] = ray.intersectObjects(lining);
+        assert.ok(wall && wall.distance > 2.8 && wall.distance < 3.1, `Open tunnel at ${s}`);
+      }
+      ray.ray.direction.set(0, 1, 0);
+      assert.ok(ray.intersectObjects(lining)[0]?.distance > 3.9, `Low or missing crown at ${s}`);
+      for (const dx of [-1.48, 0, 1.48]) {
+        ray.ray.origin.set(...point(s, x + dx, h + .15));
+        assert.ok(ray.intersectObject(root)[0]?.distance > 4.2, `Blocked tunnel at ${s}, ${x + dx}`);
+      }
+    }
+    dispose(root);
+  }
+});
+
 test('Chinatown roofs both platforms and admits daylight between the stair pavilions', () => {
   const ray = new Raycaster(new Vector3(),new Vector3(0,1,0),0,6);
   for (const line of [1,2]) for (const reverse of [false,true]) {
@@ -915,18 +1009,126 @@ test('Chinatown roofs both platforms and admits daylight between the stair pavil
   }
 });
 
-test('underground halls clear both tracks and the Westlake clock follows simulation time in either direction', () => {
+function platformSigns(root, route, stop) {
+  setTrack(route);
+  const roof = new Group(), base = new Parts(root), canopy = new Parts(roof);
+  root.add(roof);
+  const platforms = stop.side < 0 ? [MID] : [3.485, OTHER - 3.485];
+  const signs = stationSigns(root, roof, base, canopy, stop, route, platforms);
+  base.finish();
+  canopy.finish();
+  return signs;
+}
+
+test('each platform has a live two-sided monitor on the former exit hanger, not a centered nameboard', t => {
+  signCanvas(t);
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse);
+    for (const [i, stop] of route.stops.entries()) {
+      const root = new Group(), frame = stationFrame(root, route, stop);
+      const { name, arrivals } = platformSigns(root, route, stop);
+      const local = o => frame.worldToLocal(o.getWorldPosition(new Vector3()));
+      const at = stop.ramp ? 16 : reverse ? 4 : -4;
+      const screens = root.getObjectsByProperty('name', 'Arrival monitor').filter(o => Math.abs(local(o).z - at) < .25);
+      assert.equal(screens.length, stop.side > 0 || stop.name === 'Beacon Hill' ? 4 : 2, stop.name);
+      root.traverse(o => assert.ok(!o.material?.map?.image.labels?.includes('EXIT'), stop.name));
+      const names = root.getObjectsByProperty('material', name);
+      if (stop.underground) assert.equal(names.length, 0, `Freestanding name at ${stop.name}`);
+      for (const board of names) {
+        const x = local(board).x * (reverse ? 1 : -1);
+        if (['Lynnwood City Center', 'Mountlake Terrace', 'Redmond Technology'].includes(stop.name)) {
+          assert.ok(x + MID > 1.9, `${stop.name} sign must be to the right of the driver's track`);
+          continue;
+        }
+        const offset = stop.side < 0 ? x : Math.abs(x) - 6.935;
+        assert.ok(offset > .8 && offset < 1.5, `${stop.name} name is not at the right edge`);
+      }
+      const drive = new Drive(route, i);
+      arrivals(drive);
+      const times = face => face.material.map.image.labels.slice(-2);
+      const here = screens.filter(face => times(face)[0] === 'Now');
+      assert.equal(here.length, screens.length / 2, stop.name);
+      assert.deepEqual(times(here[0]), ['Now', '2 min']);
+      const opposite = screens.find(face => times(face)[0] === '1 min');
+      assert.ok(opposite, `Missing opposing service at ${stop.name}`);
+      drive.time = 15;
+      arrivals(drive);
+      assert.deepEqual(times(opposite), ['Now', '2 min']);
+      dispose(root);
+    }
+  }
+});
+
+test('the cab sees the right-hand station names and the island information boards in both directions', t => {
+  signCanvas(t);
+  const ray = new Raycaster();
+  for (const reverse of [false, true]) for (const station of ['Lynnwood City Center', 'Mountlake Terrace', 'Redmond Technology', 'Judkins Park']) {
+    const route = makeRoute(2, reverse), stop = route.stops.find(st => st.name === station);
+    const root = new Group(), frame = stationFrame(root, route, stop);
+    const { name } = platformSigns(root, route, stop);
+    stationArchitecture(frame, route, stop, name, new MeshBasicMaterial());
+    platformEquipment(frame, stop, route.height(stop.s) - STREET_Y);
+    if (stop.ramp) technologyBridge(root, route, stop.ramp);
+    if (station === 'Judkins Park') roadBridge(root, route, overheadRoads(route).find(o => o.name === '23rd Ave S'));
+    stationSite(frame, route, stop);
+    root.updateMatrixWorld(true);
+    const local = o => frame.worldToLocal(o.getWorldPosition(new Vector3()));
+    const visible = (face, delta) => {
+      assert.ok(face, `No ${station} sign at ${delta}`);
+      const eye = new Vector3(...route.geo.track.point(stop.s + delta - 1.759, 0, route.height(stop.s) + 2.071));
+      for (const u of [-.43, 0, .43]) for (const v of [-.25, .25]) {
+        const target = face.localToWorld(new Vector3(u, v, 0));
+        ray.far = eye.distanceTo(target) + .01;
+        ray.set(eye, target.sub(eye).normalize());
+        assert.ok(ray.intersectObject(root)[0]?.object === face, `${station} obstructed at ${delta}`);
+      }
+    };
+    const dir = reverse ? -1 : 1;
+    const screens = root.getObjectsByProperty('name', 'Arrival monitor').filter(face => face.rotation.y === 0);
+    if (station === 'Lynnwood City Center' || station === 'Judkins Park')
+      visible(screens.find(face => local(face).z * dir > 24), 0);
+    if (station === 'Judkins Park') {
+      const approach = screens.find(face => local(face).z * dir < -24);
+      assert.ok(approach.material.map.image.labels.includes(route.destination));
+      visible(approach, reverse ? -70 : -61);
+      const wall = root.getObjectsByProperty('material', name).find(face => local(face).x * dir < -8 && local(face).z * dir < -20);
+      visible(wall, -61);
+    } else {
+      const signs = root.getObjectsByProperty('name', 'Platform name').filter(face => face.rotation.y < 0);
+      for (const delta of stop.ramp ? [-17, 0] : [0]) {
+        const sign = signs.find(face => {
+          const p = local(face), ahead = p.z * dir - (24 + delta);
+          return -p.x * dir + MID > 1.9 && ahead > 4 && ahead < 12;
+        });
+        visible(sign, delta);
+      }
+    }
+    dispose(root);
+  }
+});
+
+test('underground halls clear both tracks and the Westlake clock follows simulation time in either direction', t => {
+  signCanvas(t);
   const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,5.59);
   for (const reverse of [false,true]) {
     const r = makeRoute(1,reverse);
     for (const stop of r.stops.filter(st=>st.underground)) {
-      const root = new Group(), update = undergroundStation(root,r,stop,new MeshBasicMaterial());
+      const root = new Group(), name = new MeshBasicMaterial(), update = undergroundStation(root,r,stop,name);
       root.updateMatrixWorld(true);
       for (let i=-40; i<=40; i+=2) for (const x of [0,OTHER]) {
         ray.ray.origin.set(...r.geo.track.point(stop.s-24+i,x,r.height(stop.s)+5.8));
         assert.equal(ray.intersectObject(root).length,0,`${stop.name} obstructs track at ${i}`);
       }
+      const labels = root.getObjectsByProperty('name', 'Station wall name');
+      if (stop.name==='Roosevelt') {
+        assert.ok(labels.length && labels.every(o=>o.position.z>0), 'Name hidden behind the relief');
+      }
+      if (stop.name==='University of Washington') assert.ok(labels.length > 0);
       if (stop.name==='Westlake') {
+        const plaques = root.getObjectsByProperty('name', 'Westlake plaque');
+        assert.equal(plaques.length, 2);
+        assert.ok(plaques.every(o=>o.position.z===0 && o.material!==name));
+        assert.ok(labels.length && labels.every(o=>o.material===name && o.position.z!==0));
         const clock = root.getObjectByName('Westlake clock');
         const hands = clock.children.filter(c=>c.isGroup);
         const angle = time => {

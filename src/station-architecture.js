@@ -1,21 +1,22 @@
-import { PI, Parts, glass, lit, panel, stairs } from './gfx.js';
+import { PI, Parts, lit, panel, stairs, unlit } from './gfx.js';
 import { bridgeCover, stationCover } from './district-roads.js';
 import { SOUTH_BELLEVUE, STREET_Y, stationCrossings } from './roads.js';
 import { tree, shrub } from './vegetation.js';
-import { bridge, glazing, masonry, railSteel } from './surfaces.js';
+import { bridge, glazing, masonry, paintedSteel, stationGlass } from './surfaces.js';
+import { bench, columnHardware, downspout, stripLight } from './station-details.js';
 import { trailBridge, streetEntry } from './overpasses.js';
 import { starLakePassage } from './extension-stations.js';
 import { northgateHall } from './northgate.js';
 import { pinehurstStation } from './pinehurst.js';
 
-const silver = 0xb7c4ca, steel = 0x394d58, white = 0xeeefe9, amber = 0xe7a532, concrete = 0xb8b9b4;
+const silver = 0xb7c4ca, steel = 0x394d58, white = 0xeeefe9, concrete = 0xb8b9b4;
 
 // Roof profile, fascia, vertical circulation and (where elevated) the two
 // entry centers. Offsets are in the fixed outbound platform frame.
 const platforms = {
-  'Lynnwood City Center': ['wing',0xf1ae85,0x336891,[-21,26]],
-  'Mountlake Terrace': ['wing',0x9bbcb8,0xb44634,[-10,24]],
-  'Shoreline North/185th': ['blade',0x83b9b4,0xe57a37],
+  'Lynnwood City Center': ['wing',0xefaa32,0x336891,[-21,26]],
+  'Mountlake Terrace': ['wing',0x255483,0xb44634,[-10,24]],
+  'Shoreline North/185th': ['blade',0xe16633,0xe57a37],
   'Shoreline South/148th': ['wing',0xf1bc2c,0xe7b027,[-25,25]],
   Pinehurst: ['pinehurst',silver,0x138bb8],
   Northgate: ['glassHall',silver,0x567783,[-32,21]],
@@ -28,20 +29,20 @@ const platforms = {
   'Kent Des Moines': ['clerestory',0xe9edeb,0x3f686a,[-23,23]],
   'Star Lake': ['clerestory',0xe9e4d4,0xb07143,[-24,26]],
   'Federal Way Downtown': ['clerestory',0x739497,0x41515a,[-25,21]],
-  'Judkins Park': ['wing',0xb4ac7d,0x596b53],
+  'Judkins Park': ['gable',0x9dada9,0x596b53],
   'Mercer Island': ['wing',0xb4c8cf,0x954e41],
   'South Bellevue': ['fold',0x9fb748,0xbba249,[-20.5,21]],
   'Spring District': ['blade',0xd1dbda,0x46616c],
   BelRed: ['lattice',0x9baf51,0x768838],
-  'Overlake Village': ['blade',0x718c94,0xdaca3c],
-  'Redmond Technology': ['wing',0xb5c3cd,0x526e7f],
-  'Marymoor Village': ['fold',0xa7b2b8,0xbc683f],
+  'Overlake Village': ['blade',0x46565d,0xb6cb39],
+  'Redmond Technology': ['gable',0xb5c3cd,0x526e7f],
+  'Marymoor Village': ['wing',0x8d9b7d,0xbc683f],
   'Downtown Redmond': ['fold',0x5d9dba,0xb36e47,[-21,24]]
 };
 
 function roofSpans(stop, profile) {
   if (stop.ramp) return [[2,36]];
-  if (stop.name === 'Mercer Island') return [[-12,8]];
+  if (stop.name === 'Mercer Island') return [[-11.75,11.75]];
   if (stop.name === 'Judkins Park') return [[-35,-9],[-8,14]];
   if (stop.name === 'Spring District') return [[-39,-26],[19,39]];
   if (stop.name === 'Shoreline North/185th') return [[-15,15]];
@@ -49,18 +50,6 @@ function roofSpans(stop, profile) {
   if (profile === 'cable') return [[-36,-4],[4,36]];
   if (profile === 'clerestory') return [[-35,-1],[1,35]];
   return [[-35,-12],[-11.75,11.75],[12,35]];
-}
-
-function bench(b,x,h,z) {
-  b.box(x,h+1,z,.51,.12,2.31,0x506876);
-  for (const k of [-1,1]) b.box(x,h+.76,z+k*.9,.31,.44,.15,steel);
-}
-
-function gate(b,x,h,z,accent) {
-  b.box(x,h+.99,z,.32,1.1,.27,steel);
-  b.box(x,h+1.63,z,.43,.56,.32,amber);
-  b.box(x,h+1.7,z,.32,.25,.34,0x26394a);
-  b.box(x,h+1.99,z,.35,.073,.28,accent);
 }
 
 function elevatedEntry(frame,b,h,stop,accent,ends,name,icon) {
@@ -98,7 +87,7 @@ function elevatedEntry(frame,b,h,stop,accent,ends,name,icon) {
           path.box(x,h+1.04,z,.18,.084,6,steel);
         } else {
           b.box(5.85*k,h-.54,i*6,.12,.85,5.91,0x994e37);
-          path.layer(glass).box(5.82*k,h+1.54,i*6,.087,2.71,5.87,0x83adcc);
+          path.layer(stationGlass).box(5.82*k,h+1.54,i*6,.087,2.71,5.87,0x83adcc);
           for (const y of [1.42,2.94]) path.box(5.82*k,h+y,i*6,.12,.09,6,steel);
           path.box(5.82*k,h+1.47,i*6-2.93,.096,2.96,.11,white);
         }
@@ -141,59 +130,105 @@ function elevatedEntry(frame,b,h,stop,accent,ends,name,icon) {
   }
 }
 
-function shelter(frame,h,x,profile,fascia,start,end) {
-  const b = new Parts(stationCover(frame),railSteel,true), panes = b.layer(glass);
+function shelter(frame,h,x,stop,profile,fascia,start,end) {
+  const b = new Parts(stationCover(frame),paintedSteel,true), panes = b.layer(stationGlass);
   const middle = (start+end)/2, length = end-start, side = Math.sign(x);
-  const cable = profile === 'cable', glazed = ['arc','blade','lattice'].includes(profile);
-  const bays = Math.max(2,Math.round(length/6)), step = length/bays;
+  const cable = profile === 'cable', glazed = ['arc','blade','lattice','wing'].includes(profile);
+  const bays = Math.max(2,Math.round(length/(stop.ramp ? 7 : 6))), step = length/bays;
   const z = i => start+i*step, outer = x+1.37*side;
-  const ridge = profile === 'fold' ? 4.96 : profile === 'arc' ? 4.79 : 4.36;
-  const slope = profile === 'fold' ? -.27 : profile === 'arc' ? -.19 : .16;
+  const gable = profile==='gable';
+  const ridge = gable ? 5.42 : profile === 'fold' ? 4.96 : profile === 'arc' ? 4.79 : 4.36;
+  const slope = gable ? -.49 : profile === 'fold' ? -.27 : profile === 'arc' ? .235 : .16;
   const edge = ridge + 2.04*slope;
   const post = cable || profile === 'arc' ? 0x253943 : steel;
   for (const k of [-1,1]) {
     const u = x+1.03*k, y = (ridge+edge)/2;
-    (glazed || cable ? panes : b).box(u,h+y,middle,2.1,.104,length,
-      glazed ? 0xa3c8c9 : cable ? 0xd9eeee : 0xd5d8d4,0,0,k*Math.atan(slope));
-    b.box(x+k*2.06,h+edge,middle,.15,.23,length+.15,fascia);
-    b.box(x+k*1.69,h+edge-.16,middle,.12,.078,length,0xfff8d4);
+    const pitch = k*Math.atan(slope), width = 2.06*Math.hypot(1,slope);
+    (glazed || cable ? panes : b).box(u,h+y,middle,width,.104,length,
+      glazed ? 0xa3c8c9 : cable ? 0xd9eeee : 0xd5d8d4,0,0,pitch);
+    b.box(x+k*2.06,h+edge,middle,.15,.23,length+.15,stop.code<=43 ? silver : fascia);
+    b.box(x+k*2.06,h+edge-.12,middle,.19,.041,length+.14,post);
+    stripLight(b,x+k*1.69,h+(gable ? edge-.225 : ridge+slope*1.69-.161),middle,length);
     for (let i = 0; i <= bays*3; i++)
-      b.box(u,h+y,z(i/3),2.14,.144,.098,cable ? fascia : silver,0,0,k*Math.atan(slope));
+      b.box(u,h+y,z(i/3),width+.03,.144,.098,cable ? fascia : silver,0,0,pitch);
+    if (gable) {
+      b.box(u,h+edge-.036,middle,2.09,.132,length,silver);
+      for (let i=0; i<bays*3; i++) {
+        const v = z((i+.5)/3);
+        b.box(u,h+edge-.13,v,2.04,.086,.105,post);
+        b.layer(unlit).box(u,h+edge-.18,v,1.64,.024,.059,0xfff2d6);
+      }
+      for (let i=0; i<bays; i++) {
+        const v = z(i+.5);
+        panes.box(x+k*2,h+edge+.043,v,.089,.26,step-.095,0xb0d5dc);
+        b.beam([x,h+ridge-.11,z(i)],[x+2*k,h+edge,z(i)],.086,.117,white);
+      }
+    }
     if (profile === 'clerestory') {
-      b.layer(glazing).box(x+.72*k,h+4.71,middle,.1,.82,length,0x83a5b5);
+      panes.box(x+.72*k,h+4.71,middle,.1,.82,length,0x83a5b5);
+      b.box(x+.61*k,h+4.29,middle,1.22,.13,length,0xc28953);
       b.box(x+.59*k,h+5.18,middle,1.23,.16,length+.57,white,0,0,k*.088);
+      for (let i=0; i<=bays*4; i++) b.box(x+.72*k,h+4.78,z(i/4),.14,.73,.055,white);
     }
     if (profile === 'lattice') for (let i = 0; i < bays; i++) {
       b.beam([x,h+ridge,z(i)],[x+2*k,h+edge,z(i+1)],.14,.096,fascia);
       b.beam([x,h+ridge,z(i+1)],[x+2*k,h+edge,z(i)],.14,.096,fascia);
     }
   }
+  if (stop.code<=43) b.box(x,h+ridge+.05,middle,1.72,.27,length,fascia);
+  if (profile==='fold') for (let j=-6; j<=6; j++)
+    b.box(x+j*.273,h+ridge-.14+slope*Math.abs(j*.273),middle,.149,.11,length,0x986649);
   b.box(x,h+ridge,middle,.25,.27,length+.31,post);
   for (let i = 0; i <= bays; i++) {
     const v = z(i);
+    // Carry island screens on a column rather than a bay behind it.
+    // Cantilever the end bays to leave the platform approaches clear.
+    const signBay = !side && !stop.ramp && Math.abs(v)>24;
+    if (signBay && i!==0 && i!==bays) continue;
+    const support = stop.ramp && Math.abs(v-16)<1 ? 16 :
+      !side && Math.abs(v)>4 && Math.abs(v)<7 ? Math.sign(v)*4 :
+      signBay && !gable && Math.abs(v)>32 ? Math.sign(v)*32 : v;
     if (cable) {
       for (const k of [-1,1]) {
         const u = x+1.08*k;
-        b.box(u,h+3.11,v,.16,5.24,.18,post);
+        b.box(u,h+3.11,support,.16,5.24,.18,post);
+        columnHardware(b,u,h+.523,support,h+4.39);
+        if (i===0) downspout(b,u+.16*k,h+.523,support,h+ridge);
         for (const dir of [-1,1]) {
           if ((i === 0 && dir < 0) || (i === bays && dir > 0)) continue;
-          b.beam([u,h+5.65,v],[x+k*2,h+edge,v+step*.5*dir],.069,.066,0xe3c77e);
+          b.beam([u,h+5.65,support],[x+k*2,h+edge,support+step*.5*dir],.069,.066,0xe3c77e);
         }
       }
     } else {
       const top = ridge+Math.abs(outer-x)*slope;
-      b.box(outer,h+(top+.51)/2,v,.17,top-.51,.2,post);
-      for (const k of [-1,1])
-        b.beam([outer,h+3.45,v],[x+k*2,h+edge-.05,v],.127,.172,silver);
+      b.box(outer,h+(top+.51)/2,support,.17,top-.51,.2,post);
+      columnHardware(b,outer,h+.523,support,h+3.51);
+      if (i===0 || i===bays && length>26) {
+        const pipe = outer+(side || 1)*.17;
+        downspout(b,pipe,h+.523,support,h+top-.13);
+        b.beam([pipe,h+top-.13,support],[x+(side||1)*(slope>0 ? 0 : 2),h+Math.min(ridge,edge)-.092,support],.095,.1,steel);
+      }
+      for (const k of [-1,1]) {
+        const u = x+k*1.96;
+        b.beam([outer,h+3.53,support],[u,h+edge-.12,support],.116,.141,post);
+        b.beam([x,h+ridge-.084,support],[u,h+edge-.084,support],.14,.117,steel);
+        b.box(u,h+edge-.092,support,.211,.23,.193,silver);
+        b.cyl(u,h+edge-.095,support,.037,.244,post,PI/2);
+      }
     }
     if (i === bays) continue;
     const screen = x+side*1.78, center = v+step/2;
-    if (side || i%3 === 1) {
+    if (side) {
       panes.box(screen,h+1.89,center,.064,2.63,step-.05,0x90c5d2);
       b.box(screen,h+1.08,center,.097,.081,step,silver);
       b.box(screen,h+3.2,center,.123,.12,step,post);
-      if (profile === 'arc' || profile === 'blade') {
-        for (let j = 0; j < 4; j++) b.box(screen,h+1.91,v+step*j/4,.091,2.63,.083,post);
+      for (let j=0; j<4; j++) {
+        const bay = v+step*j/4;
+        b.box(screen,h+1.91,bay,.091,2.63,.083,post);
+        if (profile==='lattice' || stop.name==='Star Lake') {
+          const tint = [0x67a4b0,0xe69e40,0xb25555,0x9ebd58][(i+j+side+1)%4];
+          panes.box(screen-.044*side,h+2.32,bay+step/8,.017,1.52,step/4-.12,tint);
+        }
       }
     }
   }
@@ -202,7 +237,7 @@ function shelter(frame,h,x,profile,fascia,start,end) {
 
 function bakerHall(frame,h) {
   for (const k of [-1,1]) {
-    const b = new Parts(stationCover(frame),lit,true), panes = b.layer(glass);
+    const b = new Parts(stationCover(frame),paintedSteel,true), panes = b.layer(stationGlass);
     const x = 9.18*k;
     panes.box(x,h+3.79,0,.086,6.97,58,0x92b8c1);
     panes.box(x/2,h+7.77,0,9.33,.08,59,0x91bace,0,0,-k*.109);
@@ -213,8 +248,13 @@ function bakerHall(frame,h) {
       const z = i*2.45;
       b.box(x,h+3.54,z,.18,7.55,.17,steel);
       b.beam([0,h+8.27,z],[x,h+7.26,z],.15,.26,steel);
-      if (i%3 === 0) b.beam([x,h+4.82,z],[k*5,h+7.66,z],.16,.17,silver);
+      if (i%3 === 0) {
+        b.beam([x,h+4.82,z],[k*5,h+7.66,z],.16,.17,silver);
+        columnHardware(b,x,h+.523,z,h+4.82);
+      }
     }
+    downspout(b,x+k*.22,h+.523,-24.5,h+7.28);
+    stripLight(b,6.94*k,h+4.26,0,58);
     b.box(6.94*k,h+4.48,0,.28,.28,58,steel);
     for (const z of [-28,-14,0,14,28]) b.box(6.94*k,h+6.09,z,.13,3.29,.13,steel);
     b.finish();
@@ -245,8 +285,8 @@ function springPlaza(frame,h,name) {
     b.box(x,deck-.4,landing,3.54,.8,Math.abs(z+wellEnd),0xc9c8bf);
     b.box(side*12.8,deck-.4,0,7.18,.8,2*half,0xc9c8bf);
     b.box(side*9.4,(deck+platform)/2,0,.44,rise,2*half,0xbdbab0);
-    for (const v of [-half+.54,0,half-.54]) {
-      b.box(side*5.58,(deck+platform)/2,v,.44,rise,.54,0xa1a7a7);
+    for (const v of [-half+.1,0,half-.1]) {
+      b.box(side*5.58,(deck+platform)/2,v,.44,rise,.42,0xa1a7a7);
       if ((v-z)*dir < 0) b.box(side*7.3,deck-.79,v,3.88,.42,.68,0xb2b6b2);
     }
     // The stair head is flush with the plaza edge, the toe with the
@@ -265,7 +305,7 @@ function springPlaza(frame,h,name) {
     const mid = (z+wellEnd)/2;
     for (const k of [-1,1]) {
       const u = x+k*1.57;
-      upper.layer(glass).box(u,deck+1.83,mid,.11,3.7,9.36,0xbce6ec);
+      upper.layer(stationGlass).box(u,deck+1.83,mid,.11,3.7,9.36,0xbce6ec);
       upper.box(u,deck+.42,mid,.14,.84,9.45,silver);
       for (let i = -4; i <= 4; i++) upper.box(u,deck+1.97,mid+i*1.15,.106,3.85,.089,white);
       upper.box(u,deck+3.32,mid,.18,.53,9.48,0x5f818a);
@@ -305,13 +345,15 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   if (profile === 'hall') bakerHall(frame,h);
   if (profile === 'glassHall') northgateHall(frame,h);
   for (const x of sides ? [-6.935,6.935] : [0]) {
-    const dir = Math.sign(x), outside = x+dir*1.34;
+    const dir = Math.sign(x), outside = x+dir*1.12;
     if (profile !== 'hall' && profile !== 'glassHall' && profile !== 'pinehurst') {
-      for (const [a,c] of roofSpans(stop,profile)) shelter(frame,h,x,profile,fascia,a,c);
+      for (const [a,c] of roofSpans(stop,profile)) shelter(frame,h,x,stop,profile,fascia,a,c);
     }
-    const seats = stop.ramp ? [12,26] : freeway || stop.code === 42 ? [-9,9] :
-      stop.name === 'Spring District' ? [-31,29] : [-26,-9,9,26];
-    for (const z of seats) bench(b,outside,h,z);
+    const seats = stop.ramp ? [10.7,26] : stop.name==='Judkins Park' ? [-11,11] :
+      stop.name==='Mercer Island' ? [-9,6] : stop.code===42 ? [-6,6] :
+      stop.code===43 || stop.name==='Mount Baker' || stop.name==='Star Lake' ? [-9,9] :
+      stop.name==='Spring District' ? [-29,29] : [-26,-9,9,26];
+    for (const z of seats) bench(b,outside,h+.523,z);
     if (profile === 'arc' || profile === 'lattice') {
       for (const z of [-37,-20,20,37]) {
         b.cyl(outside,h+3.44,z,.092,5.82,steel);
@@ -325,10 +367,8 @@ export function stationArchitecture(frame,route,stop,name,icon) {
         b.box(dir*9.24,h+.93,0,.71,.39,66,0x526831);
       }
     }
-    if (!ends && !freeway && stop.code !== 42 && profile !== 'pinehurst') {
-      for (const z of stop.ramp ? [36] : [-37,37]) {
-        gate(b,outside,h,z,accent);
-        if (!sides || profile === 'cable' || stop.level === 'Open cut') continue;
+    if (sides && (profile==='arc' || profile==='lattice' || stop.name==='Overlake Village')) {
+      for (const z of [-37,37]) {
         const u = dir*9.79;
         b.box(u,h+1.76,z,1.44,3.65,4.31,accent);
         b.box(u,h+3.76,z,2.97,.18,5.25,steel);
@@ -338,11 +378,11 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   }
   if (['Northgate','Overlake Village','Shoreline South/148th'].includes(stop.name)) trailBridge(frame,stop);
   if (stop.code===43) {
-    const ceiling = new Parts(stationCover(frame),railSteel,true);
+    const ceiling = new Parts(stationCover(frame),paintedSteel,true);
     ceiling.box(0,h+4.28,0,2.93,.13,70,fascia);
     for (let z=-33; z<=33; z+=3) ceiling.box(0,h+4.19,z,3.12,.09,.095,accent);
     for (const k of [-1,1]) {
-      ceiling.box(k*1.36,h+4.17,0,.089,.073,69.82,white);
+      stripLight(ceiling,k*1.36,h+4.1,0,69.82);
       ceiling.box(0,h+2.36,25*k,1.62,3.79,3.32,fascia);
       ceiling.layer(glazing).box(0,h+1.94,k*23.31,1.14,2.77,.16,steel);
       ceiling.box(0,h+3.79,k*23.26,1.27,.21,.19,steel);
@@ -354,7 +394,7 @@ export function stationArchitecture(frame,route,stop,name,icon) {
     deck.box(0,7.24,-31,22,.71,5.96,concrete);
     for (const k of [-1,1]) {
       const z = -31+k*2.94;
-      deck.layer(glass).box(0,9.09,z,22,2.97,.11,0x99c8ca);
+      deck.layer(stationGlass).box(0,9.09,z,22,2.97,.11,0x99c8ca);
       deck.box(0,10.67,z,22.4,.19,.33,silver);
       for (let i=-11; i<=11; i+=2) deck.box(i,9.09,z,.13,3.07,.11,steel);
       deck.box(k*9.97,3.46,-31,1.32,7.01,5.8,concrete);
@@ -373,6 +413,11 @@ export function stationArchitecture(frame,route,stop,name,icon) {
         wall.box(side*8.36,1.48+base/2,i*3,.42,3.28-base,2.99,i%4 ? 0x99a397 : 0x89978b);
         wall.box(side*8.36,3.17,i*3,.53,.12,3,white);
         if (i%3) wall.box(side*8.62,1.44,i*3,.14,2.94,2.88,i%2 ? 0x638153 : 0x507046);
+      }
+      for (const offset of [-28, -8, 12, 34]) {
+        const z = -side * offset, y = h + 2.1;
+        wall.box(side * 8.09, y, z, .14, 1.18, 5.52, steel);
+        panel(wall.parent, name, side * 8.012, y, z, 5.44, 1.11, -side * PI / 2).name = stop.name;
       }
       wall.finish();
     }

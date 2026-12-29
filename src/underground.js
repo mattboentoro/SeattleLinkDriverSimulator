@@ -1,7 +1,9 @@
 import { CylinderGeometry } from 'three';
-import { PI, Parts, glass, group, keep, lit, panel, stairs, unlit } from './gfx.js';
+import { PI, Parts, group, keep, lit, panel, stairs, unlit } from './gfx.js';
 import { bridgeCover, stationCover, stationFrame } from './district-roads.js';
-import { glazing, masonry, railSteel } from './surfaces.js';
+import { glazing, masonry, paintedSteel, stationGlass, stationTile } from './surfaces.js';
+import { bench, columnHardware, downspout, stripLight } from './station-details.js';
+import { westlakePlaque } from './signs.js';
 import { STREET_Y } from './roads.js';
 import { CHINATOWN_LID, terrainAt } from './routes.js';
 import { shrub } from './vegetation.js';
@@ -31,11 +33,13 @@ function lantern(b,x,y,z) {
   for (const k of [-1,1]) {
     b.cyl(x,y+k*.21,z,.27,.044,steel);
     b.box(x+k*.235,y,z,.032,.42,.041,steel);
+    b.box(x,y,z+k*.235,.041,.42,.032,steel);
   }
+  b.cyl(x,y,z,.253,.026,steel);
 }
 
 function wallBays(b,k,stop,height,accent,name) {
-  const lights = b.layer(unlit);
+  const lights = b.layer(unlit), tiles = b.layer(stationTile);
   const slab = (x,y,z,w,h,d,tint) => b.box(k*x,y,z,w,h,d,tint);
   slab(9.27,.44,0,.24,1.02,84,steel);
   for (let i=-5; i<5; i++) {
@@ -43,6 +47,8 @@ function wallBays(b,k,stop,height,accent,name) {
     slab(9.16,height/2,z-4,.38,height,.34,0x847e75);
     if (stop.code === 46) {
       slab(8.96,height/2,z-4,.84,height,1.17,0xbbae98);
+      for (const u of [-.62,.62]) slab(8.59,height/2,z-4+u,.069,height,.064,steel);
+      for (let j=1; j<=5; j++) slab(8.53,1.72*j,z-4,.021,.036,1.18,0x7c7567);
       slab(9.12,2.31,z,.18,4.17,6.74,0x685f55);
       for (let j=0; j<7; j++) {
         const t = z+j-3, h = 2.97+.49*Math.sin(t*.28);
@@ -53,7 +59,7 @@ function wallBays(b,k,stop,height,accent,name) {
       // Staggered, lit apartment windows with projecting grilles and ladders.
       for (let j=0; j<4; j++) for (let row=0; row<4; row++)
         slab(9.31,1.2+row*1.64,z-3+j*2,.12,1.61,1.97,[0x47444a,0x393b41,0x565158][(i+j*row+6)%3]);
-      const h = i%2 ? 3.34 : 4.82;
+      const h = i%2 ? 3.95 : 4.82;
       slab(9.12,h,z,.38,2.26,2.85,steel);
       lights.box(k*8.91,h,z,.062,1.93,2.54,[0x96c4cd,0xe9b27d,0x716b9b,0x91afbd][(i+5)%4]);
       for (const v of [-1.23,0,1.23]) slab(8.85,h,z+v,.104,2,.082,silver);
@@ -66,7 +72,7 @@ function wallBays(b,k,stop,height,accent,name) {
         for (let j=0; j<14; j++) slab(8.97,3.14+j*.4,z+2.5,.076,.045,.56,silver);
       }
     } else if (stop.code === 48) {
-      slab(9.19,2.24,z,.13,4.21,7.96,0x7e888d);
+      tiles.box(k*9.19,2.24,z,.13,4.21,7.96,0x7e888d);
       slab(9.01,4.39,z,.58,.34,8,accent);
       lights.box(k*8.88,4.19,z,.16,.079,8,lamp);
       // Strata of light climbing the inclined blue cladding above the escalators.
@@ -77,24 +83,26 @@ function wallBays(b,k,stop,height,accent,name) {
           row%2 ? 0x489ac4 : 0x287cb1,-.18*Math.cos(v*.41+row));
       }
     } else if (stop.code === 49) {
-      for (let j=0; j<6; j++) slab(9.22,.69+j*1.23,z,.17,1.19,7.94,j%2 ? 0x978e85 : 0x887f75);
+      for (let j=0; j<6; j++) tiles.box(k*9.22,.69+j*1.23,z,.17,1.19,7.94,j%2 ? 0x978e85 : 0x887f75);
       slab(9.06,4.57,z,.36,.38,8,steel);
       lights.box(k*8.89,4.39,z,.13,.084,8,ivory);
       b.beam([k*9,6.49,z-4],[k*7.12,height,z-4],.61,.66,0xb9afa3);
     } else if (stop.code === 50) {
-      for (let j=0; j<6; j++) slab(9.23,1.42+j*1.36,z,.19,1.34,7.96,0xe5d7bf);
+      for (let j=0; j<6; j++) tiles.box(k*9.23,1.42+j*1.36,z,.19,1.34,7.96,0xe5d7bf);
       slab(9.07,2.58,z-4,.51,5.16,.62,bronze);
       slab(8.91,4.98,z,.92,.31,8,bronze);
+      for (let j=0; j<10; j++) slab(8.43,4.98,z-3.6+j*.8,.064,.23,.73,0x342e29);
+      for (const y of [5.34,7.29]) slab(8.95,y,z,.38,.058,8,0xac936a);
       for (const v of [-2,2]) {
         slab(7.86,4.85,z+v,2.49,.147,.16,steel);
-        slab(6.68,4.54,z+v,.07,.68,.07,steel);
-        lantern(b,k*6.68,4.16,z+v);
+        slab(6.68,4.71,z+v,.07,.31,.07,steel);
+        lantern(b,k*6.68,4.52,z+v);
       }
       if (Math.abs(z)===12) for (let j=0; j<9; j++)
         b.box(k*9.06,2.23,z+(j-4)*.63,.11,1.26+.76*Math.cos(j*1.7),.64,
           [0xbd8837,0x3f7c82,0xa54c39,0x42677f][j%4],.21*Math.sin(j));
     } else if (stop.code === 51) {
-      slab(9.14,2.11,z,.27,3.22,7.96,0xb4afa3);
+      tiles.box(k*9.14,2.11,z,.27,3.22,7.96,0xb4afa3);
       for (let j=0; j<8; j++) slab(9.11,6.46,z-3.5+j,.31,5.4,.93,j%2 ? 0x534d46 : 0x3b3938);
       slab(8.64,3.74,z,1.54,.24,8,steel);
       lights.box(k*7.89,3.74,z,.1,.118,8,0xfff2dc);
@@ -103,7 +111,7 @@ function wallBays(b,k,stop,height,accent,name) {
         for (let j=-3; j<=3; j++) slab(8.8,6.52,z+j*.25,.06,1.81+.92*Math.sin(j),.105,ivory);
       }
     } else if (stop.code === 52) {
-      slab(9.15,2.28,z,.23,3.7,7.91,0xead7bc);
+      tiles.box(k*9.15,2.28,z,.23,3.7,7.91,0xead7bc);
       for (const h of [1.16,3.51]) slab(8.98,h,z,.21,.21,8,accent);
       slab(9,2.24,z-4,.59,4.47,.82,ivory);
       slab(8.95,4.02,z-4,.76,.41,1.19,ivory);
@@ -120,7 +128,7 @@ function wallBays(b,k,stop,height,accent,name) {
         for (let j=0; j<=10; j++) slab(9.02,.68+.54*j,z,.113,.039,7.35,gate ? jade : silver);
         for (const y of [.68,3.78,6.26]) slab(8.94,y,z,.24,.16,7.32,jade);
       } else {
-        slab(9.08,2.97,z,.16,4.81,6.97,ivory);
+        tiles.box(k*9.08,2.97,z,.16,4.81,6.97,ivory);
         for (let j=-1; j<=1; j++) {
           const v = z+j*1.66;
           b.box(8.95,2.71+j*.34,v,.14,1.57,1.31,j ? 0xd9cebb : 0xac433b,.51+j*.23);
@@ -130,9 +138,13 @@ function wallBays(b,k,stop,height,accent,name) {
       slab(8.92,5.72,z,.49,.36,7.37,0x919491);
       lights.box(k*8.67,5.49,z,.17,.093,5.67,lamp);
     }
-    if (Math.abs(z)===4 || Math.abs(z)===28) {
-      slab(8.79,2.28,z,.18,.69,3.38,steel);
-      panel(b.parent,name,k*8.69,2.28,z,3.3,.64,-k*PI/2);
+    // Roosevelt's relief dips across the two northern sign bays.
+    const behindArt = stop.code===46 && z<0;
+    if (!behindArt && (Math.abs(z)===4 || Math.abs(z)===28)) {
+      const v = stop.code===50 && Math.abs(z)===4 ? Math.sign(z)*6 : z;
+      slab(8.79,2.28,v,.18,.69,3.38,steel);
+      if (stop.side>0) for (const u of [-1.46,1.46]) slab(8.79,1.24,v+u,.12,1.44,.12,steel);
+      panel(b.parent,name,k*8.69,2.28,v,3.3,.64,-k*PI/2).name = 'Station wall name';
     }
   }
 }
@@ -193,7 +205,7 @@ function chinatownPlaza(frame,b,height,name) {
     lid.finish();
 
     for (const k of [-1,1]) {
-      const shelter = bridgeCover(frame), canopy = new Parts(shelter,railSteel,true);
+      const shelter = bridgeCover(frame), canopy = new Parts(shelter,paintedSteel,true);
       const x = k*7.39, z = end*27.54;
       // Leave the stair flight open all the way up to its landing.
       canopy.box(x,height-.37,end*18,4.92,.74,6.05,stone);
@@ -204,13 +216,19 @@ function chinatownPlaza(frame,b,height,name) {
       canopy.box(x,height+3.93,z,4.54,.093,24.61,0xb9c2bb);
       for (const side of [-1,1]) {
         const u = x+side*2.27;
-        canopy.layer(glass).box(u,height+1.86,z,.089,3.6,24.9,0x689da5);
+        canopy.layer(stationGlass).box(u,height+1.86,z,.089,3.6,24.9,0x689da5);
         for (let j=0; j<=18; j++)
           canopy.box(u,height+1.86,end*(15.09+j*1.38),.14,3.77,j%3 ? .065 : .18,jadeBlue);
         for (const h of [.13,1.17,2.63,3.52])
           canopy.box(u,height+h,z,.17,.13,25.11,h===2.63 ? red : jadeBlue);
       }
-      for (let j=0; j<6; j++) canopy.box(x,height+3.49,end*(16.2+4.28*j),4.71,.26,.22,jadeBlue);
+      for (let j=0; j<6; j++) {
+        const v = end*(16.2+4.28*j);
+        canopy.box(x,height+3.49,v,4.71,.26,.22,jadeBlue);
+        columnHardware(canopy,x+2.27*k,height,v,height+3.36);
+      }
+      downspout(canopy,x+2.47*k,height,31*end,height+3.72);
+      stripLight(canopy,x-1.87*k,height+3.26,z,24.6);
       canopy.box(x,9.71,15.12*end,4.48,.98,.13,jadeBlue);
       panel(shelter,name,x,9.71,15*end,4.39,.88,end>0 ? PI : 0);
       canopy.finish();
@@ -249,6 +267,15 @@ function ceiling(b,stop,height) {
   const lights = b.layer(unlit);
   if (stop.code === 52) {
     vault(b,0,9.4,4.28,7.11,63,24);
+    for (const k of [-1,1]) {
+      b.box(k*1.02,10.96,0,.17,.27,63,ivory);
+      stripLight(b,k*6.94,8.23,0,62.6);
+    }
+    for (let i=-5; i<5; i++) {
+      const z = (i+.5)*5.25;
+      b.box(0,10.97,z,1.78,.15,1.9,steel);
+      for (let j=-4; j<=4; j++) b.box(j*.19,10.86,z,.042,.16,1.88,silver);
+    }
     for (let j=-5; j<=5; j++) {
       b.cyl(0,10.93,j*5.25,.61,.27,steel);
       lights.cyl(0,10.78,j*5.25,.46,.041,lamp);
@@ -256,7 +283,7 @@ function ceiling(b,stop,height) {
   } else if (stop.code === 56) {
     for (const k of [-1,1]) {
       vault(b,k*3.52,3.56,3.31,4.12,84,14);
-      lights.box(k*1.85,6.39,0,.15,.11,83,ivory);
+      stripLight(b,k*1.85,6.39,0,83);
       for (let j=-3; j<=3; j++) {
         const z = j*10+2*k, y = 4.72+.45*Math.cos(j);
         b.cyl(k*.91,(y+6.2)/2,z,.023,6.2-y,silver);
@@ -271,6 +298,7 @@ function ceiling(b,stop,height) {
       b.box(j*2.12,height-.24,0,.22,.48,84,ivory);
       if (j%2) for (let i=-7; i<7; i++) lights.cyl(j*2.12+.95,height-.05,i*5.06+1.26,.21,.11,lamp);
     }
+    for (const k of [-1,1]) stripLight(b,5.82*k,height-.61,0,79);
   } else {
     for (let i=-5; i<=5; i++) {
       const z = 8*i;
@@ -280,7 +308,11 @@ function ceiling(b,stop,height) {
           b.beam([k*9,10,z],[0,10,z],.32,.29,silver);
           for (let j=0; j<6; j++) b.beam([k*j*1.5,10,z],[k*(j+1)*1.5,11.24,z],.12,.12,silver);
         }
-      } else b.box(0,height-.34,z,19,.68,.53,stop.code===50 ? bronze : 0x979998);
+      } else if (stop.code!==46) b.box(0,height-.34,z,19,.68,.53,stop.code===50 ? bronze : 0x979998);
+    }
+    if (stop.code===47 || stop.code===50) {
+      const pitch = stop.code===47 ? .6 : 1.5;
+      for (let z=-41; z<=41; z+=pitch) b.box(0,height-.13,z,18.96,.26,pitch-.083,ivory);
     }
     if (stop.code===49) for (let j=-3; j<=3; j++) {
       const x = 3.31*Math.sin(j*1.83), y = 8.76+.36*Math.cos(j), z = j*8+4;
@@ -351,7 +383,7 @@ function westlakeClock(parent) {
 }
 
 function access(frame,stop,end,accent) {
-  const b = new Parts(stationCover(frame),railSteel,true);
+  const b = new Parts(stationCover(frame),paintedSteel,true);
   const h = stop.code===53 ? 7.4 : walk;
   const tint = stop.code===50 || stop.code===53 ? jade : steel;
   b.box(0,h-.29,end*38.6,19.18,.58,7.19,0xbfbcb3);
@@ -420,6 +452,7 @@ export function undergroundStation(parent,route,stop,name) {
   const roof = group(frame);
   roof.name = 'ceiling';
   const top = new Parts(roof,lit), b = new Parts(frame,masonry);
+  const plaque = stop.name==='Westlake' ? westlakePlaque() : null;
   if (stop.code===53) chinatownPlaza(frame,b,height,name);
   else ceiling(top,stop,height);
   let clock;
@@ -431,6 +464,12 @@ export function undergroundStation(parent,route,stop,name) {
     wall.box(k*9.63,height/2,0,.58,height+1.07,84.44,finish);
     if (stop.code!==56) {
       wallBays(wall,k,stop,height,accent,name);
+      if (plaque) {
+        // Only the central pilaster carries the original brown tablet.
+        wall.box(k*8.93,2.65,0,.39,1.25,3.27,0x39262b);
+        for (const z of [-1.46,1.46]) wall.box(k*8.79,1.28,z,.13,1.52,.16,bronze);
+        panel(side,plaque,k*8.726,3.04,0,3.25,2.01,-k*PI/2).name = 'Westlake plaque';
+      }
       clock = access(frame,stop,k,accent) ?? clock;
     } else {
       wall.box(k*7.19,1.71,0,.39,4.12,84,0x243553);
@@ -455,19 +494,24 @@ export function undergroundStation(parent,route,stop,name) {
   }
   for (const x of stop.side>0 ? [-6.935,6.935] : [0]) {
     const dir = Math.sign(x);
-    if (stop.code!==56) for (const z of [-18,-6,6,18]) {
-      const u = x+dir*1.16;
-      b.box(u,.98,z,.6,.11,2.36,steel);
-      b.box(u+.26*dir,1.26,z,.073,.49,2.36,silver);
-      for (const k of [-1,1]) b.box(u,.74,z+k*.91,.49,.42,.12,steel);
-    }
+    if (stop.code!==56) for (const z of [-18,-6,6,18]) bench(b,x+dir*1.16,floor,z);
     if (stop.code===50 || stop.code===52) for (let i=-13; i<=13; i++) {
       b.box(x,.532,i*2.92,1.91,.014,1.91,accent,0,PI/4);
       b.box(x,.541,i*2.92,1.55,.011,1.55,ivory,0,PI/4);
     }
     for (const k of [-1,1]) {
       const u = x+k*1.04;
-      top.box(u,4.54,0,.19,.17,45,steel);
+      // Service spines carry continuous lighting, speakers and wayfinding.
+      for (const end of [-1,1]) {
+        const tint = stop.code===47 ? (end<0 ? 0xe97935 : 0x2576a8) :
+          stop.code===48 ? accent : stop.code===50 ? bronze : stop.code===53 ? jade : steel;
+        top.box(u,4.54,11.25*end,.23,.22,22.5,tint);
+      }
+      stripLight(top,u,4.36,0,44.93);
+      for (const z of [-21,-10,0,10,21]) {
+        top.box(u,4.53,z,.34,.29,.39,steel);
+        top.cyl(u,4.375,z,.145,.05,0x18242a);
+      }
       const hang = stop.code===53 ? 6.64 : stop.code===56 ? 6 : stop.code===52 ? 7.42 : height;
       for (const z of [-22,-11,0,11,22]) top.cyl(u,(hang+4.54)/2,z,.036,hang-4.54,silver);
     }

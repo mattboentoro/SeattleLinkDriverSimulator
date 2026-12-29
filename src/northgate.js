@@ -1,7 +1,8 @@
-import { PI, Parts, glass, panel, print } from './gfx.js';
+import { PI, Parts, panel, print } from './gfx.js';
 import { stationCover } from './district-roads.js';
 import { Buildings, parkingRow } from './scenery.js';
-import { asphalt, glazing, masonry, railSteel } from './surfaces.js';
+import { asphalt, glazing, masonry, paintedSteel, stationGlass } from './surfaces.js';
+import { columnHardware, downspout, stripLight } from './station-details.js';
 import { shrub, tree, woodland } from './vegetation.js';
 import { lake } from './water.js';
 
@@ -11,19 +12,23 @@ export function northgateHall(frame,h) {
   // Glass windscreens cantilever outside the railings. The island roof
   // sits below the contact wire; the outer canopy spans above both wires.
   for (const k of [-1,1]) {
-    const b = new Parts(stationCover(frame),railSteel,true);
+    const b = new Parts(stationCover(frame),paintedSteel,true);
+    stripLight(b,k*4.42,h+7.35,0,67.7);
+    downspout(b,k*6.15,h,-28.25,h+7.43);
     for (let i=-6; i<6; i++) {
       const v = i*5.65;
-      b.layer(glass).box(k*5.91,h+3.51,v+2.82,.078,6.63,5.61,0x9dc3c7);
+      b.layer(stationGlass).box(k*5.91,h+3.51,v+2.82,.078,6.63,5.61,0x9dc3c7);
       b.box(k*5.94,h-.55,v+2.82,.28,.89,5.64,i%2 ? 0x99a8af : 0xabb5b9);
       for (const y of [1.18,3.27,5.42,6.68]) b.box(k*5.92,h+y,v+2.82,.154,.094,5.65,steel);
       for (let j=0; j<4; j++) b.box(k*5.91,h+3.63,v+j*1.41,.15,6.72,.091,white);
       b.box(k*5.88,h+3.44,v,.39,7.86,.31,white);
+      columnHardware(b,k*5.88,h,v,h+5.14);
       b.beam([k*5.88,h+5.14,v],[k*4.87,h+7.54,v],.17,.21,white);
       b.beam([k*6.83,h+7.42,v],[0,h+8.22,v],.21,.32,white);
       b.box(k*3.38,h+7.99,v+2.82,6.99,.2,5.68,0xb2bec1,0,0,-k*.116);
       b.box(k*6.82,h+7.48,v+2.82,.19,.48,5.68,0x687c87);
-      b.box(k*4.42,h+7.35,v+2.82,.14,.114,5.52,white);
+      b.beam([k*5.86,h+7.61,v],[k*2.33,h+7.93,v+5.65],.105,.117,steel);
+      b.beam([k*5.86,h+7.61,v+5.65],[k*2.33,h+7.93,v],.105,.117,steel);
     }
     b.box(k*5.88,h+3.44,33.9,.39,7.86,.31,white);
     b.finish();

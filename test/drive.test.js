@@ -46,11 +46,15 @@ test('an opposing train approaches a mid-route start, dwells and leaves independ
   const waiting = new Drive(route, index), moving = new Drive(route, index, { training: true });
   const near = () => waiting.opposingTrains.find(t => Math.abs(t.s - waiting.s) < 150);
   assert.ok(near().s > waiting.s);
+  assert.equal(waiting.platformArrival(index, false), 0);
+  assert.equal(waiting.platformArrival(index, true), 15);
   run(waiting, 18);
   assert.deepEqual(near(), { s: waiting.s - 48, side: waiting.stop.side, slide: 1 });
+  assert.equal(waiting.platformArrival(index, true), 0);
   run(waiting, 12);
   assert.ok(near().s < waiting.s - 48);
   assert.equal(near().slide, 0);
+  assert.equal(waiting.platformArrival(index, true), 105);
   run(moving, 30, true);
   assert.ok(moving.s > waiting.s + 100);
   assert.deepEqual(moving.opposingTrains, waiting.opposingTrains);

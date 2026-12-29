@@ -1,7 +1,8 @@
-import { PI, Parts, glass, panel, point, stairs, yaw } from './gfx.js';
+import { PI, Parts, panel, point, stairs, yaw } from './gfx.js';
 import { MID, STREET_Y } from './roads.js';
 import { stationCover, stationFrame } from './district-roads.js';
-import { glazing, masonry, railSteel } from './surfaces.js';
+import { glazing, masonry, paintedSteel, stationGlass } from './surfaces.js';
+import { bench, columnHardware, downspout, stripLight } from './station-details.js';
 
 const graphite = 0x263c49, silver = 0xb8c8ce, white = 0xf3f4ed, buff = 0xd7bb91, red = 0xe64a2d, concrete = 0xbcbdb4;
 
@@ -29,15 +30,10 @@ export function bellevuePortal(top, walls, s, entrance, route) {
 
 function cover(frame, build) {
   const root = stationCover(frame);
-  const up = new Parts(root,railSteel,true), windows = new Parts(root,glass);
+  const up = new Parts(root,paintedSteel,true), windows = new Parts(root,stationGlass);
   build(up, windows);
   up.finish();
   windows.finish();
-}
-
-function seats(b, x, y, z) {
-  b.box(x,y+.47,z,.51,.11,2.68,0x526673);
-  for (const k of [-1,1]) b.box(x,y+.21,z+k,.36,.42,.11,graphite);
 }
 
 function eastMain(frame, b, h, name) {
@@ -49,13 +45,15 @@ function eastMain(frame, b, h, name) {
         up.box(x,h+4.29,z,1.49,.13,30,0xa3d8d7,0,0,-k*.09);
         for (const edge of [-1,1]) {
           up.box(x+k*edge*2,h+4.31-edge*.18,z,.18,.26,30.3,silver);
-          up.box(x+k*edge*1.78,h+4.15-edge*.16,z,.118,.07,29.7,0xfff8df);
+          stripLight(up,x+k*edge*1.78,h+4.15-edge*.16,z,29.7);
         }
         for (let i = -15; i <= 15; i += 2.5) {
           const a = z+i, outer = x+k*1.33;
           up.box(x,h+4.32,a,4.09,.168,.097,white,0,0,-k*.09);
           if ((i+15) % 5) continue;
           up.box(outer,h+2.35,a,.16,3.72,.19,silver);
+          columnHardware(up,outer,h+.523,a,h+3.36);
+          if (i===-10) downspout(up,outer+.18*k,h+.523,a,h+4.15);
           up.beam([outer,h+3.36,a],[x-k*1.86,h+4.39,a],.13,.16,silver);
           if (i < 15) {
             windows.box(8.76*k,h+2.31,a+2.5,.06,3.5,4.95,0xa4e1e2);
@@ -68,7 +66,7 @@ function eastMain(frame, b, h, name) {
       b.box(8.42*k,h+2.48,z,.125,3.97,.14,silver);
       b.box(7.84*k,h+4.45,z,1.35,.16,.26,white);
     }
-    for (const z of [-12,12]) seats(b,7.98*k,h+.53,z);
+    for (const z of [-14.5,14.5]) bench(b,7.98*k,h+.523,z);
     b.box(7.91*k,h+1.55,25,.52,2.06,1.38,0x66879a);
     b.box(7.64*k,h+1.83,25,.04,.82,.76,0x17324c);
     for (const z of [-36,36]) {
@@ -95,11 +93,13 @@ function downtown(frame, b, h, name) {
       }
       up.box(6.99*k,h+4.98,4,4.33,.28,65.5,0x7e939d,0,0,-k*.075);
       up.box(4.82*k,h+5.13,4,.18,.42,65.81,graphite);
-      up.box(5.07*k,h+4.94,4,.15,.072,65.38,0xfff5c9);
+      stripLight(up,5.07*k,h+4.9,4,65.38);
+      for (const z of [-20,28]) downspout(up,8.36*k,h+.523,z,h+4.67);
       for (let z = -28; z <= 36; z += 2) {
         up.box(7*k,h+4.83,z,4.28,.19,.115,graphite,0,0,-k*.075);
         if (z % 4) continue;
         up.box(8.54*k,h+2.62,z,.19,4.24,.23,silver);
+        columnHardware(up,8.54*k,h+.523,z,h+3.4);
         up.beam([8.54*k,h+3.4,z],[5.15*k,h+4.9,z],.14,.15,graphite);
         if (z < -20 || z >= 36) continue;
         windows.box(8.76*k,h+2.58,z+2,.064,4.02,3.93,0xc1e5f2);
@@ -111,7 +111,7 @@ function downtown(frame, b, h, name) {
       up.box(11.91*k,h+5.67,-29,.12,4.39,11.12,0x59899a);
       for (let z = -34; z < -23; z += 2) up.box(11.99*k,h+5.67,z,.14,4.55,.12,silver);
     });
-    for (const z of [-17,4,27]) seats(b,7.85*k,h+.54,z);
+    for (const z of [-17,4,27]) bench(b,7.85*k,h+.523,z);
     b.box(7.95*k,h+1.58,14,.56,2.07,.94,0xacc144);
     b.box(7.66*k,h+1.66,14,.075,.88,.52,0x304a59);
     // Glass elevator and stairs to the lower east entrance on 112th.
@@ -174,17 +174,20 @@ function wilburton(frame, b, h, name) {
         up.beam(edge(z,0),edge(z+1,0),a[0]+c[0],.28,white);
         for (const k of [-1,1]) up.beam(edge(z,k),edge(z+1,k),.13,.36,silver);
         if ((z-start)%7 === 3) {
-          up.box(0,h+2.76,z,.26,4.49,.49,white);
-          for (const k of [-1,1]) up.beam([0,h+3.6,z],edge(z,k),.15,.19,silver);
+          const support = z===6 ? 8 : z;
+          up.box(0,h+2.76,support,.26,4.49,.49,white);
+          columnHardware(up,0,h+.523,support,h+3.6);
+          if (z===start+3) downspout(up,.21,h+.523,z,h+4.81);
+          for (const k of [-1,1]) up.beam([0,h+3.6,support],edge(support,k),.15,.19,silver);
         }
       }
       for (const k of [-1,1]) {
         up.box(k*1.53,h+4.74,(start+end)/2,.24,.18,end-start-5,graphite);
-        up.box(k*1.53,h+4.64,(start+end)/2,.14,.046,end-start-6,0xfff5cf);
+        stripLight(up,k*1.53,h+4.59,(start+end)/2,end-start-6);
       }
     }
   });
-  for (const z of [-23,12,26]) seats(b,0,h+.54,z);
+  for (const z of [-25.6,10,24.6]) bench(b,0,h+.523,z);
   b.box(0,.06,0,26,.24,79,0xc3c1b0);
   for (const z of [-22,20]) {
     b.layer(glazing).box(0,3.88,z,8.6,7.53,9.4,0x486876);

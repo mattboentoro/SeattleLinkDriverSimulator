@@ -1,8 +1,9 @@
 import { Matrix4 } from 'three';
-import { PI, Parts, glass, panel, random, stairs } from './gfx.js';
+import { PI, Parts, panel, random, stairs } from './gfx.js';
 import { STREET_Y } from './roads.js';
 import { stationFrame } from './airport-roads.js';
-import { bridge, glazing, masonry } from './surfaces.js';
+import { bridge, glazing, paintedSteel, stationGlass } from './surfaces.js';
+import { bench, columnHardware, downspout, stripLight } from './station-details.js';
 
 const steel = 0x566972, white = 0xecf0ee, concrete = 0xb9b9af, dark = 0x253946;
 export const SEA_WALK = 6.72;
@@ -104,6 +105,8 @@ function airportStation(frame, b, windows, up, h, name) {
       up.beam(upper(z), upper(end), .24, .24, white);
       up.beam(upper(z), lower(z), .15, .15, white);
       up.beam(z < 0 ? lower(z) : upper(z), z < 0 ? upper(end) : lower(end), .14, .14, white);
+      up.box(side*1.96,h+5.15,z,.32,.51,.46,steel);
+      for (const k of [-1,1]) up.cyl(side*1.96,h+5.24,z+k*.14,.036,.365,white,0,0,PI/2);
     }
     for (const k of [-1, 1]) {
       up.beam(upper(k * 36), lower(k * 32), .25, .21, white);
@@ -111,7 +114,9 @@ function airportStation(frame, b, windows, up, h, name) {
       up.beam([side * 6.71, h + 7.84, k * 32], upper(k * 32), .33, .32, white);
     }
     up.box(side * 1.96, h + 4.95, 0, .28, .42, 73, white);
-    up.box(side * 1.78, h + 4.72, 0, .12, .084, 71, 0xfff8d4);
+    stripLight(up,side*1.78,h+4.66,0,71);
+    downspout(up,side*6.45,h-.13,32,h+7.72);
+    bench(b,0,h+.523,side*5.86);
     b.box(0, h + .57, 11 * side, 1.32, .11, 7.4, dark);
     for (let i = 0; i < 13; i++) {
       b.box(0,h+.62,side*(7.63 + i * .56),1.12,.04,.079,0x9caaa7);
@@ -143,11 +148,19 @@ function tukwila(frame, b, windows, up, h, name) {
     const a = z => [0, h + 7.23, z], tip = z => [k * 11.7, h + 9.42, z];
     up.box(k * 5.85, h + 8.33, 0, 11.91, .24, 67, 0xe5e4d9, 0, 0, k * .185);
     up.box(k * 11.7, h + 9.42, 0, .28, .41, 67.2, white);
+    stripLight(up,k*6.75,h+8.19,0,64);
+    downspout(up,x+k*.26,h+.523,-24,h+8.79);
+    for (const z of [-16,12]) bench(b,k*7.99,h+.523,z);
     for (let z = -32; z <= 32; z += 8) {
       up.beam(a(z), tip(z), .24, .44, steel);
       up.beam([x, h + .25, z], [x, h + 8.9, z], .36, .38, white);
       up.beam([x, h + 5.82, z], [k * 6.34, h + 8.28, z], .19, .2, white);
       up.beam([x, h + 5.82, z], tip(z), .18, .18, white);
+      columnHardware(up,x,h+.523,z,h+5.82);
+      if (z<32) {
+        up.beam([x,h+8.87,z],[k*4.62,h+8.04,z+8],.09,.09,white);
+        up.beam([x,h+8.87,z+8],[k*4.62,h+8.04,z],.09,.09,white);
+      }
     }
     b.box(k * 6.2, 4.04, 26, 3.42, 8.1, 5.3, 0x527181);
     for (const dx of [-1.7, 1.7]) b.box(k * 6.2 + dx, 4.1, 26, .23, 8.45, 5.76, gold);
@@ -178,17 +191,27 @@ function angleLake(frame, b, up, h, name) {
     panel(frame, name, 3.24, 4.68, z, 5.61, 1.25, PI / 2);
     stairs(b, 1.4, 24.2 * k, h - 1.6, 2.34, k);
     // Two separate wave canopies with an open bay over S 200th.
+    for (const side of [-1,1]) {
+      up.box(side*1.46,h+4.35,k*23,.26,.16,32,steel);
+      stripLight(up,side*1.46,h+4.212,k*23,31.9);
+    }
+    for (const v of [10,24.6]) bench(b,0,h+.523,k*v);
     for (let i = 0; i < 32; i++) {
       const edge = (j, x) => [x, h + 5 + .36 * Math.sin(j * PI / 4), k * (7 + j)];
       up.beam(edge(i, 0), edge(i + 1, 0), 4.51, .19, 0xd8e0e1);
       for (const x of [-2.23, 2.23]) up.beam(edge(i, x), edge(i + 1, x), .13, .24, steel);
       if (i % 8 === 6) {
         up.box(0, h + 2.76, k * (7 + i), .25, 4.6, .25, steel);
+        columnHardware(up,0,h+.523,k*(7+i),h+3.6);
+        if (i===6) downspout(up,.2,h+.523,k*(7+i),h+4.6);
         for (const x of [-1.91, 1.91]) up.beam([0, h + 3.6, k * (7 + i)], edge(i, x), .14, .12, white);
       }
       if (i > 0 && i <= 30) up.box(0, h + 5.57, k * (7.5 + i), 2.53, .085, .91, 0x34526d);
     }
-    up.beam([0, h + .54, k * 6.65], [0, h + 6.06, k * 7.55], .29, .32, steel);
+    up.beam([0, h + .54, k * 8.56], [0, h + 6.06, k * 7.55], .29, .32, steel);
+    up.box(0,h+4.35,k*10,3,.11,.11,steel);
+    up.box(0,h+4.35,k*4,2.53,.11,.11,steel);
+    for (const x of [-1.2,1.2]) up.cyl(x,h+4.97,k*4,.03,1.24,steel);
   }
   const rng = random(118);
   for (const x of [-1.2, 0, 1.2]) up.box(x, h + 5.59, 0, .035, .035, 15, steel);
@@ -202,7 +225,7 @@ function angleLake(frame, b, up, h, name) {
 
 export function airportPlatform(root, roof, route, stop, name) {
   const frame = stationFrame(root, route, stop), cover = stationFrame(roof, route, stop);
-  const b = new Parts(frame,bridge,true), up = new Parts(cover,masonry,true), windows = new Parts(frame, glass);
+  const b = new Parts(frame,bridge,true), up = new Parts(cover,paintedSteel,true), windows = new Parts(frame,stationGlass);
   const h = route.height(stop.s) - STREET_Y;
   if (stop.code === 63) tukwila(frame, b, windows, up, h, name);
   if (stop.code === 64) airportStation(frame, b, windows, up, h, name);

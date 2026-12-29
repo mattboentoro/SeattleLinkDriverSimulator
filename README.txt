@@ -11,14 +11,18 @@ Choose a line, then select either terminal under Start from. Route map
 also lets you begin at an intermediate station. Tap Seattle for a downtown
 close-up. While driving, tap the station name for your location and history.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
-Station nameboards display the serving lines and local stop number. Hanging
-signs point to destinations. The orange 2 marks the two-car stopping area,
-not the route number. Green dots beside the rails mark the stop zone.
+Station nameboards display the serving lines and local stop number. Look
+to the right of the cab at Lynnwood City Center, Mountlake Terrace and
+Redmond Technology, and along the wall at Judkins Park. Hanging arrows
+point to destinations. The orange 2 marks the two-car stopping area, not
+the route number. Green dots beside the rails mark the stop zone.
 
 On both lines, a Link train arrives on the opposite track every two
 minutes of simulation time. The first arrival at your starting station
 is about 15 seconds into the run. Trains stop and open their platform-side
-doors in both passenger service and training. Pausing also stops their clock.
+doors in both passenger service and training. The black platform monitors
+show the next two arrivals for the selected line. Times are estimates based
+on the simulation, not live transit data. Pausing freezes the countdowns.
 
 Exploring the stations
 In Orbit (4), zoom out and drag around the train to follow a bridge to
@@ -76,11 +80,15 @@ the colored bands at Roosevelt, the windows at U District, the illuminated
 blue walls at University of Washington and the high trusses at Capitol Hill.
 Approaching Westlake from Capitol Hill, look up between the stairs for the
 terracotta clock. It advances with the simulation and stops when paused.
+On each platform wall, a brown Westlake plaque with a crown marks the
+center. The other signs use the same blue style as the rest of the line.
 Symphony has a coffered ceiling and Pioneer Square a ribbed vault.
 At International District/Chinatown, look up for the plaza roof, daylight
 openings and green-framed stair pavilions. The glass-block wall faces
 the red-tiled platform on the Union Station side.
 On the 1 Line the twin Beacon Hill caverns share three cross-passages.
+Between stations, look for the joints in the round tunnel rings, lighted
+walkways and cable trays. The I-90 and Bellevue tunnels have flatter roofs.
 
 Trackside signals and buses
 For a close view, start the northbound 1 Line at SODO and approach
@@ -109,6 +117,8 @@ sets for Stadium on the 1 Line or Judkins Park on the 2 Line. Wait for
 green before applying power. This is not a passenger stop. Passing the red
 light derails the train and ends passenger service immediately, regardless
 of score. In training the train resets at the marker instead.
+On the Lynnwood-bound 1 Line, the 2 Line flyover joins the tracks just
+before the Chinatown portal. This trailing switch requires no extra stop.
 
 Stadium district
 For a view of both parks from the cab, choose the 2 Line, set Start from to
@@ -219,6 +229,8 @@ station is not a win.
 Artwork
 artwork\seattle-link-simulator.png is the 1080 x 1080 square logo.
 Use artwork\seattle-link-simulator.svg to scale it without losing detail.
+The build uses the full logo on the loading screen and a transparent,
+text-free crop of the same artwork for the browser tab.
 artwork\link-driver-poster.png is a 1080 x 1350 (4:5) social post featuring
 the game's Link train, Seattle skyline and both routes.
 

@@ -8,7 +8,8 @@ const COAST_SPEED = 15 / MPH, DRAG = 1 / MPH;
 const BRAKE_FORCE = 2.8, BRAKE_RATE = BRAKE_FORCE / BRAKE_SECONDS;
 export const JOLT_LEVEL = .6;
 const JOLT_SPEED = 2, RELEASE_CUE = .4;
-const HEADWAY = 120, DWELL = 10, FIRST_ARRIVAL = 15;
+export const HEADWAY = 120;
+const DWELL = 10, FIRST_ARRIVAL = 15;
 const TERMINAL_SPEED = 25 / MPH;
 
 function opposingTimetable({ stops, legs }) {
@@ -101,12 +102,29 @@ export class Drive {
     this.departureCalled = false;
   }
 
+  // The platform displays and the trains use the same departure offset
+  // and simulation clock, including when starting at an intermediate stop.
+  get opposingPhase() {
+    const first = this.opposingStops.at(-1 - this.origin).arrival;
+    return (this.time + first + HEADWAY - FIRST_ARRIVAL) % HEADWAY;
+  }
+
+  platformArrival(index, opposite) {
+    if (!opposite && index === this.next) {
+      if (this.platform) return 0;
+      return Math.max(1, Math.ceil(this.distance / (this.limit / MPH)));
+    }
+    // In the other direction the interstation times run in reverse order.
+    const arrival = this.opposingStops.at(-1 - index).arrival;
+    const phase = opposite ? this.opposingPhase - arrival :
+      this.time + arrival - this.opposingStops.at(-1 - this.origin).arrival;
+    // A fractional timetable offset must not round an exact arrival up by a second.
+    const elapsed = (phase % HEADWAY + HEADWAY + 1e-8) % HEADWAY;
+    return elapsed < DWELL ? 0 : Math.ceil(HEADWAY - elapsed);
+  }
+
   get opposingTrains() {
-    // The first train is already approaching the chosen start. Thereafter
-    // only the simulation clock advances the service, not the player's speed.
-    const calls = this.opposingStops;
-    const first = calls.at(-1 - this.origin).arrival;
-    const phase = (this.time + first + HEADWAY - FIRST_ARRIVAL) % HEADWAY;
+    const calls = this.opposingStops, phase = this.opposingPhase;
     const trains = [];
     let i = 0;
     // Include the approach and run-out beyond the terminal platforms.

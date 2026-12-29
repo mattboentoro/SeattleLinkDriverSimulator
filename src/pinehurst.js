@@ -1,6 +1,7 @@
-import { PI, Parts, glass, panel, random, stairs, surface, unlit } from './gfx.js';
+import { PI, Parts, panel, random, stairs, surface, unlit } from './gfx.js';
 import { stationCover } from './district-roads.js';
-import { asphalt, glazing, masonry, railSteel } from './surfaces.js';
+import { asphalt, glazing, masonry, paintedSteel, stationGlass } from './surfaces.js';
+import { columnHardware, downspout, stripLight } from './station-details.js';
 import { shrub, tree, woodland } from './vegetation.js';
 import { jacksonPonds } from './extension-data.js';
 import { lake } from './water.js';
@@ -14,24 +15,26 @@ export function pinehurstStation(frame,h,name,icon) {
   base.box(0,.018,0,22.14,.14,69.7,0xc1b9af);
   for (let i=-5; i<=5; i++) base.box(0,.094,i*6.18,22,.016,.069,0x8a9093);
   for (const k of [-1,1]) {
-    const side = new Parts(stationCover(frame),railSteel,true);
+    const side = new Parts(stationCover(frame),paintedSteel,true);
     const x = k*7.04;
     side.box(x,h+4.62,0,4.94,.23,76,0xc7d0ce);
     side.box(k*9.48,h+4.44,0,.15,.49,76,white);
     side.box(k*4.64,h+4.44,0,.21,.31,76,steel);
-    side.layer(unlit).box(k*5.74,h+4.31,0,.13,.075,74,0xfff4da);
+    stripLight(side,k*5.74,h+4.31,0,74);
+    downspout(side,k*8.49,h+.523,32,h+4.49);
     for (let i=-6; i<=6; i++) {
-      const z = i*6.28;
+      const z = Math.abs(i)===5 ? Math.sign(i)*32 : i*6.28;
       side.box(k*8.66,h+2.37,z,.16,4.48,.17,steel);
+      columnHardware(side,k*8.66,h+.523,z,h+3.21);
       side.beam([k*8.66,h+3.21,z],[k*5.12,h+4.53,z],.14,.18,silver);
       side.box(x,h+4.44,z,4.84,.18,.12,steel);
       if (i===6 || Math.abs(z+3.14)>23) continue;
-      side.layer(glass).box(k*8.72,h+2.43,z+3.14,.08,3.81,6.2,0x8fb3c1);
+      side.layer(stationGlass).box(k*8.72,h+2.43,z+3.14,.08,3.81,6.2,0x8fb3c1);
       for (let j=1; j<4; j++) side.box(k*8.72,h+2.44,z+j*1.57,.12,3.84,.068,silver);
     }
     side.finish();
     for (const end of [-1,1]) {
-      const side = new Parts(stationCover(frame),railSteel,true);
+      const side = new Parts(stationCover(frame),paintedSteel,true);
       const lift = 9.96*k, z = end*29.67;
       side.box(lift,(h+4.34)/2,z,2.68,h+4.34,4.71,blue);
       side.box(lift,h+4.59,z,3.29,.26,5.26,white);
@@ -50,7 +53,7 @@ export function pinehurstStation(frame,h,name,icon) {
         const [u,y,v] = cap(a,1.32);
         side.box(u,y*.5,v,.13,y,.089,white);
         const high = cap(c,1.32)[1];
-        side.layer(glass).box(u,high*.5,v+end*length/20,.083,high,length/10,0x699cb6);
+        side.layer(stationGlass).box(u,high*.5,v+end*length/20,.083,high,length/10,0x699cb6);
       }
       const wall = end*17.23;
       base.box(k*8.43,2.54,wall,.47,5.2,20.04,0xba9382);

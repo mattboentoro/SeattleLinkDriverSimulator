@@ -47,7 +47,8 @@ const lake = [
 ];
 const redmond = [
   [8635,'E',null,'148th Ave NE'],
-  [8778,'W',null,'148th Ave NE'],
+  // Stay on the level approach, before the 148th Ave NE underpass in either direction.
+  [8828,'W',null,'148th Ave NE'],
   [9007,'E',null,'NE 40th St'],
   [9060,'W',null,'148th Ave NE'],
   [9200,'E',null,'NE 51st St'],

@@ -12,21 +12,24 @@ import { Buildings, lakeCrossing, mast, riverBend } from './scenery.js';
 import { fir, shrub, stone, tree, verge } from './vegetation.js';
 import { bus, crossingBus, vehicle } from './vehicles.js';
 import { Landscape } from './landscape.js';
+import { pointBlades, stadiumTurnout } from './junction.js';
 import { MetroGround } from './metro.js';
 import { frontagePlot } from './blocks.js';
-import { asphalt, ballast, bridge, masonry, platformDeck, railRust, railSteel, surfaceFinish, tactile } from './surfaces.js';
+import { asphalt, ballast, bridge, masonry, platformDeck, platformEdge, railRust, railSteel, surfaceFinish, tactile } from './surfaces.js';
 import { asphalt as roadColor } from './pavement.js';
 import { entranceIcon, stationSigns } from './signs.js';
 import { railSignal } from './rail-signal.js';
 import { stationCover, stationFrame } from './district-roads.js';
 import { stationArchitecture } from './station-architecture.js';
+import { platformEquipment } from './station-details.js';
 import { stationSite } from './station-sites.js';
 import { undergroundStation } from './underground.js';
+import { tunnelRuns } from './tunnel.js';
 import { buildBusBase } from './bus-bases.js';
 import { bridgeSigns, overheadRoads, roadBridge } from './overpasses.js';
 import { buildExtensionRoad } from './extension-roads.js';
 import { buildExtensionBlock } from './extension-blocks.js';
-import { LAKE_BELLEVUE, LANE, MID, OTHER, SOUTH_BELLEVUE, SPRING, STREET_Y, SURREY_TURN,
+import { GUIDEWAY, LAKE_BELLEVUE, LANE, MID, OTHER, SOUTH_BELLEVUE, SPRING, STREET_Y, SURREY_TURN,
   downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
   riverAt, roadCenter, roadSurface, trail520 } from './roads.js';
 import { corridorDetails, freightYard, guideLocations, highwayDetails, localFeatures, riverBridge, roadFurniture } from './wayside.js';
@@ -45,12 +48,12 @@ function local(s) {
 function viaduct(deck, s, station, height, route, bellevue, crossing) {
   const center = OTHER / 2;
   const wings = station?.side === 1;
-  const width = wings ? 18.1 : 11.65;
+  const width = wings ? 18.1 : GUIDEWAY.width;
   const run = (x, y, w, h, c) => strip(deck, s, s + 8, x, y, w, h, c);
   const split = bellevue && !station;
   if (!split) run(center, -.694, width, .93, 0xb2bdc5);
   for (const side of [-1, 1]) {
-    const trackX = side > 0 ? 0 : OTHER, edge = center + side * (width / 2 - .16);
+    const trackX = side > 0 ? 0 : OTHER, edge = center + side * (width / 2 - GUIDEWAY.railInset);
     if (split) {
       run(trackX, -.694, 4.78, .93, 0xcacdc9);
       run(trackX - side * 2.24, -.18, .27, .49, 0xe4e6df);
@@ -108,7 +111,7 @@ function viaduct(deck, s, station, height, route, bellevue, crossing) {
   deck.transform = null;
 }
 
-function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, crossing, route, overpass) {
+function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, route, overpass) {
   const { area, station, elevated, flyover, cut } = terrain;
   const height = route.height(s);
   const at = route.geo.outbound(s + 4);
@@ -119,7 +122,7 @@ function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, cros
   const run = (x, y, w, h, c) => strip(body, s - .025, s + 8.025, x, y, w, h, c);
   const eastChannel = route.line===2 && at>6380 && at<6560 && area!=='lake';
   if ((elevated || eastChannel) && area !== 'lake') viaduct(deck, s, station, height, route, flyover, crossing);
-  else run(OTHER / 2, -.71, 11.65, .97, elevated ? 0x939fa9 : 0x575c63);
+  else run(OTHER / 2, -.71, GUIDEWAY.width, .97, elevated ? 0x939fa9 : 0x575c63);
   if (!elevated && height > .7) {
     const depth = height + .8;
     run(OTHER / 2, -.8 - depth / 2, 11.41, depth, 0x8e9da3);
@@ -133,7 +136,7 @@ function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, cros
         body.box(...point(s + j, x, -.033), 3.42, .011, .034, 0x6c655e, 0, yaw(s + j));
         for (const k of [-1, 1]) body.box(...point(s + j + .12, x + k * .49, -.03), .085, .016, .11, steel, 0, yaw(s + j));
       }
-    } else {
+    } else if (area !== 'tunnel' || station) {
       strip(bed,s-.025,s+8.025,x,-.239,3.48,.07,0x706a60);
       for (let j = 0; j < 8; j++) {
         const a = s+j;
@@ -169,11 +172,14 @@ function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, cros
     }
   }
   if (s % 32 === 0 && area !== 'tunnel' && !station && !crossing && !overpass) {
-    body.transform = local(s);
-    const turnout = route.legs.some(l => l.hazard === 'switch' && s >= l.signal && s < l.signal + 32);
-    if (!turnout) mast(body, 2.33, route.legs.some(l => l.signal === s) ? -.67 : 0);
-    mast(body, OTHER - 2.33, 0, -1);
-    body.transform = null;
+    const branch = sodo && stadiumTurnout(route), marker = route.geo.outbound(s);
+    if (!branch || marker<branch.toe || marker>branch.rise) {
+      body.transform = local(s);
+      const turnout = route.legs.some(l => l.hazard === 'switch' && s >= l.signal && s < l.signal + 32);
+      if (!turnout) mast(body, 2.33, route.legs.some(l => l.signal === s) ? -.67 : 0);
+      mast(body, OTHER - 2.33, 0, -1);
+      body.transform = null;
+    }
   }
   if (station?.underground) return;
   const spring = route.line === 2 && area !== 'tunnel' && at > 7744 && at < 8310 && height < -.46;
@@ -191,26 +197,6 @@ function tracks(body, deck, bed, rails, overhead, light, walls, terrain, s, cros
       strip(walls[side],s,s+8,x-side*.35,2.62,.13,.29,0x427178);
       strip(walls[side],s,s+8,x-side*.43,2.58,.061,.08,0xfff6dd);
     }
-  }
-  if (area === 'tunnel') {
-    const edge = 3.27;
-    const span = edge * 2 - OTHER;
-    const roofY = 6.55;
-    if (inBellevue(route, s + 4)) run(MID, -.51, span, .44, 0x263744);
-    strip(overhead, s - .25, s + 8.25, OTHER / 2, roofY, span + .92, .89, 0x364451);
-    for (const side of [-1, 1]) {
-      const x = side === 1 ? edge : OTHER - edge;
-      const wall = walls[side];
-      strip(wall, s - .06, s + 8.06, x, roofY * .5, .59, roofY + .77, 0x47515d);
-      wall.box(...point(s, x - side * .28, roofY * .5), .22, roofY, .24, steel, 0, yaw(s));
-      for (const y of [.63, 1, 1.21]) strip(wall, s, s + 8, x - side * .39, y, .19, .092, night);
-      wall.box(...point(s + 3, x - side * .34, 3.83), .16, .14, 3.84, 0xe7fbff, 0, yaw(s + 3));
-      strip(wall, s, s + 8, x - side * .27, 2.62, .08, .24, 0x037c91);
-      overhead.beam(point(s, x - side * .32, 4.49), point(s, x - side * 1.76, 5.99), .29, .31, steel);
-    }
-    overhead.box(...point(s, OTHER / 2, roofY - .53), span, .34, .29, night, 0, yaw(s));
-    strip(walls[-1], s - .04, s + 8.04, OTHER / 2, 3.19, .48, 6.57, 0x46515b);
-    for (const x of [0, OTHER]) strip(light, s, s + 8, x - 2.31, .53, .066, .089, 0xffce86);
   }
 }
 
@@ -429,7 +415,7 @@ function neighborhood(root, route, start, junctions, ground, guides, overpasses)
   const wires = group(root);
   wires.name = 'ceiling';
   const top = new Parts(wires);
-  const light = new Parts(wires, unlit);
+  const light = new Parts(wires, unlit), bores = [];
   const walls = {};
   for (const side of [-1, 1]) {
     const wall = group(root);
@@ -451,13 +437,14 @@ function neighborhood(root, route, start, junctions, ground, guides, overpasses)
     const { area } = terrain;
     const crossing = junctions.find(j => Math.abs(j.s - s - 4) <= (j.freeway ? 18 : j.wide ? 16 : 11));
     const overhead = overpasses.find(o => Math.abs(o.s-s-4) < o.half+7);
-    tracks(b, deck, bed, rails, top, light, walls, terrain, s, crossing, route, overhead);
+    tracks(b, deck, bed, rails, top, walls, terrain, s, crossing, route, overhead);
     if (route.line===1) {
       const marker = route.geo.outbound(s+28);
       if (marker>=5530 && marker<5694) freightYard(b,route,s);
     }
     if (terrain.station?.underground) continue;
     if (area === 'tunnel') {
+      bores.push(s);
       const marker = route.geo.outbound(s+28);
       if (marker<2470) {
         // The bore is shallow in the compressed approach. Run the bank
@@ -567,6 +554,7 @@ function neighborhood(root, route, start, junctions, ground, guides, overpasses)
       streetBlock(b, buildings[side > 0 ? 0 : 1], route, terrain, side, s, junctions, exclusions);
     }
   }
+  if (bores.length) tunnelRuns(route,bores,b,top,light,walls);
   b.finish();
   deck.finish();
   bed.finish();
@@ -592,25 +580,28 @@ function station(root, st, route, index, ground) {
   let district;
   roof.name = airport ? 'station-cover' : 'cutaway';
   if (st.ramp) district = technologyBridge(root, route, st.ramp);
-  const name = stationSigns(root, roof, b, up, st, route, platforms, airport || bellevue);
+  const {name, arrivals} = stationSigns(root, roof, b, up, st, route, platforms);
+  const frame = stationFrame(root,route,st);
+  platformEquipment(frame,st,route.height(st.s)-STREET_Y);
   if (airport) airportPlatform(root, roof, route, st, name);
   else if (bellevue) bellevuePlatform(root, route, st, name);
   else if (st.underground) district = { clock:undergroundStation(root,route,st,name) };
   else {
-    const frame = stationFrame(root, route, st);
     stationArchitecture(frame,route,st,name,st.level === 'Elevated' ? entranceIcon() : null);
     district = stationSite(frame,route,st,ground) ?? district;
   }
+  const slabs = b.layer(platformDeck), domes = b.layer(tactile), edges = b.layer(platformEdge);
   for (const x of platforms) {
     const dir = x > 0 ? 1 : -1;
-    const slabs = b.layer(platformDeck), domes = b.layer(tactile);
     for (let s = st.s - 64; s < st.s + 16; s += 8) {
       const run = (xx, y, w, h, c) => strip(b, s - .014, s + 8.014, xx, y, w, h, c);
-      run(x, -.11, 3.84, 1.23, concrete);
-      strip(slabs, s - .014, s + 8.014, x, .496, 3.87, .054, 0xd0cabc);
+      strip(edges,s-.014,s+8.014,x,-.11,3.84,1.23,concrete);
+      strip(slabs,s,s+8,x,.496,3.87,.054,st.underground ? 0xc9c8c3 : 0xbbb9b0);
       for (const edge of st.underground && side > 0 ? [-dir] : [-1, 1]) {
-        strip(domes, s - .014, s + 8.014, x + edge * 1.72, .535, .355, .04, 0xffffff);
+        strip(domes,s,s+8,x+edge*1.72,.535,.355,.04,0xffffff);
         run(x + edge * 1.472, .535, .061, .026, 0xeee9df);
+        run(x+edge*1.92,.449,.053,.062,0x706e61);
+        run(x+edge*1.924,.39,.027,.025,0x32373b);
       }
       b.box(...point(s, x, .528), 3.16, .013, .041, steel, 0, yaw(s));
       if (st.name === 'Stadium' || st.name === 'SODO') run(x+.33,.526,1.45,.013,0xaa7464);
@@ -632,7 +623,7 @@ function station(root, st, route, index, ground) {
   b.finish();
   art.finish();
   up.finish();
-  return district;
+  return { ...district, arrivals };
 }
 
 function speedSign(root, b, s, limit) {
@@ -644,10 +635,7 @@ function speedSign(root, b, s, limit) {
 
 function switchBlades(root, s) {
   const moving = group(root), blades = new Parts(moving);
-  for (const x of [-.57, .57]) {
-    blades.beam(point(s + 1, x, .017), point(s + 6, x + .13, .017), .09, .079, 0xcbd6da);
-  }
-  blades.beam(point(s + 2, -.91, -.028), point(s + 2, .91, -.028), .093, .077, yellow);
+  pointBlades(blades,s+1);
   blades.finish();
   return (red, fraction) => {
     const offset = .15 * (red ? 1 - 2 * fraction : -1);
@@ -800,7 +788,7 @@ export class World {
       if (parts.length) obj.updateMatrixWorld(true);
       const covers = parts.map(part => ({ part, bounds: new T.Box3().setFromObject(part) }));
       this.items.set(key, { obj, setSignal: typeof result === 'function' ? result : null,
-        road: result?.paths ? result : null, clock: result?.clock, markers: obj.getObjectByName('stop-zone'),
+        road: result?.paths ? result : null, clock: result?.clock, arrivals: result?.arrivals, markers: obj.getObjectByName('stop-zone'),
         roof: obj.getObjectByName('cutaway'),
         covers, ceiling: obj.getObjectByName('ceiling'),
         left: obj.getObjectByName('wall-1'), right: obj.getObjectByName('wall1') });
@@ -869,6 +857,7 @@ export class World {
     const target = this.items.get(`stop${d.next}`);
     for (const item of this.items.values()) {
       item.clock?.(d.time);
+      item.arrivals?.(d);
       if (item.markers) item.markers.visible = item === target;
       if (item.roof) item.roof.visible = mode === 0 || mode === 2;
       for (const { part } of item.covers) part.visible = !portal;
