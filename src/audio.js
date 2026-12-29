@@ -35,13 +35,22 @@ export class Sound {
       this.roll = ctx.createGain();
       this.roll.gain.value = 0;
       source.connect(this.filter).connect(this.roll).connect(this.master);
+      const patter = ctx.createBiquadFilter();
+      patter.type = 'bandpass';
+      patter.frequency.value = 2200;
+      this.rain = ctx.createGain();
+      this.rain.gain.value = 0;
+      source.connect(patter).connect(this.rain).connect(this.master);
       source.start();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
   setPaused(paused) {
     this.paused = paused;
-    if (paused || !this.enabled) this.speech?.cancel();
+    if (paused || !this.enabled) {
+      this.speech?.cancel();
+      this.rain?.gain.setTargetAtTime(0, this.ctx.currentTime, .024);
+    }
     if (!paused) this.unlock();
     if (this.ctx) this.master.gain.setTargetAtTime(paused || !this.enabled ? 0 : .44, this.ctx.currentTime, .024);
   }
@@ -58,6 +67,7 @@ export class Sound {
     this.motor.gain.setTargetAtTime(volume, t, .11);
     this.filter.frequency.setTargetAtTime(99 + d.v * 15, t, .11);
     this.roll.gain.setTargetAtTime(Math.min(.39, d.v * .02) + d.shake * 1.2, t, .08);
+    this.rain.gain.setTargetAtTime(.044 * d.rain, t, .1);
   }
   chime(notes, interval = .16, length = .45, type = 'sine') {
     const ctx = this.ctx;

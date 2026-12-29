@@ -5,7 +5,7 @@ import { inBellevue, landmarks, nearBellevue } from './geography.js';
 import { dispose, ease, group, keep, pitch, point, setTrack, yaw } from './gfx.js';
 import { titleScene, sky } from './scenery.js';
 import { leaves, sightline } from './vegetation.js';
-import { outdoorTime, reflectionLight, skyLight, sunDirection } from './daylight.js';
+import { outdoorTime, rainfall, rainStreaks, reflectionLight, skyLight, sunDirection } from './daylight.js';
 import { Occlusion } from './occlusion.js';
 import { cover, detail, trackScans } from './surfaces.js';
 import { water } from './water.js';
@@ -120,7 +120,7 @@ export class View {
   menu(route) {
     if (this.playRoot) {
       dispose(this.playRoot);
-      this.playRoot = this.world = this.riders = null;
+      this.playRoot = this.world = this.riders = this.rain = null;
     }
     if (!this.hero) this.hero = titleScene(this.scene);
     this.changeTrain(route);
@@ -134,6 +134,7 @@ export class View {
   }
   renderMenu() {
     outdoorTime.value = 0;
+    rainfall.value = 0;
     sightline.value = 0;
     const c = this.camera, a = c.aspect;
     c.up.set(0, 1, 0);
@@ -169,6 +170,8 @@ export class View {
     setTrack(route);
     this.changeTrain(route);
     this.playRoot = group(this.scene);
+    this.rain = rainStreaks(this.train.segments);
+    this.playRoot.add(this.rain);
     this.world = new World(this.playRoot, route, this.aerial, this.marks);
     this.riders = new Riders(this.playRoot, this.train);
     this.scene.fog = new T.Fog(0xc6dfef, 81, 390);
@@ -193,6 +196,9 @@ export class View {
     const cameraS = s - [1.76, LENGTH + 11, passengerEye, 8.2][this.mode];
     const terrain = terrainAt(d.route, cameraS);
     const underground = terrain.area === 'tunnel';
+    rainfall.value = underground ? 0 : ease(d.rain);
+    this.rain.visible = rainfall.value > 0;
+    this.rain.material.uniforms.speed.value = d.v;
     const marker = d.route.geo.outbound(cameraS + 24);
     const bellevue = inBellevue(d.route, cameraS);
     const deck = bellevue ? Math.min(marker - 7270, 7744 - marker) / 81 : 0;
@@ -305,12 +311,12 @@ export class View {
   draw(x, z, underground, height = 0) {
     this.sun.target.position.set(x, height, z);
     this.sun.position.copy(this.sun.target.position).addScaledVector(sunDirection, 135);
-    this.sun.intensity = underground ? .34 : 3.56;
-    reflectionLight.value = underground ? 0 : 1;
+    this.sun.intensity = underground ? .34 : 3.56 - 2.3 * rainfall.value;
+    reflectionLight.value = underground ? 0 : 1 - .46 * rainfall.value;
     this.probe.intensity = underground ? 0 : .48;
     this.fill.color.set(underground ? 0xe5f6ff : 0xf4f8ff);
     this.fill.groundColor.set(underground ? 0xb9b9c4 : 0xffdec6);
-    this.fill.intensity = underground ? 1.83 : .34;
+    this.fill.intensity = underground ? 1.83 : .34 + .2 * rainfall.value;
     this.sky.position.copy(this.camera.position);
     this.camera.updateProjectionMatrix();
     this.occlusion.render(this.renderer, this.scene, this.camera, underground ? .1 : !this.hero && this.mode === 2 ? .24 : 1);

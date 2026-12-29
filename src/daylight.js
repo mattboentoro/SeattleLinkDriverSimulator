@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { random } from './gfx.js';
 
 // Seattle, early September at 12:00 PDT. World axes are east, up, south.
 // The 2K panorama's sun is at (1218,239), 48 degrees above the horizon.
@@ -8,6 +9,7 @@ const rotation = 1.5 * Math.PI - bearing - 2 * Math.PI * 1218 / 2048;
 export const skyTexture = { value: null };
 export const reflectionLight = { value: 1 };
 export const outdoorTime = { value: 0 };
+export const rainfall = { value: 0 };
 export const skySampling = `
   uniform sampler2D panorama;
   vec3 skyAt(vec3 ray) {
@@ -21,7 +23,7 @@ export function skyDome(map) {
   skyTexture.value = map;
   const material = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false,
-    uniforms: { panorama: skyTexture, sun: { value: sunDirection } },
+    uniforms: { panorama: skyTexture, sun: { value: sunDirection }, rain: rainfall },
     vertexShader: `
       varying vec2 vUv;
       varying vec3 direction;
@@ -33,6 +35,7 @@ export function skyDome(map) {
     fragmentShader: `
       uniform sampler2D panorama;
       uniform vec3 sun;
+      uniform float rain;
       varying vec2 vUv;
       varying vec3 direction;
       void main() {
@@ -42,7 +45,8 @@ export function skyDome(map) {
         vec3 tint = mix(vec3(.83,.98,1.12), vec3(1.24,1.06,.86), pow(facing, 4.));
         vec3 horizon = vec3(.58,.69,.78) + vec3(.64,.36,.12) * pow(facing, 3.);
         vec3 color = mix(horizon, light * tint, smoothstep(-.035, .285, ray.y));
-        gl_FragColor = vec4(color, 1.);
+        vec3 cloud = vec3(.38,.43,.48) + .19 * min(color, vec3(1.6));
+        gl_FragColor = vec4(mix(color, cloud, rain * .85), 1.);
         #include <colorspace_fragment>
       }`
   });
@@ -50,6 +54,47 @@ export function skyDome(map) {
   dome.rotation.y = rotation;
   dome.renderOrder = -10;
   return dome;
+}
+
+export function rainStreaks(segments) {
+  const rng = random(217), points = new Float32Array(4608 * 6);
+  for (let i = 0; i < points.length; i += 6) {
+    for (let j = 0; j < 3; j++) points[i+j] = points[i+j+3] = rng();
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.BufferAttribute(points, 3));
+  const material = new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { time: outdoorTime, rain: rainfall, speed: { value: 0 },
+      cars: { value: segments.map(s => s.pivot.matrixWorld) } },
+    vertexShader: `
+      uniform float time, rain, speed;
+      uniform mat4 cars[${segments.length}];
+      varying float opacity;
+      void main() {
+        // Wrap whole drops around the eye, but let the train travel through them.
+        vec3 fall = vec3(1.2, -6. - 2.7 * position.x, .35);
+        vec3 p = mod(position * 28. + time * fall - cameraPosition + 14., 28.) - 14.;
+        float range = length(p);
+        float fade = smoothstep(1.6, 3., range) * (1. - smoothstep(7., 14., range));
+        // Keep the inside of each articulated half dry, even looking down the aisle.
+        for (int i = 0; i < ${segments.length}; i++) {
+          vec3 local = (cameraPosition - cars[i][3].xyz + p) * mat3(cars[i]);
+          if (abs(local.x) < 1.55 && abs(local.z) < 6.8 && local.y < 3.8) fade = 0.;
+        }
+        float tail = float(gl_VertexID % 2);
+        p -= (fall + cars[0][2].xyz * speed) * .015 * tail;
+        opacity = rain * fade * (.19 + .18 * position.y) * (1. - .87 * tail);
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * p, 1.);
+      }`,
+    fragmentShader: `
+      varying float opacity;
+      void main() { gl_FragColor = vec4(.68, .78, .89, opacity); }`
+  });
+  const drops = new T.LineSegments(geometry, material);
+  drops.frustumCulled = false;
+  drops.layers.set(1);
+  return drops;
 }
 
 // Sample the same oriented HDR sky for the glass, without a second scene

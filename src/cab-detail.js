@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Parts, keep, random, texture } from './gfx.js';
-import { outdoorTime, reflectionLight, sunDirection } from './daylight.js';
+import { outdoorTime, rainfall, reflectionLight, sunDirection } from './daylight.js';
 import { windscreen } from './carbody.js';
 import { wornMetal } from './surfaces.js';
 
@@ -164,7 +164,7 @@ const desk = keep(new T.MeshLambertMaterial({
 // Wiper arcs, road film and dust baked once; sun glare is view dependent.
 const film = keep(new T.ShaderMaterial({
   transparent: true, depthWrite: false, side: T.DoubleSide, fog: false,
-  uniforms: { sun: { value: sunDirection }, daylight: reflectionLight },
+  uniforms: { sun: { value: sunDirection }, daylight: reflectionLight, rain: rainfall, time: outdoorTime },
   vertexShader: `
     varying vec2 vUv;
     varying vec3 ray, facing;
@@ -177,7 +177,7 @@ const film = keep(new T.ShaderMaterial({
     }`,
   fragmentShader: `
     uniform vec3 sun;
-    uniform float daylight;
+    uniform float daylight, rain, time;
     varying vec2 vUv;
     varying vec3 ray, facing;
     float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
@@ -210,7 +210,28 @@ const film = keep(new T.ShaderMaterial({
       float desk = (1. - smoothstep(.0, .3, vUv.y)) * .05 * pow(1. - abs(dot(view, facing)), 2.);
       vec3 color = mix(vec3(.62, .6, .55), vec3(1.25, 1.18, 1.05), min(glare, 1.));
       float alpha = dirt * (.08 + .55 * glare) + glare * .05 + desk;
-      gl_FragColor = vec4(color * (.55 + glare), clamp(alpha, 0., .7));
+      color *= .55 + glare;
+      if (rain > 0.) {
+        // Beads form on the glass, run a little, then drain. The swept
+        // patch stays clearer than the edges of the windscreen.
+        vec2 grid = p * 24.;
+        grid.y += hash(vec2(floor(grid.x), 1.7));
+        vec2 cell = floor(grid);
+        float seed = hash(cell), cycle = hash(cell + 6.) + time * (.11 + .12 * seed);
+        float age = fract(cycle);
+        cell += floor(cycle) * 17.;
+        vec2 drop = fract(grid) - .3 - .4 * vec2(hash(cell - 4.), hash(cell + 8.));
+        drop.y = .86 * drop.y + .2 * age * age * age;
+        drop /= .065 + .14 * seed * seed;
+        float r = length(drop);
+        float bead = rain * (1. - .57 * swept) * (1. - smoothstep(.8, 1.1, r))
+          * smoothstep(0., .12, age) * (1. - smoothstep(.53, .88, age));
+        float glint = 1. - smoothstep(.08, .55, length(drop - vec2(-.27, .38)));
+        vec3 water = mix(vec3(.025, .04, .06), vec3(1.2, 1.32, 1.42), clamp(glint - drop.y, 0., 1.));
+        color = mix(color, water, bead);
+        alpha = mix(alpha, .06 + .29 * smoothstep(.41, .86, r) + .5 * glint, bead);
+      }
+      gl_FragColor = vec4(color, clamp(alpha, 0., .7));
     }`
 }));
 

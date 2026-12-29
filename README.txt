@@ -296,6 +296,10 @@ highlight glow and distance haze are applied to the 3D view, not the HUD.
 Drifting cloud shadows cross the ground, and the image uses an ACES film
 response with a cool-neutral grade. Roads, lots and platforms are damp
 from a morning shower: low spots hold shallow puddles that reflect the sky.
+Every trip starts with normal daylight, even from an intermediate station.
+Some runs get a brief, light shower on a random stretch of open track
+in the middle half of the journey. Rain beads on the cab glass and fades
+with the simulation clock. It does not change braking or scoring.
 On desktop browsers, contact shading also adds one bounce of nearby color
 and a light film grain; touch devices skip both to stay smooth. If frames
 stay below 40 fps for more than a second and a half while driving, the game

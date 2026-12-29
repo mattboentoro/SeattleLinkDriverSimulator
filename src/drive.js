@@ -1,3 +1,5 @@
+import { terrainAt } from './routes.js';
+
 export const MPH = 2.236936;
 export const ZONE = 7;
 export const SIGNAL_HOLD = 3;
@@ -71,6 +73,22 @@ function exchangeFor(riders, index, last) {
   return { leave, board, stay, duration: 2.6 + .12 * (leave.length + board.length) };
 }
 
+function planShower(route, origin) {
+  if (Math.random() >= .65) return null;
+  const distance = route.stops.at(-1).s - origin, starts = [];
+  // Scan the middle half of the remaining trip backwards so each possible
+  // start has at least 160 m of open track before the next roof or portal.
+  let end = origin + distance * .75;
+  for (let at = end; at >= origin + distance * .25; at -= 2) {
+    const { area, station, overpass } = terrainAt(route, at);
+    if (area === 'tunnel' || station || overpass) end = at - 2;
+    else if (end - at >= 160) starts.push({ at, end });
+  }
+  if (!starts.length) return null;
+  const stretch = starts[Math.floor(Math.random() * starts.length)];
+  return { ...stretch, startTime: null, duration: 16 + Math.random() * 12 };
+}
+
 export class Drive {
   constructor(route, origin = 0, { training = false } = {}) {
     this.route = route;
@@ -81,6 +99,7 @@ export class Drive {
     this.state = 'driving';
     this.derailed = false;
     this.s = route.stops[origin].s;
+    this.shower = planShower(route, this.s);
     this.v = this.accel = this.time = this.jolt = this.shake = 0;
     this.score = training ? null : 100;
     this.served = this.missed = this.boarded = this.crashes = this.jolts = 0;
@@ -144,6 +163,13 @@ export class Drive {
       }
     }
     return trains;
+  }
+
+  get rain() {
+    const shower = this.shower;
+    if (!shower || shower.startTime === null) return 0;
+    const elapsed = this.time - shower.startTime;
+    return clamp(Math.min(elapsed / 3, (shower.duration - elapsed) / 5, (shower.end - this.s) / 60), 0, 1);
   }
 
   get stop() { return this.route.stops[this.next]; }
@@ -332,6 +358,7 @@ export class Drive {
     this.s += .5 * (v0 + this.v) * dt;
     this.signal(dt);
     if (this.state !== 'driving') return;
+    if (this.shower && this.s >= this.shower.at) this.shower.startTime ??= this.time;
     this.overspeed = this.overspeeding ? this.overspeed + dt : 0;
     if (this.overspeed >= 1.6) {
       this.points(-4, `Speeding · ${this.limit} mph limit`);

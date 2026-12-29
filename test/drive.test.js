@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Drive, MPH, ZONE } from '../src/drive.js';
-import { makeRoute } from '../src/routes.js';
+import { makeRoute, terrainAt } from '../src/routes.js';
 
 function run(d, seconds, power = false, brake = false) {
   for (let i = 0; i < seconds * 60; i++) d.tick(1 / 60, power, brake);
@@ -16,6 +16,54 @@ function serve(d) {
   run(d, 2);
   assert.equal(d.doors, 'closed');
 }
+
+test('a run can stay dry or get one shower on open track in the middle of the trip', t => {
+  const route = makeRoute(2);
+  let roll;
+  t.mock.method(Math, 'random', () => roll);
+  function trip(choice) {
+    roll = choice;
+    const d = new Drive(route, 0, { training: true });
+    d.tick(300);
+    assert.equal(d.rain, 0, 'Waiting at the origin must not start the shower');
+    let first;
+    for (let i = 0; i < 6000 && d.state === 'driving'; i++) {
+      const before = d.rain;
+      d.tick(.1, true);
+      if (!d.rain) continue;
+      if (!before) {
+        assert.equal(first, undefined, 'Second shower in the same run');
+        first = d.s;
+      }
+      const progress = d.s / route.stops.at(-1).s;
+      assert.ok(progress >= .25 && progress <= .75);
+      const { area, station, overpass } = terrainAt(route, d.s);
+      assert.ok(area !== 'tunnel' && !station && !overpass);
+    }
+    assert.equal(d.state, 'finished');
+    return first;
+  }
+  assert.equal(trip(.95), undefined);
+  const a = trip(.1), b = trip(.5);
+  assert.ok(a > 0 && b > 0 && a !== b);
+});
+
+test('a shower on a short run fades away on simulation time even if the train stops', t => {
+  t.mock.method(Math, 'random', () => .3);
+  const route = makeRoute(1, true), d = new Drive(route, route.stops.length - 2);
+  serve(d);
+  d.v = 6;
+  for (let i = 0; i < 60 && !d.rain; i++) d.tick(1);
+  assert.ok(d.rain > 0 && d.rain < 1);
+  assert.ok(d.s >= d.leg.start + d.leg.length / 4);
+  d.v = 0;
+  d.tick(3);
+  assert.equal(d.rain, 1);
+  d.tick(12);
+  assert.ok(d.rain > 0 && d.rain < 1);
+  d.tick(10);
+  assert.equal(d.rain, 0);
+});
 
 test('opposing Link trains serve every platform two minutes apart in either direction', () => {
   for (const line of [1, 2]) for (const reverse of [false, true]) {
