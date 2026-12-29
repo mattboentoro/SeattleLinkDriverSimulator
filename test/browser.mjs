@@ -21,11 +21,29 @@ async function play(mobile) {
     if (!process.env.CAPTURE) return;
     await page.screenshot({ path: resolve('dist', `${mobile ? 'mobile' : 'wide'}-${file}.png`) });
   };
+  // Hold one decoded image past the page load event, even on a warm cache.
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      HTMLImageElement.prototype.decode = decode;
+      await decode.call(this);
+      await new Promise(resolve => { window.releaseImage = resolve; });
+    };
+  });
   await page.goto(url);
-  await page.waitForFunction(() => document.querySelector('#views button') && document.querySelector('#notice').hidden);
-  // Signs are cached canvas textures: a webfont loaded later won't repaint them.
-  assert.ok(await page.evaluate(() => [...document.fonts].some(
-    face => face.family.includes('Highway Gothic') && face.status === 'loaded')));
+  await page.waitForFunction(() => !!window.releaseImage);
+  assert.ok(await page.isVisible('#loading'));
+  assert.ok(await page.isHidden('#start'));
+  await screenshot('loading');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('m');
+  assert.ok(await page.isHidden('#hud') && await page.isHidden('#panel'));
+  await page.evaluate(() => window.releaseImage());
+  await page.waitForSelector('#start:visible, #notice:visible');
+  assert.ok(await page.isVisible('#start'), await get('#notice'));
+  assert.ok(await page.isHidden('#loading'));
+  assert.ok(await page.evaluate(() => ['Highway Gothic', 'Inter', 'Barlow'].every(name =>
+    [...document.fonts].some(face => face.family.includes(name) && face.status === 'loaded'))));
   assert.ok(!await page.isChecked('#training'));
   await screenshot('home');
   if (mobile) await click('[data-line="2"]');

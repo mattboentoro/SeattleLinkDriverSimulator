@@ -750,8 +750,9 @@ function streetDetails(root, { at }, paths) {
     [-8,372,14,'S 200th St'],[26,372,14,'S 200th St'],[48,-110,14,'S 170th St']]) {
     for (const k of [-1,1]) {
       const sx = x + k * 8.3, sz = z + k * (w / 2 + 1);
+      b.box(sx,-.1,sz,1.08,.62,1.08,gray);
       b.cyl(sx,3.12,sz,.116,6.32,steel);
-      signalArm(b,[sx,5.98,sz],[sx-9*k,5.98,sz],k>0 ? 0 : PI,name,[5.18,8.11],{stop:true});
+      signalArm(b,[sx,5.98,sz],[sx-9*k,5.98,sz],name,[5.18,8.11],{stop:true});
       if (x !== -8) {
         b.box(sx,5.98,sz-4.45*k,.19,.18,9,steel);
         streetBlade(b,x > 0 ? 'International Blvd' : '28th Ave S',sx-k*.19,5.78,sz-3.02*k,-k*PI/2);

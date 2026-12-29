@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { keep, PI } from './gfx.js';
+import { keep } from './gfx.js';
 import { reflective } from './daylight.js';
 import { bezel, hood, leds } from './rail-signal.js';
 
@@ -52,13 +52,11 @@ const housing = keep(mergeGeometries([
 ]));
 
 // The origin is on the mast arm. Local +Z faces approaching traffic.
-export function roadSignal(b,x,y,z,angle,stop,bothSides=false) {
+export function roadSignal(b,x,y,z,angle,stop) {
   const plates = b.layer(sheeting), shells = b.layer(enamel), lights = b.layer(glass);
-  for (const face of bothSides ? [angle,angle+PI] : [angle]) {
-    plates.add(plate,x,y,z,1,1,1,0xffffff,0,face);
-    for (const dy of [-spacing,0,spacing]) shells.add(housing,x,y+dy,z,1,1,1,0xffffff,0,face);
-    lights.add(disk,x,y+spacing,z,1,1,1,stop ? red : 0x554045,0,face);
-    lights.add(disk,x,y,z,1,1,1,0x544d40,0,face);
-    lights.add(disk,x,y-spacing,z,1,1,1,stop ? 0x364e4c : green,0,face);
-  }
+  plates.add(plate,x,y,z,1,1,1,0xffffff,0,angle);
+  for (const dy of [-spacing,0,spacing]) shells.add(housing,x,y+dy,z,1,1,1,0xffffff,0,angle);
+  lights.add(disk,x,y+spacing,z,1,1,1,stop ? red : 0x554045,0,angle);
+  lights.add(disk,x,y,z,1,1,1,0x544d40,0,angle);
+  lights.add(disk,x,y-spacing,z,1,1,1,stop ? 0x364e4c : green,0,angle);
 }

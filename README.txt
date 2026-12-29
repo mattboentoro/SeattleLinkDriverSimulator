@@ -2,8 +2,10 @@ LINK DRIVER | Seattle light rail
 
 Play
 Open Link-Driver.html in a browser with WebGL 2 enabled. The file is
-self-contained. A static web host can also serve it unchanged. Voice
-announcements use the browser's speech support; captions are built in.
+self-contained. A static web host can also serve it unchanged. The loading
+screen stays up until the game has downloaded, the scenery and fonts are
+ready, and the 3D menu has rendered. Voice announcements use the browser's
+speech support; captions are built in.
 
 Choose a line, then select either terminal under Start from. Route map
 also lets you begin at an intermediate station. Tap Seattle for a downtown
@@ -88,9 +90,9 @@ lens. Red at the top means stop; green at the bottom means proceed.
 The junction uses a two-lens LED signal. Its route appears in the cab
 guidance when the switch clears.
 
-On each traffic signal arm, the street name sits next to the support pole.
-The three-lens lights with yellow-bordered backplates hang farther out
-over the lanes. They face road traffic and do not control Link trains.
+As you approach a road signal, the pole stands by the right sidewalk.
+The street name sits next to the pole and the yellow-bordered lights
+hang farther left over the lanes. They do not control Link trains.
 
 The parked coaches use the blue and gold King County Metro design. Look
 across I-5 between the Shoreline stops for North Base, on both sides of

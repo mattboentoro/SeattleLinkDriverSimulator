@@ -54,10 +54,11 @@ export function streetBlade(b, name, x, y, z, angle, subtitle = '', width = blad
   blade.name = name;
 }
 
-// Measure along the arm from the pole, independent of which way the sign
-// faces. Leave space for the detector and the first signal's backplate.
-export function signalArm(b,pole,tip,angle,name,offsets,{stop=false,bothSides=false,subtitle}={}) {
+// From the driver's right curb the arm extends left: pole, name, then lights.
+// Derive the facing from that span, including on curved and reversed routes.
+export function signalArm(b,pole,tip,name,offsets,{stop=false,subtitle}={}) {
   const [x,y,z] = pole, dx = tip[0]-x, dz = tip[2]-z, length = Math.hypot(dx,dz);
+  const angle = Math.atan2(dz,-dx);
   const at = (d,h=0,front=0) => [x+dx*d/length+front*Math.sin(angle),y+h,z+dz*d/length+front*Math.cos(angle)];
   const first = Math.min(...offsets), inset = .6;
   const width = Math.min(bladeWidth(name),first-inset-.85);
@@ -66,7 +67,7 @@ export function signalArm(b,pole,tip,angle,name,offsets,{stop=false,bothSides=fa
   streetBlade(b,name,...at(inset+width/2,-.07,.11),angle,subtitle,width);
   b.cyl(...at(detector,.12),.028,.16,0x393b42);
   b.box(...at(detector,.243),.106,.16,.113,0x393b42);
-  for (const d of offsets) roadSignal(b,...at(d),angle,stop,bothSides);
+  for (const d of offsets) roadSignal(b,...at(d),angle,stop);
 }
 
 function arrow(c, x, y, direction) {
@@ -645,7 +646,10 @@ export function localFeatures(b, route, start, end, guides, crossings) {
     for (const k of [-1,1]) {
       const kind = frontage(route,s,k);
       if (kind === 'freeway' || k === shortSide) continue;
-      const mark = s+k*(wide ? 10.31 : 6.31), u = roadCenter(k), angle = yaw(mark) + (k < 0 ? PI : 0);
+      // At a T-junction the sidewalk ends at the near stop bar.
+      const half = wide ? 10 : 6;
+      const near = kind==='street' && frontage(route,s+k*(half+1),k)!=='street';
+      const mark = s+(near ? -k : k)*(half+.31), u = roadCenter(k), angle = yaw(mark) + (k < 0 ? PI : 0);
       const edge = u+k*5.04;
       const first = (k > 0) !== route.reverse;
       const label = first || !other ? name : other;
@@ -655,7 +659,7 @@ export function localFeatures(b, route, start, end, guides, crossings) {
         continue;
       }
       b.cyl(...groundPoint(mark,edge,2.88),.104,6.18,steel);
-      signalArm(b,groundPoint(mark,edge,5.84),groundPoint(mark,u-k*4.08,5.84),angle,label,[5.52,8.53]);
+      signalArm(b,groundPoint(mark,edge,5.84),groundPoint(mark,u-k*4.08,5.84),label,[5.52,8.53]);
       if (kind === 'median' || kind === 'busway')
         streetBlade(b,kind === 'median' ? 'MLK Jr Way S' : 'SODO Busway',
           ...groundPoint(mark,edge-k*.23,5.04),angle-PI/2);

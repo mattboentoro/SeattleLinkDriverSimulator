@@ -27,15 +27,18 @@ import { undergroundStation } from '../src/underground.js';
 import { leds, railSignal } from '../src/rail-signal.js';
 import { guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
 import { bus, busAtlas, crossingBus, vehicle } from '../src/vehicles.js';
+import { buildStadiumDistrict } from '../src/stadiums.js';
+import { junction } from '../src/junction.js';
 import { water } from '../src/water.js';
 import atlas from '../src/metro-atlas.json' with { type: 'json' };
 
 const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol Hill',
   'Westlake', 'Symphony', 'Pioneer Square', 'International District/Chinatown'];
 
-// Only the lettering on signs needs a canvas. Raycast the real geometry.
+// Stub the painted textures, but raycast the real street geometry.
 function signCanvas(t) {
-  const ctx = { fillRect(){}, fillText(){}, beginPath(){}, roundRect(){}, stroke(){} };
+  const ctx = { fillRect(){}, fillText(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){},
+    moveTo(){}, arc(){}, closePath(){}, fill(){}, createLinearGradient: () => ({ addColorStop(){} }) };
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => { delete globalThis.document; });
 }
@@ -304,11 +307,11 @@ test('the cab sees exactly one lit aspect under the visors before and after clea
 test('road signal visors leave three visible lenses and only the selected lamp lit from below', t => {
   signCanvas(t);
   const root = new Group(), parts = new Parts(root), ray = new Raycaster(), color = new Color();
-  signalArm(parts,[-8,5.8,0],[-1,5.8,0],0,'Main St',[6],{stop:true,bothSides:true});
-  signalArm(parts,[8,5.8,0],[1,5.8,0],Math.PI,'Main St',[6]);
+  signalArm(parts,[-8,5.8,0],[-1,5.8,0],'Main St',[6],{stop:true});
+  signalArm(parts,[8,5.8,0],[1,5.8,0],'Main St',[6]);
   parts.finish();
   root.updateMatrixWorld(true);
-  for (const [x,side] of [[-2,1],[-2,-1],[2,-1]]) {
+  for (const [x,side] of [[-2,-1],[2,1]]) {
     const eye = new Vector3(x+.8,1.4,side*14);
     for (const offset of [.42,0,-.42]) {
       const target = new Vector3(x,5.8+offset,side*.34);
@@ -324,19 +327,26 @@ test('road signal visors leave three visible lenses and only the selected lamp l
   dispose(root);
 });
 
-test('street names stay next to the pole with the lights farther out on either side of the road', t => {
+test('drivers see the pole on the right, the street name beside it and the lights to the left', t => {
   signCanvas(t);
-  const ray = new Raycaster();
+  const ray = new Raycaster(), down = new Vector3(0,-1,0), color = new Color();
   for (const reverse of [false,true]) for (const line of [1,2]) {
-    const route = makeRoute(line,reverse), root = new Group();
+    const route = makeRoute(line,reverse), root = new Group(), pavement = [];
     setTrack(route);
     if (line===2) {
-      for (const stop of route.stops.filter(s=>['South Bellevue','Spring District'].includes(s.name)))
-        stationSite(stationFrame(root,route,stop),route,stop);
+      for (const stop of route.stops.filter(s=>['South Bellevue','Spring District'].includes(s.name))) {
+        const frame = stationFrame(root,route,stop);
+        stationSite(frame,route,stop);
+        if (stop.name==='South Bellevue')
+          pavement.push(...frame.children.filter(o=>o.isMesh && !o.isInstancedMesh && o.material.customProgramCacheKey()==='asphalt'));
+      }
     } else {
-      const b = new Parts(root);
-      for (const j of intersections(route).filter(j=>['S Alaska St','Boeing Access Rd'].includes(j.name)))
+      junction(root,route,buildStadiumDistrict(root,route));
+      const b = new Parts(root), crossings = intersections(route);
+      for (const j of crossings.filter(j=>['S Alaska St','S Lander St','Boeing Access Rd'].includes(j.name))) {
         localFeatures(b,route,j.s-1,j.s+1,[],[j]);
+        pavement.push(roadSurface(root,route,j.s-12,j.s+12,crossings));
+      }
       b.finish();
     }
     root.updateMatrixWorld(true);
@@ -354,21 +364,28 @@ test('street names stay next to the pole with the lights farther out on either s
       }
     });
     for (const name of line===2 ? ['Bellevue Way SE','South Bellevue Station','112th Ave SE','121st Ave NE','NE Spring Blvd'] :
-      ['S Alaska St','MLK Jr Way S','Boeing Access Rd']) {
+      ['S Alaska St','MLK Jr Way S','S Lander St','Boeing Access Rd','S Royal Brougham Way']) {
       const signs = root.getObjectsByProperty('name',name).filter(o=>o.isMesh);
       assert.ok(signs.length,name);
+      if (name==='S Royal Brougham Way') assert.equal(signs.length,4,'One mast per approach');
       for (const sign of signs) {
         const width = sign.scale.x;
-        const along = points => points.map(p=>sign.worldToLocal(p.clone()))
-          .filter(p=>Math.abs(p.z)<.5 && Math.abs(p.x*width)<14).map(p=>p.x*width);
-        const [pole] = along(poles);
+        const local = p => sign.worldToLocal(p.clone());
+        const pole = poles.map(local).find(p=>Math.abs(p.z)<.5 && Math.abs(p.x)<.5+1/width);
+        assert.ok(pole,`${name} missing its support`);
         if (name==='MLK Jr Way S' || name==='NE Spring Blvd') {
-          assert.ok(Math.abs(pole)<width/2,`${name} should be mounted on the post`);
+          assert.ok(Math.abs(pole.x)<.5,`${name} should be mounted on the post`);
         } else {
-          const arm = along(heads), gap = Math.abs(pole)-width/2;
-          assert.ok(gap>0 && gap<1,`${name} should be beside the pole`);
+          const arm = heads.map(local).filter(p=>Math.abs(p.z)<.5 && Math.abs(p.x*width)<14);
+          assert.ok(pole.x>.5,`${name} should have its pole on the driver's right`);
           assert.equal(arm.length,2,name);
-          assert.ok(arm.every(x=>x*Math.sign(pole)<-width/2-.34),`${name} should separate the pole and lights`);
+          assert.ok(arm.every(p=>p.x<-.5-.34/width),`${name} should be right of both lights`);
+          if (name!=='121st Ave NE' && name!=='S Royal Brougham Way') {
+            ray.set(sign.localToWorld(pole),down);
+            const [base] = ray.intersectObjects(pavement,false);
+            assert.ok(base && color.fromBufferAttribute(base.object.geometry.attributes.color,base.face.a).getHex()===sidewalk,
+              `${name} pole off the sidewalk`);
+          }
         }
         for (const side of [-.5,0,.5]) {
           const eye = sign.localToWorld(new Vector3(side,0,0));

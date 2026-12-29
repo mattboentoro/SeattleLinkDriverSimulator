@@ -48,6 +48,34 @@ svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; st
   .link:hover { color:var(--mint); }
 }
 
+/* Visible while the rest of the self-contained page is still arriving. */
+#loading {
+  position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  --logo:min(86vw,61vh,444px);
+  background:radial-gradient(circle at 50% 39%,#133d58,#081e34 calc(var(--logo) * .44),#041323 calc(var(--logo) * .72));
+}
+#loading img {
+  width:var(--logo); height:auto;
+  mask-image:linear-gradient(transparent,#000 8% 90%,transparent),linear-gradient(90deg,transparent,#000 11% 89%,transparent);
+  mask-composite:intersect;
+}
+.loading-track {
+  position:relative; width:calc(var(--logo) * .68); height:9px; border-radius:4px;
+  background:linear-gradient(#29d999 0 3px,transparent 3px 6px,#399fff 6px);
+}
+.loading-track::before,.loading-track::after {
+  content:""; position:absolute; top:50%; left:0; width:6px; height:14px; background:var(--ink);
+  border:2px solid white; border-radius:8px; transform:translate(-50%,-50%);
+}
+.loading-track::after { left:100%; }
+#loading-status { margin-top:21px; color:#c5d9e8; font-size:14px; font-weight:600; letter-spacing:.02em; }
+#loading small { margin-top:6px; max-width:90%; color:var(--muted); font-size:13px; text-align:center; text-wrap:balance; }
+@media(prefers-reduced-motion:no-preference) {
+  .loading-track span { display:block; width:18px; height:100%; border-radius:5px; background:white;
+    box-shadow:0 0 15px var(--mint); animation:travel 2s ease-in-out infinite alternate; }
+  @keyframes travel { to { transform:translateX(calc(var(--logo) * .68 - 18px)); } }
+}
+
 /* Route selection */
 #home {
   display:flex; align-items:center; padding-left:max(6vw,var(--left));

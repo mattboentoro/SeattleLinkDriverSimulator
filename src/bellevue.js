@@ -219,12 +219,16 @@ function lamp(b, x, y, z, k) {
 
 function intersection(b, x, y, z, radius, street, avenue) {
   for (const k of [-1,1]) {
-    const u = x+8.43*k, v = z+(radius+1.13)*k;
-    b.cyl(u,y+3.26,v,.115,6.62,steel);
-    signalArm(b,[u,y+6.53,v],[x-5*k,y+6.53,v],k>0 ? PI : 0,street,[4.91,8.43,11.95],
+    const side = 8.43*k, v = z+(radius+1.13)*k;
+    // Carry each corner out from the road deck, even over the Main St cut.
+    for (const u of [x-side,x+side]) {
+      b.box(u,y-.4,v,2.9,.88,3.04,concrete);
+      b.cyl(u,y+3.26,v,.115,6.62,steel);
+    }
+    signalArm(b,[x-side,y+6.53,v],[x+5*k,y+6.53,v],street,[4.91,8.43,11.95],
       {stop:k<0,subtitle:street==='NE 6th St' ? 'Ofc Jordan Jackson Way' : ''});
-    b.rod([u,y+5.45,v],[x+2.16*k,y+6.5,v],.066,steel);
-    signalArm(b,[u,y+6.53,v],[u,y+6.53,z-5.23*k],-k*PI/2,avenue,[radius-.03,radius+4.63],{stop:k>0});
+    b.rod([x-side,y+5.45,v],[x-2.16*k,y+6.5,v],.066,steel);
+    signalArm(b,[x+side,y+6.53,v],[x+side,y+6.53,z-5.23*k],avenue,[radius-.03,radius+4.63],{stop:k>0});
   }
 }
 

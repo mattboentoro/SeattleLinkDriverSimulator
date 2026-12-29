@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Matrix4, Vector3 } from 'three';
 import { PI, Parts, ease, faces, groundPoint, group, lit, mix, panel, point, print, random, yaw } from './gfx.js';
 import { stadiumDistrict } from './geography.js';
-import { MID, STREET_Y, downtownFreeway, expressway, freewaySeam, overFreeway, stadiumAvenues } from './roads.js';
+import { MID, STREET_Y, downtownFreeway, expressway, freewaySeam, overFreeway, roadCenter, stadiumAvenues } from './roads.js';
 import { LANE, asphalt as roadColor, carriageway } from './pavement.js';
 import { Buildings, tree } from './scenery.js';
 import { depotBus } from './vehicles.js';
@@ -168,13 +168,19 @@ function eastLink(parent, pos, branch) {
 }
 
 function royalBrougham(root, b, pos, at, branch) {
-  const crossing = 5184;
+  const crossing = at(2*Math.round(at(5184)/2));
   for (const side of [-1, 1]) {
     const x = 7.1 * side, s = crossing + 6.2 * side;
-    b.cyl(...pos(s, x, 2.85), .117, 6.12, beam);
-    const angle = yaw(at(s)) + (at(s+side) < at(s) ? PI : 0);
-    signalArm(b,pos(s,x,5.45),pos(s,side*19,5.45),angle,'S Royal Brougham Way',
-      [7.43,11.27],{stop:true,bothSides:true});
+    // Opposing drivers need separate right-hand masts, not back-to-back
+    // lights on the crossbuck beside the tracks.
+    const center = roadCenter(side)-MID;
+    for (const dir of [-1,1]) {
+      const mark = crossing+(dir>0 ? 6.31 : -5), edge = center+dir*5.04;
+      b.box(...pos(mark,edge),.82,.16,.82,concrete,0,yaw(at(mark)));
+      b.cyl(...pos(mark,edge,2.7),.117,5.82,beam);
+      signalArm(b,pos(mark,edge,5.45),pos(mark,center-dir*4.08,5.45),'S Royal Brougham Way',[6.16,8.53],{stop:true});
+    }
+    b.cyl(...pos(s, x, 2.2), .117, 4.82, beam);
     for (const dx of [-.36, .36]) {
       b.cyl(...pos(s, x + dx, 2.64), .29, .21, 0x202834, PI / 2);
       b.cyl(...pos(s + .12 * side, x + dx, 2.64), .18, .038, 0x7d302e, PI / 2);

@@ -515,7 +515,6 @@ function initialize(assets) {
   view = new View(canvas, gl, assets);
   map = new RailMap(el('route-map'), selectStop, assets.aerial);
   el('download-data').href = URL.createObjectURL(new Blob([JSON.stringify({ ...basemap, landmarks })], { type: 'application/json' }));
-  wireControls();
   new ResizeObserver(() => {
     if (gl.isContextLost()) return;
     view.resize();
@@ -538,6 +537,8 @@ function initialize(assets) {
     el('notice').hidden = true;
   });
   selectRoute(1);
+  wireControls();
+  el('home').hidden = false;
 }
 
 async function image(url) {
@@ -548,14 +549,25 @@ async function image(url) {
 }
 
 // A canvas texture will not repaint itself when a webfont finishes loading.
-async function loadHighwayFont() {
-  const faces = await document.fonts.load(highwayFont(48));
-  if (!faces.length) throw new Error('Missing embedded Highway Gothic font.');
+async function loadFont(font) {
+  const faces = await document.fonts.load(font);
+  if (!faces.length) throw new Error(`Missing embedded font: ${font}.`);
 }
 
-Promise.all([image(rainierUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
-  image(plateUrl), image(busUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl), loadHighwayFont()]).then(
-  ([rainier, aerial, detail, ground, canopies, panorama, plates, bus, link, agency, nose, track]) =>
-    initialize({ rainier, aerial, detail, ground, canopies, panorama, plates, bus, track, marks: { link, agency, nose } }),
-  error => notice(`Could not load the embedded game assets: ${error.message}`)
-);
+async function loadGame() {
+  text(el('loading-status'), 'Preparing trains and scenery…');
+  const [rainier, aerial, detail, ground, canopies, panorama, plates, bus, link, agency, nose, track] = await Promise.all([
+    image(rainierUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
+    image(plateUrl), image(busUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl)
+  ]);
+  if (document.readyState !== 'complete') {
+    await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+  }
+  // Rotating the screen during the download can invalidate the active font faces.
+  await Promise.all([loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
+  initialize({ rainier, aerial, detail, ground, canopies, panorama, plates, bus, track, marks: { link, agency, nose } });
+}
+
+loadGame()
+  .catch(error => notice(`Could not start Link Driver. ${error.message || 'Game assets failed to load.'} Reload the page to try again.`))
+  .finally(() => { el('loading').hidden = true; });

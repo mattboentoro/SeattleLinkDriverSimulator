@@ -182,7 +182,7 @@ function springBoulevards(frame,route,b) {
   for (const k of [-1,1]) {
     const z = -6+k*6.67, x = -24+k*7.84;
     b.cyl(x,3.09,z,.109,6.06,steel);
-    signalArm(b,[x,5.91,z],[x-7.18*k,5.91,z],k>0 ? 0 : PI,'121st Ave NE',[4.73,6.68]);
+    signalArm(b,[x,5.91,z],[x-7.18*k,5.91,z],'121st Ave NE',[4.73,6.68]);
     streetBlade(b,'NE Spring Blvd',x-k*.18,4.93,z-1.72*k,-k*PI/2);
     for (let i=-6; i<=6; i++) b.box(-24+i,.191,z,.48,.028,2.26,pale);
   }
@@ -258,20 +258,23 @@ function southBellevue(frame,route,stop,b,ground) {
   southGarage(frame,route,stop,b);
   const {entries} = SOUTH_BELLEVUE;
   const [[,south],[,middle],[,north]] = entries;
-  for (const [curb,z] of entries) for (const k of [-1,1]) {
+  for (const [center,z] of entries) for (const k of [-1,1]) {
     // The north entrance has a marked crossing, not a third traffic signal.
     if (z===north) continue;
-    const x = curb+(z===south && k>0 ? 8.14 : k*8.92), v = z+k*5.62;
+    const setback = z===south && k>0 ? 8.14 : 8.92;
+    const x = center+k*setback, v = z-k*5.62;
     b.cyl(x,3.96,v,.113,7.85,steel);
     const arm = i => [x-k*2.38*(1-Math.cos(i*PI/12)),7.81+2.38*Math.sin(i*PI/12),v];
     for (let i=0; i<6; i++) b.rod(arm(i),arm(i+1),.081,steel);
     b.box(x-k*2.73,10.19,v,.91,.14,.43,pale);
-    const through = 5.84, across = 6.42, setback = Math.abs(x-curb);
-    const name = k<0 && z===middle ? '112th Ave SE' : 'South Bellevue Station';
-    signalArm(b,[x,through,v],[curb-k*5.9,through,v],k>0 ? PI : 0,name,[setback+1.96,setback+5.26]);
+    const through = 5.84, across = 6.42;
+    const name = k>0 && z===middle ? '112th Ave SE' : 'South Bellevue Station';
+    signalArm(b,[x,through,v],[center-k*2.6,through,v],name,[setback-1.96,setback+1.96]);
     b.rod([x,through-1.05,v],[x-k*3.2,through,v],.063,steel);
     if (z===south && k<0) continue;
-    signalArm(b,[x,across,v],[x,across,z-k*4.25],-k*PI/2,'Bellevue Way SE',[6.98,9.02],{stop:true});
+    const corner = z+k*5.62;
+    b.cyl(x,3.26,corner,.113,6.5,steel);
+    signalArm(b,[x,across,corner],[x,across,z-k*4.25],'Bellevue Way SE',[6.98,9.02],{stop:true});
   }
   const at = trackCoordinates(route,frame), trail = roadCenter(1)-MID-1.83;
   for (const u of [trail-1.34,trail+1.34]) b.cyl(...at(SOUTH_BELLEVUE.center+north+7,u,.56),.083,1.14,0xe3ab3a);

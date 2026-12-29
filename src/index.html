@@ -8,6 +8,12 @@
   <!-- style -->
 </head>
 <body class="selecting">
+  <div id="loading" role="status">
+    <img src="data:image/svg+xml;base64,LOGO_DATA" alt="Seattle Link Simulator" width="1080" height="1080">
+    <div class="loading-track" aria-hidden="true"><span></span></div>
+    <p id="loading-status">Loading Link Driver…</p>
+    <small>Loading time depends on your download speed.</small>
+  </div>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5.8 9H2v6h3.8l5.2 5zM15 8a5.5 5.5 0 0 1 0 8m3-11a9.5 9.5 0 0 1 0 14"/></symbol>
     <symbol id="mute" viewBox="0 0 24 24"><path d="M11 4 5.8 9H2v6h3.8l5.2 5zM16 9l6 6m0-6-6 6"/></symbol>
@@ -31,7 +37,7 @@
     <symbol id="brake" viewBox="0 0 24 24"><path d="m5 6 7 7 7-7M5 18h14" stroke-width="2.6"/></symbol>
   </svg>
   <canvas id="scene" aria-label="3D light rail simulation"></canvas>
-  <main id="home">
+  <main id="home" hidden>
     <nav class="tools" aria-label="Game settings">
       <button class="tool help" data-help><svg><use href="#help"/></svg>How to play</button>
       <button class="tool" data-audio title="Mute audio" aria-label="Mute audio"><svg><use href="#sound"/></svg></button>
