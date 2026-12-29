@@ -768,12 +768,8 @@ export function stationSite(frame, route, stop, ground) {
       post(-159,104,'N 92nd St','College Way N');
       break;
     case 'Stadium':
-      plaza(0,-43.7,4.4,7.68);
-      for (const k of [-1,1]) {
-        b.box(k*1.74,1.01,-42,.088,1.2,5.02,steel);
-        b.box(k*2.78,1.11,-44,.75,2.22,1.07,steel);
-        b.box(k*2.78,1.61,-44.57,.61,.46,.12,0x7bb5c7);
-      }
+      plaza(0,-43.7,3.84,7.68);
+      for (const k of [-1,1]) b.box(k*1.74,1.01,-42,.088,1.2,5.02,steel);
       bikeParking(11,18,7);
       plaza(11,9,3.44,27);
       post(10,-33,'SODO Trail','Stadium');
@@ -798,7 +794,7 @@ export function stationSite(frame, route, stop, ground) {
       court(60,-37,13,58);
       b.layer(asphalt).box(55,-.31,-37,12,.79,5,paving);
       shelter(b,-10.4,-12,1);
-      shelter(b,-22.4,14,-1);
+      shelter(b,-22,14,-1);
       for (let z=-43; z<41; z+=12) b.box(-11,.44,z,.51,.9,11.6,sidewalk);
       // The walk from the south end of both platforms reaches Lander
       // through a steel portal. The busway and trail stay on opposite sides.

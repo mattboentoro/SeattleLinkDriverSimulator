@@ -266,7 +266,7 @@ export function entranceIcon() {
   }, 212, 212);
 }
 
-function edgeName(root, base, name, s, post, floor, bracket = 0) {
+function edgeName(root, base, name, s, post, floor, bracket, backed = false) {
   const center = post + bracket, steel = 0x52616c;
   const width = floor < 0 ? 5.1 : 4, height = width / 5;
   const y = floor + 2.5, bottom = y - height / 2;
@@ -274,10 +274,12 @@ function edgeName(root, base, name, s, post, floor, bracket = 0) {
   base.box(...point(s, center, y), .15, height + .05, width + .07, steel, 0, yaw(s));
   for (const k of [-1, 1]) {
     const at = s + k * width * .36;
-    base.box(...point(at, post, floor + .047), .246, .096, .27, steel, 0, yaw(s));
+    base.box(...point(at, post, floor + .047), backed ? .12 : .246, .096, .27, steel, 0, yaw(s));
     base.box(...point(at, post, (bottom + floor) / 2), .095, bottom - floor, .095, steel, 0, yaw(s));
     base.box(...point(at, (post + center) / 2, bottom), Math.abs(bracket) + .15, .103, .122, steel, 0, yaw(s));
-    panel(frame, name, k * .082, 0, 0, width, height, k * PI / 2).name = 'Platform name';
+    if (!backed || k === Math.sign(MID - post)) {
+      panel(frame, name, k * .082, 0, 0, width, height, k * PI / 2).name = 'Platform name';
+    }
   }
 }
 
@@ -302,7 +304,8 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
     return directions.get(key);
   }
 
-  if (stop.name === 'SeaTac/Airport') {
+  const airport = stop.name === 'SeaTac/Airport';
+  if (airport) {
     const terminal = board((c, w, h) => {
       airplane(c, 66, h / 2, 86);
       c.font = `600 62px ${sans}`;
@@ -316,22 +319,32 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
       for (const x of [-1.35, 1.35]) canopy.cyl(...point(s, MID + x, 4.4), .034, .96, steel);
     }
   }
-  const island = stop.side < 0, mercer = stop.name === 'Mercer Island';
+  const island = stop.side < 0;
+  const trackside = island && !stop.underground && !judkins && stop.name !== 'Mercer Island';
   const clearHalf = distance => stop.ramp.foot - stop.s + stop.ramp.direction * distance;
-  // On these islands the boarding edge is on the left. Mount the names
-  // on the driver's right instead, on the viaduct curb or the campus verge.
-  if (stop.code === 40 || stop.code === 41 || stop.ramp) {
-    const post = stop.ramp ? 3.58 : MID + GUIDEWAY.width / 2 - GUIDEWAY.railInset;
-    for (const offset of [-54, -38, -10, 6]) {
-      edgeName(root, base, name, stop.s + offset, post, stop.ramp ? -.31 : -.015);
+  // Put matching names beyond both tracks, leaving the island clear.
+  // Underground and I-90 stations already have names on both outer walls.
+  if (trackside) {
+    const elevated = stop.level === 'Elevated';
+    // Use the inner half of the curb in front of glass mullions. At grade,
+    // keep the feet on the verge between the track and the Marymoor sidewalk.
+    const glass = airport || stop.name === 'Northgate' || stop.name === 'Downtown Redmond';
+    const inset = glass ? .06 : 0;
+    const reach = elevated ? GUIDEWAY.width / 2 - GUIDEWAY.railInset :
+      (stop.name === 'Marymoor Village' ? 2.45 : 3.58) - MID;
+    for (const side of [-1, 1]) {
+      const post = MID + side * (reach - inset);
+      for (const z of [-31, -15, 15, 31]) {
+        edgeName(root, base, name, stop.s - 24 + z, post, elevated ? -.015 : -.31, -side * inset, glass);
+      }
     }
-  } else if (!stop.underground && !judkins && !mercer) {
-    const span = island || stop.name === 'Mount Baker' ? 30 : 20;
+  } else if (!island && !stop.underground) {
+    const span = stop.name === 'Mount Baker' ? 30 : 20;
     const labels = stop.code === 42 ? [-24] : [-24 - span, -22, -24 + span];
     for (const [i, x] of platforms.entries()) {
       // Stay inside the tactile strip and bring the sign forward of the shelter posts.
       const right = i ? -1 : 1;
-      for (const offset of labels) edgeName(root, base, name, stop.s + offset, x + right * 1.32, .523, island ? 0 : -right * .37);
+      for (const offset of labels) edgeName(root, base, name, stop.s + offset, x + right * 1.32, .523, -right * .37);
     }
   }
 
@@ -341,7 +354,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
   for (const [i, x] of hanging.entries()) {
     const shared = hanging.length === 1, north = i === 0 ? route.reverse : !route.reverse;
     const side = beacon ? (i === 0 ? -1 : 1) : Math.sign(x);
-    const hang = (offset, monitor, ceiling = signCeilings[stop.name] ?? 4.53) => {
+    const hang = (offset, monitor, { ceiling = signCeilings[stop.name] ?? 4.53, spacing = beacon ? .42 : 1.04, facing } = {}) => {
       const s = stop.s + offset, y = monitor ? 3.12 : 3.35, frame = place(group(roof), s, x, y);
       const width = beacon ? 1.42 : monitor ? 3 : 3.72;
       const height = monitor ? width * 208 / 768 : beacon ? .43 : .81;
@@ -349,11 +362,12 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
       casework.box(...point(s, x, y), width + .1, height + .072, .174, monitor ? 0x0c1117 : steel, 0, yaw(s));
       if (monitor) casework.box(...point(s, x, top), width + .12, .033, .456, 0x283039, 0, yaw(s));
       for (const k of [-1, 1]) {
-        const hook = x + k * (beacon ? .42 : 1.04);
+        const hook = x + k * spacing;
         // The outer hanger under Spring District's stairs meets the sloping soffit.
         const mount = stop.area === 'spring' && monitor ? (i && k < 0 ? 5.53 : 6.68) : ceiling;
         canopy.cyl(...point(s, hook, (mount + top) / 2), .033, mount - top, steel);
         casework.box(...point(s, hook, top + .042), .163, .092, .21, steel, 0, yaw(s));
+        if (facing && k !== facing) continue;
         if (monitor) casework.box(...point(s - k * .115, x, y), width + .1, height + .072, .112, 0x0c1117, k * tilt, yaw(s));
         const opposite = shared ? k < 0 : i === 1;
         const material = monitor ? screens[Number(opposite)].material :
@@ -362,21 +376,31 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
         if (monitor) face.name = 'Arrival monitor';
       }
     };
-    // At Redmond Technology all three hangers stay beyond the access ramp.
+    // Redmond Technology has an access ramp instead of a central canopy.
     hang(stop.ramp ? clearHalf(16) : -28, true);
     const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 :
       stop.name === 'Stadium' || stop.name === 'SODO' ? 8.5 : 10;
     const arrows = stop.ramp ? [7, 26].map(clearHalf) : stop.underground ? [-37, -13] : [-24 - bay, -24 + bay];
     for (const offset of arrows) hang(offset, false);
-    if (stop.name === 'Lynnwood City Center') {
-      // The terminal also has an information board ahead of the stopped cab.
-      for (const offset of [-56, 8]) hang(offset, true);
-    }
-    if (judkins) {
+    // The middle display is behind a stopped cab. Reuse the same live
+    // screens at the two ends, including under the narrower campus ramp.
+    const dir = route.reverse ? -1 : 1;
+    if (stop.ramp) {
+      hang(clearHalf(-30), true, { ceiling: 6.58, spacing: .62 });
+      hang(clearHalf(36), true);
+    } else if (stop.name === 'Marymoor Village') {
+      // The east lift blocks the back of the canopy display. Hang that
+      // face from the garage on the approach side of the lift instead.
+      hang(-24 - dir * 32, true);
+      hang(-24 + dir * 32, true, { facing: dir });
+      hang(-24 + dir * 38, true, { facing: -dir, ceiling: 7.31 });
+    } else if (trackside || stop.name === 'SODO') {
+      const end = stop.name === 'Angle Lake' ? 33 : 32;
+      for (const side of [-1, 1]) hang(-24 + side * end, true);
+    } else if (judkins) {
       // Between the Rainier lifts and under the 23rd Ave bridge, respectively.
-      const dir = route.reverse ? -1 : 1;
       hang(-24 - dir * 29.5, true);
-      hang(-24 + dir * 37, true, 6.82);
+      hang(-24 + dir * 37, true, { ceiling: 6.82 });
     }
   }
   const end = stop.s + 5.5, edge = 1.82 * stop.side;

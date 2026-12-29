@@ -209,7 +209,7 @@ function angleLake(frame, b, up, h, name) {
       if (i > 0 && i <= 30) up.box(0, h + 5.57, k * (7.5 + i), 2.53, .085, .91, 0x34526d);
     }
     up.beam([0, h + .54, k * 8.56], [0, h + 6.06, k * 7.55], .29, .32, steel);
-    up.box(0,h+4.35,k*10,3,.11,.11,steel);
+    for (const z of [10,33]) up.box(0,h+4.35,k*z,3,.11,.11,steel);
     up.box(0,h+4.35,k*4,2.53,.11,.11,steel);
     for (const x of [-1.2,1.2]) up.cyl(x,h+4.97,k*4,.03,1.24,steel);
   }

@@ -174,10 +174,12 @@ function wilburton(frame, b, h, name) {
         up.beam(edge(z,0),edge(z+1,0),a[0]+c[0],.28,white);
         for (const k of [-1,1]) up.beam(edge(z,k),edge(z+1,k),.13,.36,silver);
         if ((z-start)%7 === 3) {
-          const support = z===6 ? 8 : z;
-          up.box(0,h+2.76,support,.26,4.49,.49,white);
+          // Leave the end display bays clear between the upturned tips.
+          const support = Math.abs(z)>=34 ? Math.sign(z)*36 : z===6 ? 8 : z;
+          const top = edge(support,0)[1];
+          up.box(0,(h+.51+top)/2,support,.26,top-h-.51,.49,white);
           columnHardware(up,0,h+.523,support,h+3.6);
-          if (z===start+3) downspout(up,.21,h+.523,z,h+4.81);
+          if (z===start+3) downspout(up,.21,h+.523,support,top-.1);
           for (const k of [-1,1]) up.beam([0,h+3.6,support],edge(support,k),.15,.19,silver);
         }
       }

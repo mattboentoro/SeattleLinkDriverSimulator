@@ -183,12 +183,12 @@ function shelter(frame,h,x,stop,profile,fascia,start,end) {
     const v = z(i);
     // Carry island screens on a column rather than a bay behind it.
     // Cantilever the end bays to leave the platform approaches clear.
-    const signBay = !side && !stop.ramp && Math.abs(v)>24;
-    if (signBay && i!==0 && i!==bays) continue;
+    const signBay = (!side || cable) && !stop.ramp && Math.abs(v)>24;
     const support = stop.ramp && Math.abs(v-16)<1 ? 16 :
       !side && Math.abs(v)>4 && Math.abs(v)<7 ? Math.sign(v)*4 :
       signBay && !gable && Math.abs(v)>32 ? Math.sign(v)*32 : v;
-    if (cable) {
+    const cantilever = signBay && i!==0 && i!==bays;
+    if (cable && !cantilever) {
       for (const k of [-1,1]) {
         const u = x+1.08*k;
         b.box(u,h+3.11,support,.16,5.24,.18,post);
@@ -199,7 +199,7 @@ function shelter(frame,h,x,stop,profile,fascia,start,end) {
           b.beam([u,h+5.65,support],[x+k*2,h+edge,support+step*.5*dir],.069,.066,0xe3c77e);
         }
       }
-    } else {
+    } else if (!cantilever) {
       const top = ridge+Math.abs(outer-x)*slope;
       b.box(outer,h+(top+.51)/2,support,.17,top-.51,.2,post);
       columnHardware(b,outer,h+.523,support,h+3.51);

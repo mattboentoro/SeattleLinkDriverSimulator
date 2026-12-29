@@ -107,7 +107,7 @@ export function platformEquipment(frame,stop,h) {
     stop.name==='Judkins Park' || stop.name==='Mount Baker' ? 15 :
     stop.name==='Mercer Island' ? 34 :
     stop.ramp || stop.name==='Rainier Beach' ? 24 : island ? 22.8 :
-    stop.name==='Spring District' ? 23.4 : 30.4;
+    stop.name==='Spring District' ? 23.4 : stop.name==='SODO' ? 27.8 : 30.4;
   const reader = stop.underground ? 20.9 : stop.ramp ? 37.6 : stop.name==='Angle Lake' ? 34.5 : 36.4;
   for (const k of island && !beacon ? [0] : [-1,1]) {
     const x = k*(beacon ? .68 : 8.07);
@@ -128,7 +128,7 @@ export function platformEquipment(frame,stop,h) {
     } else if (island && !stop.underground && stop.name!=='Mercer Island') {
       const glass = b.layer(stationGlass);
       for (const end of stop.name==='Judkins Park' ? [0] : ends) {
-        const v = end*(stop.name==='SeaTac/Airport' ? 26 : stop.ramp ? 31.6 :
+        const v = end*(stop.name==='SeaTac/Airport' ? 26 : stop.ramp ? 5.3 :
           stop.name==='Wilburton' && end<0 ? 11.5 : short ? 13.7 : 15.3);
         glass.box(0,floor+1.21,v,.046,2.13,2.46,0x96c2ce);
         for (const s of [-1,1]) b.box(0,floor+1.16,v+1.23*s,.092,2.32,.068,steel);

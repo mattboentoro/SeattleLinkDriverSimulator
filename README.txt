@@ -11,11 +11,12 @@ Choose a line, then select either terminal under Start from. Route map
 also lets you begin at an intermediate station. Tap Seattle for a downtown
 close-up. While driving, tap the station name for your location and history.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
-Station nameboards display the serving lines and local stop number. Look
-to the right of the cab at Lynnwood City Center, Mountlake Terrace and
-Redmond Technology, and along the wall at Judkins Park. Hanging arrows
-point to destinations. The orange 2 marks the two-car stopping area, not
-the route number. Green dots beside the rails mark the stop zone.
+Look to the right of the cab for the station name, serving lines and local
+stop number. At island stations, names appear outside both tracks, leaving
+the middle of the platform clear. Hanging arrows point to destinations.
+The orange 2 marks the two-car stopping area, not the route number.
+Green dots beside the rails mark the stop zone. The red buffer stop beyond
+the last platform marks the end of your run.
 
 On both lines, a Link train arrives on the opposite track every two
 minutes of simulation time. The first arrival at your starting station
@@ -127,8 +128,10 @@ International District/Chinatown, look for T-Mobile Park to the left of
 Lumen Field. For a closer look, start at Stadium on the southbound 1 Line.
 Choose Orbit (4), zoom out and drag right to face the ballpark.
 Between Stadium and SODO the busway runs west of Link, opposite the trail
-and warehouse murals. Look for the crossing at Holgate, the freight
-sidings and the station entrance on S Lander Street.
+and warehouse murals. Look for the crossing at Holgate and the station
+entrance on S Lander Street. Across the busway at SODO, a row of flatcars
+carries corrugated containers on the farther siding. Both stations have
+arrival monitors at the platform ends as well as the center.
 
 Rainier Valley to Tukwila
 From Columbia City, follow the median of MLK Jr Way S past the Filipino
@@ -142,8 +145,9 @@ SeaTac/Airport
 Select the southbound 1 Line and pick Tukwila International Boulevard on
 the route map. After crossing SR 518, the train descends between the Airport
 Expressway lanes, passes under S 160th Street and climbs over S 170th.
-The control tower, terminal and garage are on the right. At SeaTac/Airport
-choose Orbit (4), zoom out and drag right for the trusses and pedestrian
+The control tower, terminal and garage are on the right. At SeaTac/Airport,
+arrival monitors hang at both ends of the platform and near the middle.
+Choose Orbit (4), zoom out and drag right for the trusses and pedestrian
 bridges. Face west with the horizon in view to follow arriving and departing
 aircraft. Look beyond the spiral ramps of the garage for the raised C
 Concourse and the aerial walkway from the S gates to International Arrivals.

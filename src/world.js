@@ -438,10 +438,7 @@ function neighborhood(root, route, start, junctions, ground, guides, overpasses)
     const crossing = junctions.find(j => Math.abs(j.s - s - 4) <= (j.freeway ? 18 : j.wide ? 16 : 11));
     const overhead = overpasses.find(o => Math.abs(o.s-s-4) < o.half+7);
     tracks(b, deck, bed, rails, top, walls, terrain, s, crossing, route, overhead);
-    if (route.line===1) {
-      const marker = route.geo.outbound(s+28);
-      if (marker>=5530 && marker<5694) freightYard(b,route,s);
-    }
+    if (route.line === 1) freightYard(b, route, s);
     if (terrain.station?.underground) continue;
     if (area === 'tunnel') {
       bores.push(s);

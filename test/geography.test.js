@@ -29,7 +29,7 @@ import { shorelineTransit, transferGarage } from '../src/extension-stations.js';
 import { undergroundStation } from '../src/underground.js';
 import { tunnelRuns } from '../src/tunnel.js';
 import { leds, railSignal } from '../src/rail-signal.js';
-import { guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
+import { freightYard, guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
 import { bus, busAtlas, crossingBus, vehicle } from '../src/vehicles.js';
 import { buildStadiumDistrict } from '../src/stadiums.js';
 import { junction, stadiumTurnout } from '../src/junction.js';
@@ -1017,7 +1017,7 @@ function platformSigns(root, route, stop) {
   const signs = stationSigns(root, roof, base, canopy, stop, route, platforms);
   base.finish();
   canopy.finish();
-  return signs;
+  return { ...signs, roof };
 }
 
 test('each platform has a live two-sided monitor on the former exit hanger, not a centered nameboard', t => {
@@ -1029,19 +1029,29 @@ test('each platform has a live two-sided monitor on the former exit hanger, not 
       const { name, arrivals } = platformSigns(root, route, stop);
       const local = o => frame.worldToLocal(o.getWorldPosition(new Vector3()));
       const at = stop.ramp ? 16 : reverse ? 4 : -4;
-      const screens = root.getObjectsByProperty('name', 'Arrival monitor').filter(o => Math.abs(local(o).z - at) < .25);
+      const displays = root.getObjectsByProperty('name', 'Arrival monitor');
+      const screens = displays.filter(o => Math.abs(local(o).z - at) < .25);
       assert.equal(screens.length, stop.side > 0 || stop.name === 'Beacon Hill' ? 4 : 2, stop.name);
       root.traverse(o => assert.ok(!o.material?.map?.image.labels?.includes('EXIT'), stop.name));
       const names = root.getObjectsByProperty('material', name);
-      if (stop.underground) assert.equal(names.length, 0, `Freestanding name at ${stop.name}`);
-      for (const board of names) {
-        const x = local(board).x * (reverse ? 1 : -1);
-        if (['Lynnwood City Center', 'Mountlake Terrace', 'Redmond Technology'].includes(stop.name)) {
-          assert.ok(x + MID > 1.9, `${stop.name} sign must be to the right of the driver's track`);
-          continue;
+      const wallNames = stop.underground || stop.name === 'Judkins Park' || stop.name === 'Mercer Island';
+      assert.equal(names.length === 0, wallNames, `Unexpected nameboard layout at ${stop.name}`);
+      if (stop.side < 0) {
+        if (stop.underground) undergroundStation(root, route, stop, name);
+        else if (wallNames) stationArchitecture(frame, route, stop, name);
+        const sides = new Set();
+        for (const board of root.getObjectsByProperty('material', name)) {
+          const x = local(board).x;
+          assert.ok(Math.abs(x) > -MID + 1.9, `${stop.name} sign must be outside the tracks`);
+          const toCenter = frame.position.clone().sub(board.getWorldPosition(new Vector3()));
+          if (toCenter.dot(board.getWorldDirection(new Vector3())) > 0) sides.add(Math.sign(x));
         }
-        const offset = stop.side < 0 ? x : Math.abs(x) - 6.935;
-        assert.ok(offset > .8 && offset < 1.5, `${stop.name} name is not at the right edge`);
+        assert.equal(sides.size, 2, `${stop.name} needs inward-facing names on both sides`);
+      } else {
+        for (const board of names) {
+          const offset = Math.abs(local(board).x) - 6.935;
+          assert.ok(offset > .8 && offset < 1.5, `${stop.name} name is not at the platform edge`);
+        }
       }
       const drive = new Drive(route, i);
       arrivals(drive);
@@ -1049,6 +1059,13 @@ test('each platform has a live two-sided monitor on the former exit hanger, not 
       const here = screens.filter(face => times(face)[0] === 'Now');
       assert.equal(here.length, screens.length / 2, stop.name);
       assert.deepEqual(times(here[0]), ['Now', '2 min']);
+      if ((stop.side < 0 && !wallNames) || stop.name === 'SODO') {
+        const feeds = faces => faces.map(face => face.material.map.image.labels.join(' ')).sort();
+        for (const end of [-1, 1]) {
+          const outer = displays.filter(o => end * local(o).z > 24);
+          assert.deepEqual(feeds(outer), feeds(screens), `Missing or duplicated end display at ${stop.name}`);
+        }
+      }
       const opposite = screens.find(face => times(face)[0] === '1 min');
       assert.ok(opposite, `Missing opposing service at ${stop.name}`);
       drive.time = 15;
@@ -1062,15 +1079,22 @@ test('each platform has a live two-sided monitor on the former exit hanger, not 
 test('the cab sees the right-hand station names and the island information boards in both directions', t => {
   signCanvas(t);
   const ray = new Raycaster();
-  for (const reverse of [false, true]) for (const station of ['Lynnwood City Center', 'Mountlake Terrace', 'Redmond Technology', 'Judkins Park']) {
-    const route = makeRoute(2, reverse), stop = route.stops.find(st => st.name === station);
+  const cases = [[1, 'Federal Way Downtown'], [1, 'SeaTac/Airport'], [1, 'Stadium'], [1, 'SODO'],
+    [1, 'Angle Lake'], [2, 'Lynnwood City Center'], [2, 'Mountlake Terrace'], [2, 'Redmond Technology'],
+    [2, 'Judkins Park'], [2, 'Wilburton'], [2, 'Marymoor Village']];
+  for (const reverse of [false, true]) for (const [line, station] of cases) {
+    const route = makeRoute(line, reverse), stop = route.stops.find(st => st.name === station);
     const root = new Group(), frame = stationFrame(root, route, stop);
-    const { name } = platformSigns(root, route, stop);
-    stationArchitecture(frame, route, stop, name, new MeshBasicMaterial());
+    const { name, roof, arrivals } = platformSigns(root, route, stop);
     platformEquipment(frame, stop, route.height(stop.s) - STREET_Y);
-    if (stop.ramp) technologyBridge(root, route, stop.ramp);
-    if (station === 'Judkins Park') roadBridge(root, route, overheadRoads(route).find(o => o.name === '23rd Ave S'));
-    stationSite(frame, route, stop);
+    if (station === 'SeaTac/Airport' || station === 'Angle Lake') airportPlatform(root, roof, route, stop, name);
+    else if (station === 'Wilburton') bellevuePlatform(root, route, stop, name);
+    else {
+      stationArchitecture(frame, route, stop, name, new MeshBasicMaterial());
+      if (stop.ramp) technologyBridge(root, route, stop.ramp);
+      if (station === 'Judkins Park') roadBridge(root, route, overheadRoads(route).find(o => o.name === '23rd Ave S'));
+      stationSite(frame, route, stop);
+    }
     root.updateMatrixWorld(true);
     const local = o => frame.worldToLocal(o.getWorldPosition(new Vector3()));
     const visible = (face, delta) => {
@@ -1085,22 +1109,47 @@ test('the cab sees the right-hand station names and the island information board
     };
     const dir = reverse ? -1 : 1;
     const screens = root.getObjectsByProperty('name', 'Arrival monitor').filter(face => face.rotation.y === 0);
-    if (station === 'Lynnwood City Center' || station === 'Judkins Park')
-      visible(screens.find(face => local(face).z * dir > 24), 0);
+    const display = screens.find(face => local(face).z * dir > 24 && local(face).x * dir < .01);
+    visible(display, 0);
+    arrivals(new Drive(route, route.stops.indexOf(stop)));
+    assert.deepEqual(display.material.map.image.labels.slice(-2), ['Now', '2 min']);
+    if (station === 'Marymoor Village' && reverse) {
+      const approach = screens.find(face => local(face).z > 24);
+      visible(approach, -70);
+    }
     if (station === 'Judkins Park') {
       const approach = screens.find(face => local(face).z * dir < -24);
       assert.ok(approach.material.map.image.labels.includes(route.destination));
       visible(approach, reverse ? -70 : -61);
       const wall = root.getObjectsByProperty('material', name).find(face => local(face).x * dir < -8 && local(face).z * dir < -20);
       visible(wall, -61);
-    } else {
+    } else if (stop.side < 0) {
       const signs = root.getObjectsByProperty('name', 'Platform name').filter(face => face.rotation.y < 0);
-      for (const delta of stop.ramp ? [-17, 0] : [0]) {
+      for (const delta of stop.ramp ? [-17, 0] : [-60, 0]) {
         const sign = signs.find(face => {
           const p = local(face), ahead = p.z * dir - (24 + delta);
           return -p.x * dir + MID > 1.9 && ahead > 4 && ahead < 12;
         });
         visible(sign, delta);
+      }
+    }
+    dispose(root);
+  }
+});
+
+test('the Stadium entrance leaves both tracks clear at the Royal Brougham crossing', t => {
+  signCanvas(t);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 4);
+  for (const reverse of [false, true]) {
+    const route = makeRoute(1, reverse), stop = route.stops.find(st => st.name === 'Stadium');
+    const root = new Group(), frame = stationFrame(root, route, stop);
+    stationSite(frame, route, stop);
+    root.updateMatrixWorld(true);
+    for (const x of [0, OTHER]) for (const dx of [-1.48, -.72, 0, .72, 1.48]) {
+      for (let z = 40; z <= 48; z += .5) {
+        const s = stop.s - 24 + (reverse ? z : -z);
+        ray.ray.origin.set(...route.geo.track.point(s, x + dx, 4.1));
+        assert.equal(ray.intersectObject(root).length, 0, `Obstructed track at ${s}, ${x + dx}`);
       }
     }
     dispose(root);
@@ -1274,6 +1323,52 @@ test('freeways cross on the correct level without a step in the road or rails', 
       assert.ok(Math.abs(route.height(s+1) - route.height(s)) < .3, `Track step at ${s}`);
       assert.ok(Math.abs(freewayDrop(route, s+1) - freewayDrop(route, s)) < .3, `Road step at ${s}`);
     }
+  }
+});
+
+test('SODO flatcars form one continuous line of ribbed containers on the west siding in either direction', () => {
+  const ray = new Raycaster(), color = new Color();
+  let outbound;
+  for (const reverse of [false, true]) {
+    const route = makeRoute(1, reverse), root = new Group(), side = reverse ? -1 : 1;
+    setTrack(route);
+    const stop = route.stops.find(st => st.name === 'SODO');
+    for (let chunk = Math.floor((stop.s - 192) / 96) * 96; chunk < stop.s + 192; chunk += 96) {
+      const b = new Parts(root);
+      for (let s = chunk; s < chunk + 96; s += 8) freightYard(b, route, s);
+      b.finish();
+    }
+    root.updateMatrixWorld(true);
+    const at = (m, x, y) => new Vector3(...route.geo.track.point(platformAt(route, m), MID + side * x, y));
+    const cars = [];
+    ray.ray.direction.set(0, -1, 0);
+    ray.far = 4.25;
+    for (let m = 5533; m <= 5691; m += .5) {
+      ray.ray.origin.copy(at(m, 25, 4.5));
+      assert.equal(ray.intersectObject(root).length, 0, `Blocked parallel siding at ${m}`);
+      ray.ray.origin.copy(at(m, 30, 4.5));
+      const [hit] = ray.intersectObject(root);
+      assert.ok(hit && hit.point.y > .8, `Uncoupled cars at ${m}`);
+      if (hit.point.y < 3.5) continue;
+      if (!cars.length || m - cars.at(-1).end > .5) {
+        hit.object.getColorAt(hit.instanceId, color);
+        cars.push({ start: m, paint: color.getHex() });
+      }
+      cars.at(-1).end = m;
+    }
+    for (const { start, end } of cars)
+      assert.ok(end - start >= 11.5 && end - start <= 12.5, `Incomplete or overlapping load at ${start}`);
+    assert.ok(new Set(cars.map(car => car.paint)).size > 2);
+    if (reverse) assert.deepEqual(cars, outbound);
+    else outbound = cars;
+    const depths = [];
+    for (let j = 0; j < 24; j++) {
+      const m = cars[0].start + 1 + j * .05, from = at(m, 27, 2.5);
+      ray.set(from, at(m, 30, 2.5).sub(from).normalize());
+      depths.push(ray.intersectObject(root)[0].distance);
+    }
+    assert.ok(Math.max(...depths) - Math.min(...depths) > .03, 'Missing corrugated sides');
+    dispose(root);
   }
 });
 

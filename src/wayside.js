@@ -6,7 +6,7 @@ import { highwayFont, highwayGuides, routeShield } from './road-guides.js';
 import { roadSignal } from './road-signal.js';
 import { terrainAt } from './routes.js';
 import { platformAt } from './geography.js';
-import { asphalt, bridge, railSteel } from './surfaces.js';
+import { asphalt, ballast, bridge, paintedSteel, railSteel } from './surfaces.js';
 import { asphalt as roadColor } from './pavement.js';
 import { fir, shrub, stone, tree, verge } from './vegetation.js';
 
@@ -687,33 +687,128 @@ export function localFeatures(b, route, start, end, guides, crossings) {
   }
 }
 
+// Form the side and roof flutes in one shared sheet, not overlapping
+// panels. Flat normals keep each angled fold visible in grazing light.
+function containerBody() {
+  const shell = new T.BoxGeometry(2.4, 2.72, 12, 1, 1, 160).toNonIndexed();
+  const p = shell.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const fold = Math.round((z + 6) / .075) % 4;
+    if (fold === 1 || fold === 2)
+      p.setXYZ(i, x * .96, y > 0 ? y - .038 : y, z + (fold === 1 ? -.033 : .033));
+  }
+  shell.computeVertexNormals();
+  return keep(shell);
+}
+
+const container = containerBody();
+const freightWheel = keep(new T.LatheGeometry([
+  [0, -.09], [.45, -.09], [.45, -.07], [.425, -.054], [.425, .071],
+  [.35, .071], [.307, .019], [.174, .019], [.15, .119], [0, .119]
+].map(p => new T.Vector2(...p)), 16).rotateZ(-PI / 2));
+const yardStart = 5530, yardEnd = 5694, freightPitch = 13.25;
+const loads = [0xd4472c, 0x1a61a0, 0x316dae, 0x9e4632, 0xb87142, 0xc7c7bb,
+  0x3c777d, 0xac4e36, 0xb98b58, 0x296694, 0x1c5994, 0xc84228];
+
+function containerCar(b, paint, frame) {
+  const iron = 0x343638, axle = 0x24282d, latch = 0x929a9b;
+  const wheels = b.layer(railSteel);
+  b.add(container, 0, 2.68, 0, 1, 1, 1, paint);
+  b.box(0, 1.152, 0, 2.62, .214, 12.68, frame);
+  b.box(0, .92, 0, .43, .265, 12.68, iron);
+  for (const k of [-1, 1]) {
+    b.box(0, .92, k * 6.38, .26, .19, .36, axle);
+    b.box(0, .92, k * (freightPitch / 2 - .086), .38, .24, .184, iron);
+    // Corner posts, lifting sockets, top rails and twist locks.
+    const x = k * 1.17;
+    for (const y of [1.36, 4.01]) {
+      b.box(x, y, 0, .106, .102, 12.1, paint);
+      b.box(0, y, k * 6.028, 2.36, .102, .107, paint);
+    }
+    for (const z of [-6, 6]) {
+      b.box(x, 2.68, z, .123, 2.68, .168, paint);
+      b.box(x, 1.287, z, .2, .087, .235, iron);
+      for (const y of [1.37, 4]) {
+        b.box(x, y, z, .143, .143, .203, paint);
+        b.box(k * 1.244, y, z, .009, .061, .092, iron);
+      }
+    }
+    // Doors and locking rods at one end, pressed steel at the other.
+    b.box(k * .555, 2.68, 6.013, 1.08, 2.49, .041, paint);
+    for (const u of [.2, .95]) {
+      b.cyl(k * u, 2.68, 6.06, .024, 2.55, latch);
+      b.box(k * u, 2.17, 6.092, .28, .04, .042, iron);
+    }
+    for (const y of [1.77, 2.68, 3.59]) b.box(k * 1.092, y, 6.09, .19, .099, .045, latch);
+    for (let j = 0; j < 4; j++) b.box(k * (.14 + j * .27), 2.68, -6.018, .129, 2.6, .065, paint);
+
+    // Deep side sills taper up over the two bogies.
+    const sill = k * 1.233;
+    b.box(sill, .897, 0, .148, .36, 5.95, frame);
+    b.box(sill, .71, 0, .175, .052, 5.98, iron);
+    for (const end of [-1, 1]) {
+      b.beam([sill, .87, end * 2.94], [sill, 1.09, end * 3.88], .145, .32, frame);
+      b.box(sill, .91, end * 2.63, .205, .422, .084, frame);
+      b.box(k * 1.319, 1.16, end * 5.74, .023, .091, .39, 0xf7c052);
+    }
+    b.box(k * 1.314, .98, -.94, .017, .17, .56, 0xddd7be);
+
+    const truck = k * 4.68;
+    b.box(0, .908, truck, 1.82, .3, .65, axle);
+    for (const end of [-1, 1]) {
+      const z = truck + end * .87;
+      b.cyl(0, .502, z, .093, 2.04, axle, 0, 0, PI / 2);
+      for (const side of [-1, 1]) {
+        wheels.add(freightWheel, side * .72, .502, z, 1, 1, 1, iron, 0, side < 0 ? PI : 0);
+        b.cyl(side * 1.014, .502, z, .141, .133, 0x625a50, 0, 0, PI / 2);
+        b.beam([side, .51, z], [side, .828, truck + end * .46], .15, .188, iron);
+      }
+    }
+    for (const side of [-1, 1]) {
+      b.box(side, .839, truck, .169, .157, 1.11, iron);
+      b.box(side, .386, truck, .203, .144, .72, iron);
+      b.box(side, .61, truck, .155, .39, .52, axle);
+      for (let j = 0; j < 4; j++) b.box(side, .487 + j * .078, truck, .19, .035, .49, steel);
+    }
+  }
+}
+
 export function freightYard(b, route, s) {
+  const marker = route.geo.outbound(s + 28);
+  if (marker < yardStart || marker >= yardEnd) return;
   const side = route.reverse ? -1 : 1;
+  const bed = MID + side * 27.5, rails = b.layer(railSteel);
+  b.layer(ballast).beam(groundPoint(s, bed, -.15), groundPoint(s + 8, bed, -.15), 9.7, .18, 0x635e56);
   for (const dist of [25, 30]) {
     const x = MID + side * dist;
-    const run = (dx, y, w, h, color) => b.beam(groundPoint(s, x + dx, y), groundPoint(s + 8, x + dx, y), w, h, color);
-    run(0, -.15, 4.7, .18, 0x635e56);
-    for (const dir of [-1, 1]) run(dir * .72, .007, .101, .14, steel);
+    for (const dir of [-1, 1]) {
+      const rail = x + dir * .72;
+      b.beam(groundPoint(s, rail, .02), groundPoint(s + 8, rail, .02), .115, .061, 0x724e38);
+      rails.beam(groundPoint(s, rail, .059), groundPoint(s + 8, rail, .059), .092, .036, 0xb5b5a9);
+    }
     for (let i = 0; i < 8; i++) b.box(...groundPoint(s + i, x, -.033), 2.29, .06, .22, 0x867568, 0, yaw(s + i));
   }
-  const marker = route.geo.outbound(s+28), at = Math.floor(marker/8);
   // Close both sidings on their final rendered tie, clear of the
   // loading court and the Lander crossing in either direction.
-  if (marker<5538 || marker>=5686) {
-    const end = marker<5538 ? -1 : 1, a = s+4+side*end*3;
-    for (const dist of [25,30]) {
-      const offset = MID+side*dist;
-      b.box(...groundPoint(a,offset,.49),2.31,1.01,.34,steel,0,yaw(a));
-      b.box(...groundPoint(a,offset,.94),2.48,.36,.49,0xc94a33,0,yaw(a));
+  if (marker < yardStart + 8 || marker >= yardEnd - 8) {
+    const end = marker < yardStart + 8 ? -1 : 1, a = s + 4 + side * end * 3;
+    for (const dist of [25, 30]) {
+      const offset = MID + side * dist;
+      b.box(...groundPoint(a, offset, .49), 2.31, 1.01, .34, steel, 0, yaw(a));
+      b.box(...groundPoint(a, offset, .94), 2.48, .36, .49, 0xc94a33, 0, yaw(a));
     }
     return;
   }
-  if (at % 9 < 2) return;
-  const colors = [0xb95834, 0xbc7736, 0x2e6284, 0x367972, 0xd3d4ca];
-  for (const dir of [-1, 1]) {
-    const x = MID + 30 * side;
-    b.box(...groundPoint(s + 4 + dir * 2.86, x, .42), 2.07, .81, 1.29, 0x202935, 0, yaw(s + 4));
-    b.box(...groundPoint(s + 4, x + dir * 1.23, 1.78), .081, 1.92, 6.83, 0x304656, 0, yaw(s + 4));
+  // Only the span containing a car's center owns it. Keep the same loads
+  // on the west siding when the route reverses and stream boundaries shift.
+  for (const [i, paint] of loads.entries()) {
+    const at = platformAt(route, yardStart + 9 + i * freightPitch);
+    if (at < s || at >= s + 8) continue;
+    const car = b.layer(paintedSteel);
+    car.transform = new T.Matrix4().makeRotationY(yaw(at) + (route.reverse ? 0 : PI))
+      .setPosition(...groundPoint(at, MID + 30 * side));
+    containerCar(car, paint, i % 5 < 2 ? 0x428293 : 0xc69c5e);
+    car.transform = null;
   }
-  b.box(...groundPoint(s + 4, MID + 30 * side, 1.86), 2.54, 2.32, 7.35, colors[at % colors.length], 0, yaw(s + 4));
 }
