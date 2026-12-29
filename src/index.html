@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#091927">
-  <title>Link Driver · Seattle Light Rail</title>
+  <title>Link Simulator · Seattle</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,ICON_DATA">
   <!-- style -->
 </head>
@@ -12,7 +12,7 @@
   <div id="loading" role="status">
     <img src="data:image/svg+xml;base64,LOGO_DATA" alt="Seattle Link Simulator" width="1080" height="1080">
     <div class="loading-track" aria-hidden="true"><span></span></div>
-    <p id="loading-status">Loading Link Driver…</p>
+    <p id="loading-status">Loading Link Simulator…</p>
     <small>Loading time depends on your download speed.</small>
   </div>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -47,21 +47,21 @@
     <section class="select-panel">
       <div class="eyebrow">
         <svg class="rails" viewBox="0 0 48 24" aria-hidden="true"><path d="M1 23 13 1h8L9 23zm13 0L26 1h8L22 23zm13 0L39 1h8L35 23Z"/></svg>
-        Seattle light rail
+        Seattle
       </div>
-      <h1>LINK <span>DRIVER</span></h1>
+      <h1>LINK <span>SIMULATOR</span></h1>
       <div class="route-label"><h2 class="label">Select line</h2>
         <button id="map-button" class="link"><svg><use href="#map"/></svg>Route map</button>
       </div>
       <div class="lines" role="group" aria-label="Select a Link line">
         <button class="line" data-line="1" aria-pressed="true">
           <span class="badge one">1</span>
-          <span class="line-text"><strong>Lynnwood <svg><use href="#arrow"/></svg> Federal Way</strong><small>27 stations · Southbound</small></span>
+          <strong>Lynnwood <svg><use href="#arrow"/></svg> Federal Way</strong>
           <span class="radio"><svg><use href="#check"/></svg></span>
         </button>
         <button class="line" data-line="2" aria-pressed="false">
           <span class="badge two">2</span>
-          <span class="line-text"><strong>Lynnwood <svg><use href="#arrow"/></svg> Redmond</strong><small>26 stations · Eastbound</small></span>
+          <strong>Lynnwood <svg><use href="#arrow"/></svg> Redmond</strong>
           <span class="radio"><svg><use href="#check"/></svg></span>
         </button>
       </div>
@@ -73,8 +73,14 @@
         </div>
       </div>
       <label class="mode-option">
-        <span><strong id="training-label">Training mode</strong><small id="training-note">No score or passengers</small></span>
-        <input id="training" type="checkbox" role="switch" aria-labelledby="training-label" aria-describedby="training-note">
+        <strong>Training mode</strong>
+        <input id="training" type="checkbox" role="switch">
+      </label>
+      <label class="station-picker" data-training hidden>
+        <svg aria-hidden="true"><use href="#train"/></svg>
+        <span class="label">Starting station</span>
+        <select id="training-origin"></select>
+        <svg class="caret" aria-hidden="true"><use href="#down"/></svg>
       </label>
       <button class="primary" id="start"><svg><use href="#play"/></svg><span>Start driving</span></button>
     </section>
@@ -145,6 +151,10 @@
     </section>
     <div id="flash"></div>
   </main>
+  <button id="hud-toggle" class="tile" aria-controls="hud" aria-keyshortcuts="H" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/></svg>
+    <span>Hide controls</span><kbd aria-hidden="true">H</kbd>
+  </button>
 
   <dialog id="panel" aria-labelledby="panel-title">
     <div class="panel-header">
@@ -154,7 +164,7 @@
     <section id="help-panel" class="panel-body" hidden>
       <div class="help-step"><span>1</span>
         <div data-service><b>Serve the platform</b><p>Open the doors <kbd>D</kbd>. Let passengers off and on, then close the doors <kbd>D</kbd> for <em>+10 points</em>.</p></div>
-        <div data-training hidden><b>Practice at your own pace</b><p>Drive an empty train without scoring. Hold power to leave immediately. Skip intermediate stops or practice opening and closing the doors with <kbd>D</kbd> while stopped at a platform.</p></div>
+        <div data-training hidden><b>Practice at your own pace</b><p>Choose a starting station before the last stop. Hold power to leave immediately. Skip intermediate stops or practice the doors with <kbd>D</kbd> while stopped at a platform. <span class="hud-hint">Move the pointer to the top edge or press <kbd>H</kbd> to hide or show the controls and labels.</span></p></div>
       </div>
       <div class="help-step"><span>2</span><div><b>Drive smoothly</b><p>Hold <kbd>Space</kbd> to build power. Release to coast down to 15 mph. Below that, coasting holds your speed. Use short presses of <kbd>Backspace</kbd> to brake. <span data-service>At speed, reaching the red part of the meter jolts passengers. </span>Release and reapply when prompted. The on-screen pedals work the same way.</p></div></div>
       <div class="help-step"><span>3</span><div><b>Follow the signals</b><p>Leaving Chinatown toward Stadium (1) or Judkins Park (2), stop near the yellow marker before the red light. Keep the doors closed and wait three seconds for the switch to line up and the light to turn green. <span data-service>Passing this red light derails the train and ends your run immediately.</span><span data-training hidden>Passing this red light resets you at the junction.</span> At stations, aim for the green dots within 23 ft of the marker.</p></div></div>

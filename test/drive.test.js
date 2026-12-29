@@ -390,7 +390,7 @@ for (const line of [1, 2]) for (const reversed of [false, true]) {
       for (let j = 0; j < 120 * 4 && !d.platform; j++) {
         const [cue] = d.guidance();
         const power = cue === 'Approach slowly' ? d.mph < 4 :
-          /^(Hold power|Proceed|Ease forward|Crossing blocked|Work train|Switch ahead)/.test(cue) && d.mph < d.limit - 1;
+          /^(Hold power|Proceed|Ease forward|Crossing blocked|Work truck|Switch ahead)/.test(cue) && d.mph < d.limit - 1;
         run(d, .25, power, /^(Brake|Hold brake|Slow to)/.test(cue));
       }
     }

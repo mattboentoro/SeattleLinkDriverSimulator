@@ -1,4 +1,4 @@
-LINK DRIVER | Seattle light rail
+LINK SIMULATOR | Seattle
 
 Play
 Open Link-Driver.html in a browser with WebGL 2 enabled. The file is
@@ -8,8 +8,9 @@ ready, and the 3D menu has rendered. Voice announcements use the browser's
 speech support; captions are built in.
 
 Choose a line, then select either terminal under Start from. Route map
-also lets you begin at an intermediate station. Tap Seattle for a downtown
-close-up. While driving, tap the station name for your location and history.
+also lets you begin at an intermediate station. On smaller screens, scroll
+down for more options and the Start button. Tap Seattle on the map for a
+downtown close-up. While driving, tap the station name for your location and history.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
 Look to the right of the cab for the station name, serving lines and local
 stop number. At island stations, names appear outside both tracks, leaving
@@ -103,24 +104,38 @@ walkways and cable trays. The I-90 and Bellevue tunnels have flatter roofs.
 
 Trackside signals and buses
 For a close view, start the northbound 1 Line at SODO and approach
-S Holgate Street. Look for the blue and gold Metro coach at the crossing
-and the numbered signal beside the track. The curved visors shade each
-lens. Red at the top means stop; green at the bottom means proceed.
+S Holgate Street. Each crossing picks a car, delivery truck, Metro coach
+or Sound Transit double-decker at random and keeps it until it clears
+the rails. Passing traffic at intersections also changes with each new
+arrival. Articulated buses stay out of intersections. Look for the
+numbered signal beside the track. Red at the top means stop; green at
+the bottom means proceed.
 The junction uses a two-lens LED signal. Its route appears in the cab
 guidance when the switch clears.
 
-At a work stop, the gray car's roof sign shows STOP in red until the
-signal clears. It changes to yellow SLOW as the car pulls away. The
-sign goes dark when the car is more than 80 m (262 ft) ahead.
+At a work stop, look for the white WSDOT Incident Response Team pickup.
+In Orbit, look over the bed rails for the tool chest, cones and jugs.
+The raised board shows STOP in red until the signal clears, then SLOW in
+yellow as the truck pulls away. It goes dark when the truck is more than
+80 m (262 ft) ahead.
 
 As you approach a road signal, the pole stands by the right sidewalk.
 The street name sits next to the pole and the yellow-bordered lights
 hang farther left over the lanes. They do not control Link trains.
 
-The parked coaches use the blue and gold King County Metro design. Look
-across I-5 between the Shoreline stops for North Base, on both sides of
-the busway at Stadium, and along Airport Way S beyond SODO. South Base is
-between Rainier Beach and Tukwila International Boulevard. On the 2 Line,
+Look for Tesla Model 3 sedans and Model Y crossovers on streets and in
+parking lots. The Model Y has full-width light bars and dark wheel
+covers. The Model 3 has separate swept headlights and silver wheels.
+Both appear in Stealth Grey, Pearl White Multi-Coat, Diamond Black,
+Quicksilver, Ultra Red and Marine Blue.
+
+UPS, FedEx, USPS and Amazon delivery trucks share the road with cars.
+Sound Transit double-deckers and articulated buses run in both Snohomish
+and King counties, including the bus bays at Lynnwood City Center.
+King County Metro buses stay in King County. Look across I-5 between the
+Shoreline stops for North Base, on both sides of the busway at Stadium,
+and along Airport Way S beyond SODO. South Base is between Rainier Beach
+and Tukwila International Boulevard. On the 2 Line,
 the East and Bellevue yards are north of the Spring District tracks,
 on opposite sides of 124th Avenue NE.
 
@@ -216,13 +231,20 @@ the far cab door repeats the station name. Drag to look around the car,
 including the wheelchair-access decal on the right.
 
 Training mode
-Turn on Training mode before starting to drive an empty train. Hold Power
-to depart immediately. Intermediate stops are optional. When stopped within
+Turn on Training mode, choose a direction and pick a Starting station.
+The dropdown starts at the first station and includes every stop except
+the destination. Changing line or direction resets it to the first station.
+Hold Power to depart immediately. Intermediate stops are optional. When stopped within
 23 ft of a marker, you can practice the doors without waiting for boarding.
 Close them before applying power. Signals, speed guidance and collision
 recovery still work, but there are no points, passengers or missed-stop
 penalties. Training ends at the far terminal. Turn the switch off on the
 line selection screen to return to passenger service.
+
+In training on a computer with a mouse or trackpad, move the pointer to
+the top of the screen to reveal Hide controls or Show controls. Press H
+to do the same from the keyboard. Driving, camera, map and pause keys
+still work with the controls, captions and door camera hidden.
 
 Controls
   D           Open or close doors at a stopped, aligned platform
@@ -355,14 +377,46 @@ https://commons.wikimedia.org/wiki/File:Sound_Transit_Link_Light_Rail_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_vertical_logo.svg
 
-The depot, station, busway and crossing coaches share a low-floor model based
-on the New Flyer XE40. The blue and gold crossing bus follows King County
-Metro 1752, including its stepped window line and recessed rear wheels.
-The lettering and details in src\metro-bus.svg are drawn for the simulator.
-King County Metro branding belongs to King County. Fleet assignments and
+The Metro depot, station, busway and crossing coaches share a low-floor
+model based on the New Flyer XE40. The blue and gold version follows
+King County Metro 1752, including its stepped window line and recessed
+rear wheels.
+The Sound Transit double-decker and articulated coaches use the train's
+horizontal agency logo on the sides and rear. Fleet assignments and
 destination displays are illustrative. No reference photos are bundled.
+https://www.soundtransit.org/get-to-know-us/our-brand/logos
+https://commons.wikimedia.org/wiki/File:Sound_Transit_double-decker_bus_91711_on_route_512,_August_2018.jpg
+https://commons.wikimedia.org/wiki/File:Sound_Transit_Route_550_NFI_XDE60_80th_Ave_SE_@_N_Mercer_Way_(53950768711).jpg
 https://commons.wikimedia.org/wiki/File:King_County_Metro_1752_XE40_IMG_1578.jpg
 https://www.newflyer.com/site-content/uploads/2025/12/New-Flyer-Xcelsior-Brochure.pdf
+
+Delivery vehicle markings in src\metro-bus.svg include adapted public-
+domain UPS, FedEx and USPS vector outlines via Wikimedia Commons. Vehicle
+marks and names belong to their respective owners.
+https://commons.wikimedia.org/wiki/File:United_Parcel_Service_logo_2014.svg
+https://commons.wikimedia.org/wiki/File:FedEx_Express.svg
+https://commons.wikimedia.org/wiki/File:USPS_-_Eagle_Icon.svg
+https://commons.wikimedia.org/wiki/File:Grumman_P800_of_UPS_Portland.jpg
+https://commons.wikimedia.org/wiki/File:FedEx_Express_truck.jpg
+https://postalmuseum.si.edu/long-life-vehicle-llv
+https://rivian.com/stories/amazon-electric-delivery-vehicle
+https://commons.wikimedia.org/wiki/File:Rivian_EDV-700_front.jpg
+https://commons.wikimedia.org/wiki/File:Rivian_EDV-700_rear.jpg
+
+The work-stop pickup is modeled after a Ford Super Duty with WSDOT
+Incident Response Team markings. The STOP/SLOW board is a game cue.
+https://wsdot.wa.gov/travel/operations-services/incident-response-program
+https://www.youtube.com/watch?v=x311G0xYKPI
+https://commons.wikimedia.org/wiki/File:2022_Ford_F350_Super_Duty_XL_Crew_Cab_4WD_in_White,_front_left.jpg
+https://commons.wikimedia.org/wiki/File:2017_Ford_Super_Duty.jpg
+
+The refreshed Model 3 and Model Y use approximate U.S. Premium paint
+colors. The trim references and exterior photos informed the models:
+https://www.edmunds.com/tesla/model-3/2026/st-402097146/features-specs/
+https://www.edmunds.com/tesla/model-y/2026/st-402097354/features-specs/
+https://www.teslarati.com/tesla-expands-mass-market-color-palette-in-the-u-s/
+https://www.caranddriver.com/photos/g68854621/2026-tesla-model-3-standard-drive-gallery/
+https://www.caranddriver.com/photos/g65566817/2026-tesla-model-y-long-range-awd-test-exterior-gallery/
 
 Road lettering and references
 Highway legends and route shield numbers use Roadgeek 2014 Series EM,

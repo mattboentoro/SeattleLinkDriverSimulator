@@ -3,6 +3,7 @@ import { terrainAt } from './routes.js';
 export const MPH = 2.236936;
 export const ZONE = 7;
 export const SIGNAL_HOLD = 3;
+export const OBSTACLE_BUFFER = 1.8;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 export const feet = m => `${Math.round(Math.abs(m) * 3.28084)} ft`;
 const POWER_SECONDS = 4, BRAKE_SECONDS = 6;
@@ -286,7 +287,7 @@ export class Drive {
 
   signal(dt) {
     if (!this.red) return;
-    const overrun = this.leg.obstacle - (this.junction ? 0 : 1.8);
+    const overrun = this.leg.obstacle - (this.junction ? 0 : OBSTACLE_BUFFER);
     if (this.s >= overrun) {
       this.v = 0;
       this.coast();
@@ -420,7 +421,7 @@ export class Drive {
       const coast = this.mph >= 14 || (!this.powerLevel && this.mph >= 10);
       return [coast ? 'Coast to red signal' : 'Switch ahead · stop on red', 'caution'];
     }
-    if (this.red) return [this.leg.hazard === 'traffic' ? 'Crossing blocked ahead' : 'Work train ahead', 'caution'];
+    if (this.red) return [this.leg.hazard === 'traffic' ? 'Crossing blocked ahead' : 'Work truck ahead', 'caution'];
     if (this.target < 38) return ['Approach slowly', 'normal'];
     if (this.mph >= this.limit - 1) return ['Release power · coast', 'normal'];
     return ['Proceed', 'normal'];

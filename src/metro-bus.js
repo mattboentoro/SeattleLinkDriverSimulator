@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { PI } from './gfx.js';
+import { artwork, bikeRack, commercialWheel, vehicleTrim } from './vehicle-trim.js';
 
 // XE40, in meters. The curb doors face +X and the front faces -Z.
 export const busAxles = [-3.71, 3.49];
@@ -8,27 +9,13 @@ const alloy = 0xb4b9bc, amber = 0xff9813, white = 0xfefefe;
 const logo = [641,1,373,143], display = [3,4,616,87], vent = [677,652,339,197];
 const panes = [[513,390,253,243], [769,390,254,243]];
 
-function artwork(g, [x,y,w,h]) {
-  const uv = g.attributes.uv.clone();
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, (x+w*uv.getX(i))/1024, 1-(y+h*(1-uv.getY(i)))/1024);
-  return g.setAttribute('uv1', uv);
-}
-
 export function metroBus({ part, box, shell, registration, body }) {
-  const panel = (rect,x,y,z,w,h,angle,gloss = 0) =>
-    part(artwork(new T.PlaneGeometry(w,h).rotateY(angle).translate(x,y,z),rect), white, gloss);
+  const { panel, tube } = vehicleTrim(part);
   const number = (x,y,z,width,angle) => {
     for (let i=0; i<4; i++) {
       const d = (i-1.5)*width/4;
       panel([97+48*i,960,46,63],x+d*Math.cos(angle),y,z-d*Math.sin(angle),width/4,width*.42,angle,-.44);
     }
-  };
-  const tube = (a,c,r,color) => {
-    const v = new T.Vector3(...c).sub(new T.Vector3(...a));
-    const g = new T.CylinderGeometry(r,r,v.length(),6,1,true);
-    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize()));
-    part(g.translate(...a.map((p,i) => (p+c[i])/2)),color,.08);
   };
   box(0,.62,0,1.96,.77,11.92,rubber);
   part(shell([[.26,1.24,-6.1,-5.47,.17],[.93,1.29,-6.12,-5.47,.17],
@@ -55,22 +42,7 @@ export function metroBus({ part, box, shell, registration, body }) {
         skirt.push([z-.56*Math.cos(a),.504+.56*Math.sin(a)]);
       }
       skirt.push([z+.56,.247]);
-      // The drive axle has a deep dished rim; the front hub sits proud.
-      const rear = z > 0;
-      const wheel = (outline, color, gloss) => {
-        const g = new T.LatheGeometry(outline.map(p => new T.Vector2(...p)),24);
-        part(g.rotateZ(-angle).translate(0,.504,z),color,gloss);
-      };
-      wheel([[.46,.939],[.504,.978],[.504,1.222],[.477,1.26],[.414,1.275],
-        [.338,1.264],[.308,1.238]],0x282829,.011);
-      const hub = rear ? 1.128 : 1.296;
-      wheel([[.317,1.246],[.312,1.269],[.298,1.272],[.284,1.25],[.261,hub]],alloy,.12);
-      const face = new T.CircleGeometry(.264,24).rotateY(angle).translate(k*hub,.504,z);
-      part(artwork(face,[185,657,234,234]),rear ? 0x96989a : 0xb1b2b2,.066);
-      const cap = new T.CylinderGeometry(.059,.081,.036,12).rotateZ(-angle);
-      part(cap.translate(k*(hub+.015),.504,z),0x34363b,.038);
-      const seam = new T.RingGeometry(.406,.413,24);
-      part(seam.rotateY(angle).translate(k*1.276,.504,z),rubber);
+      commercialWheel(part,k,z,1.296,.504,z>0,z>0 ? 0xc0c2c0 : 0xd7d9d7);
       const arch = new T.RingGeometry(.536,.601,20,1,0,PI);
       part(arch.rotateY(angle).translate(k*1.315,.504,z),0x505255,.03);
       for (const d of [-1,1]) {
@@ -186,26 +158,13 @@ export function metroBus({ part, box, shell, registration, body }) {
     part(mirror.translate(k*1.453,0,0),black,.113);
     box(k*1.454,2.197,-6.052,.142,.26,.018,0x748995,.32);
     box(k*1.454,2.164,-6.19,.121,.042,.019,amber,-.24);
-    // Folded front bicycle rack, above the plate and between the lights.
-    tube([k*.544,.454,-6.205],[k*.544,.558,-6.424],.047,black);
-    tube([k*.544,.558,-6.424],[k*.69,1.209,-6.506],.025,alloy);
-    tube([k*.774,.573,-6.447],[k*.69,1.209,-6.506],.021,alloy);
-    tube([k*.69,1.209,-6.506],[k*.297,1.081,-6.484],.021,alloy);
-    tube([k*.297,1.081,-6.484],[k*.41,.577,-6.45],.016,alloy);
-    tube([k*.39,.711,-6.427],[k*.784,.711,-6.457],.015,alloy);
-    tube([k*.39,.711,-6.427],[k*.39,.559,-6.532],.015,alloy);
-    tube([k*.784,.711,-6.457],[k*.784,.559,-6.532],.015,alloy);
-    box(k*.544,.599,-6.438,.102,.156,.118,0x474f55);
     box(k*1.057,1.103,6.103,.246,1.094,.071,rubber);
     for (const [y,color] of [[.744,0xeb3023],[.971,white],[1.198,amber],[1.425,0xe72024]]) {
       const light = new T.CircleGeometry(.086,12);
       part(light.translate(k*1.057,y,6.147),color,color===white ? 0 : -.43);
     }
   }
-  for (const y of [.555,.636,.933,1.081])
-    tube([-.786,y,-6.35-y*.144],[.786,y,-6.35-y*.144],.018,alloy);
-  tube([-.784,.559,-6.532],[.784,.559,-6.532],.015,alloy);
-  box(0,1.086,-6.509,.249,.043,.061,gold);
+  bikeRack({part,box},-6.205);
   for (const x of [-.22,0,.22]) {
     box(x,2.845,-5.87,.119,.05,.079,amber,-.6);
     box(x,2.914,6.039,.131,.048,.09,0xf02e21,-.53);
@@ -235,4 +194,5 @@ export function metroBus({ part, box, shell, registration, body }) {
   for (const k of [-1,1]) for (const z of [3.39,4.326])
     part(artwork(new T.PlaneGeometry(.848,.848).rotateX(-PI/2).translate(k*.456,3.425,z),
       [435,650,230,230]),white,.045);
+  return busAxles;
 }

@@ -9,7 +9,8 @@ import { outdoorTime, rainfall, rainStreaks, reflectionLight, skyLight, sunDirec
 import { Occlusion } from './occlusion.js';
 import { cover, detail, trackScans } from './surfaces.js';
 import { water } from './water.js';
-import { busAtlas, plateAtlas } from './vehicles.js';
+import { busAtlas, carAtlas, plateAtlas } from './vehicles.js';
+import { busLivery } from './service-vehicles.js';
 import { Train, LENGTH } from './train.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
@@ -48,8 +49,10 @@ export class View {
     leaves.needsUpdate = true;
     plateAtlas.image = assets.plates;
     plateAtlas.needsUpdate = true;
-    busAtlas.image = assets.bus;
+    busAtlas.image = busLivery(assets.bus, assets.marks.agency);
     busAtlas.needsUpdate = true;
+    carAtlas.image = assets.cars;
+    carAtlas.needsUpdate = true;
     this.panorama = assets.panorama;
     this.marks = assets.marks;
     this.sky = sky(this.scene, assets);
@@ -89,6 +92,7 @@ export class View {
     trackScans.dispose();
     plateAtlas.dispose();
     busAtlas.dispose();
+    carAtlas.dispose();
     water.uniforms.wind.value.dispose();
     this.panorama.dispose();
     this.renderer.dispose();
@@ -189,7 +193,7 @@ export class View {
       this.occlusion.standard();
     } else if (step === 'scale') this.resize();
   }
-  render(d) {
+  render(d, showHud = true) {
     this.pace();
     outdoorTime.value = d.time;
     const c = this.camera, s = d.s;
@@ -287,7 +291,7 @@ export class View {
     this.world.update(d, this.mode, enclosed, Math.sin(azimuth), underground, c, this.scene.fog.far);
     const [x, y, z] = point(this.mode === 0 ? s + 15 : s - 21);
     this.draw(x, z, this.mode === 3 ? enclosed : underground, y);
-    this.monitorBox.hidden = this.mode !== 0 || !d.platform || d.doors === 'closed';
+    this.monitorBox.hidden = !showHud || this.mode !== 0 || !d.platform || d.doors === 'closed';
     if (!this.monitorBox.hidden) this.drawDoorMonitor(d);
   }
   drawDoorMonitor(d) {

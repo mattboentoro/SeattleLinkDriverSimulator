@@ -10,7 +10,7 @@ import { PI, Parts, dispose, faces, groundPoint, group, lit, panel, place, point
   trackStrip as strip, unlit, yaw } from './gfx.js';
 import { Buildings, lakeCrossing, mast, riverBend } from './scenery.js';
 import { fir, shrub, stone, tree, verge } from './vegetation.js';
-import { bus, crossingBus, vehicle, workCar } from './vehicles.js';
+import { bus, trafficFleet, workCar } from './vehicles.js';
 import { Landscape } from './landscape.js';
 import { pointBlades, stadiumTurnout } from './junction.js';
 import { MetroGround } from './metro.js';
@@ -679,10 +679,10 @@ function signals(root, leg, index) {
   };
 }
 
-function roadTraffic(b, d, junctions) {
+function roadTraffic(b, d, junctions, { move,intersection,cross }, eye) {
   if (d.leg?.hazard === 'traffic' && d.s >= d.leg.signal - 350) {
-    const t = d.clearTime === null ? Math.max(0, d.holdTime - 1.3) : 1.7 + d.time - d.clearTime;
-    crossingBus(b, d.leg.obstacle, t);
+    const t = d.clearTime === null ? Math.max(0, d.holdTime - (SIGNAL_HOLD - 1.7)) : 1.7 + d.time - d.clearTime;
+    cross(b, d.leg.obstacle, t);
   }
   const position = phase => d.s + ((phase - d.s) % 480 + 480) % 480 - 240;
   for (let i = 0; i < 32; i++) {
@@ -702,7 +702,7 @@ function roadTraffic(b, d, junctions) {
     if (kind === 'busway') {
       const southbound = (dir > 0) !== d.route.reverse;
       bus(b, ...lanePoint, heading, i % 2, 1, i, southbound ? 'kent' : 'downtown');
-    } else vehicle(b, lanePoint, heading, i, i % 11 === 4);
+    } else move(b, lanePoint, heading, i, i % 11 === 4, 0, i, 'street', eye);
   }
   for (let i = 0; i < 80; i++) {
     const dir = i % 2 ? 1 : -1, lane = Math.floor(i / 2) % 4;
@@ -712,29 +712,34 @@ function roadTraffic(b, d, junctions) {
     const x = MID + hwy.offset + dir * (hwy.median + hwy.stretch*(1 + LANE * (lane + .5)));
     const heading = (dir < 0 ? PI : 0) - Math.atan(hwy.slope);
     const grade = Math.atan2(dir*(freewayDrop(d.route,s-2)-freewayDrop(d.route,s+2)),4);
-    vehicle(b, groundPoint(s,x,STREET_Y-freewayDrop(d.route,s)), yaw(s)+heading,
-      i+lane*5, lane > 1 && i%7 === 0, grade, 1, 32+i);
+    move(b, groundPoint(s,x,STREET_Y-freewayDrop(d.route,s)), yaw(s)+heading,
+      i+lane*5, lane > 1 && i%7 === 0, grade, 32+i, 'freeway', eye);
   }
   for (const j of junctions) {
     if (!j.under || j.shortSide || Math.abs(j.s - d.s) > 180 || expressway(d.route, j.s)) continue;
+    // Only the King County pool includes Metro. NE 205th is the boundary.
+    const king = d.route.geo.outbound(j.s+24) >= 596;
     if (j.freeway) {
       const [x, , z] = j.freeway;
       for (let i = 0; i < 36; i++) {
         const k = i % 2 ? 1 : -1, lane = Math.floor(i / 2) % 3;
-        const along = ((d.time * (24 - 2 * lane) + i * 9 + lane * 15) % 312 - 156) * k;
-        vehicle(b, [x - k * (2.4 + 3.6 * lane), STREET_Y + .115, z + 52 + along],
-          k > 0 ? PI : 0, i + Math.floor(i / 6), i % 13 === 0, 0, 1, 112+i);
+        const distance = d.time * (24 - 2 * lane) + i * 9 + lane * 15;
+        const along = (distance % 312 - 156) * k;
+        intersection(b, [x - k * (2.4 + 3.6 * lane), STREET_Y + .115, z + 52 + along],
+          k > 0 ? PI : 0, 112+i, Math.floor(distance/312), king, eye);
       }
     } else for (const k of [-1, 1]) {
       const s = j.s - k * 2;
-      const x = MID + ((d.time * (7 + k) + j.s * 1.53 + k * 14 + 11000) % 100 - 50) * k;
-      vehicle(b, groundPoint(s, x, STREET_Y), yaw(s) - k * PI / 2, k > 0 ? 2 : 9, false, 0, 1, 200+j.s*2+k);
+      const distance = d.time * (7 + k) + j.s * 1.53 + k * 14 + 11000;
+      const x = MID + (distance % 100 - 50) * k;
+      intersection(b, groundPoint(s, x, STREET_Y), yaw(s) - k * PI / 2,
+        200+j.s*2+k, Math.floor(distance/100), king, eye);
     }
   }
 }
 
 const localCamera = new T.Vector3();
-function districtTraffic(district, time, camera) {
+function districtTraffic(district, time, camera, move) {
   const { paths, vehicles } = district;
   const eye = district.root.worldToLocal(localCamera.copy(camera.position));
   vehicles.begin();
@@ -748,7 +753,8 @@ function districtTraffic(district, time, camera) {
       const position = a.map((p, k) => p + (c[k] - p) * (segment - j));
       const dx = c[0] - a[0], dz = c[2] - a[2], grade = Math.atan2(c[1] - a[1], Math.hypot(dx, dz));
       const key = 100000+(district.marker ?? 0)*1000+lane*100+i;
-      vehicle(vehicles, position, Math.atan2(-dx,-dz), lane + 5*i, (lane + i) % 13 === 0, grade, 1, key);
+      move(vehicles, position, Math.atan2(-dx,-dz), lane + 5*i, (lane + i) % 13 === 0, grade, key,
+        speed >= 16 && length >= 140 ? 'regional' : 'street', eye);
     }
   }
   vehicles.finish();
@@ -765,6 +771,7 @@ export class World {
     this.crossings = route.geo.sections.filter(s => s.kind === 'lake')
       .map(span => lakeCrossing(this.root,route,span,this.overpasses));
     this.traffic = new Parts(this.root, lit, true, 192);
+    this.fleet = trafficFleet();
     this.moveWorkCar = workCar(this.root);
     this.moveTrains = opposingTraffic(this.root, route, marks);
     this.ground = new MetroGround(this.root, route, aerial, this.overpasses, this.junctions);
@@ -875,14 +882,14 @@ export class World {
     });
     const b = this.traffic;
     b.begin();
-    roadTraffic(b, d, this.junctions);
+    roadTraffic(b, d, this.junctions, this.fleet, camera.position);
     b.finish();
     this.landscape.update(d,enclosed,underground,orbit ? range+offset : 0);
     if (mode !== 0 && mode !== 2) this.landscape.cutaway(camera,d.s,this.items,mode,northgate);
     for (const { road } of this.items.values()) {
-      if (road?.root.visible && !enclosed) districtTraffic(road,d.time,camera);
+      if (road?.root.visible && !enclosed) districtTraffic(road,d.time,camera,this.fleet.move);
     }
     const district = this.landscape.airport ?? this.landscape.bellevue;
-    if (this.landscape.root.visible && district?.root.visible) districtTraffic(district, d.time, camera);
+    if (this.landscape.root.visible && district?.root.visible) districtTraffic(district, d.time, camera, this.fleet.move);
   }
 }

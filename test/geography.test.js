@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
-import { Drive, SIGNAL_HOLD } from '../src/drive.js';
+import { Drive, OBSTACLE_BUFFER, SIGNAL_HOLD } from '../src/drive.js';
 import { airportAt, basemap, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
   northRamps, roadCenter, roadSurface, STREET_Y, trail520 } from '../src/roads.js';
@@ -30,7 +30,7 @@ import { undergroundStation } from '../src/underground.js';
 import { tunnelRuns } from '../src/tunnel.js';
 import { leds, railSignal } from '../src/rail-signal.js';
 import { freightYard, guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
-import { bus, busAtlas, crossingBus, vehicle, workCar } from '../src/vehicles.js';
+import { bus, busAtlas, carAtlas, distantCar, trafficFleet, vehicle, workCar } from '../src/vehicles.js';
 import { stationGlass } from '../src/surfaces.js';
 import { buildStadiumDistrict } from '../src/stadiums.js';
 import { junction, stadiumTurnout } from '../src/junction.js';
@@ -319,26 +319,191 @@ test('dynamic traffic clears old vehicle models when the next frame has fewer ca
   dispose(root);
 });
 
-test('same-color cars keep their registrations when moving and changing batch slots', () => {
+test('street and parked cars keep four ground contacts and a closed fastback profile at each detail level', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
+  for (const mode of ['near','traffic','parked','distant']) {
+    const root = new Group(), moving = mode==='near' || mode==='traffic';
+    const b = new Parts(root,undefined,true,moving ? 2 : 0);
+    const eye = new Vector3(0,0,mode==='near' ? 5 : 90);
+    if (mode==='distant') {
+      for (const id of [4,6]) distantCar(b,0,0,0,0,id);
+    } else {
+      for (const large of [false,true]) vehicle(b,[0,0,0],0,4,large,0,1,large ? 6 : 4,eye);
+    }
+    b.finish();
+    assert.equal(root.children.length,2,mode);
+    const heights = new Map();
+    for (const { geometry,material } of root.children) {
+      const { position } = geometry.attributes, wheels = new Set();
+      assert.equal(material.map,carAtlas);
+      for (let i=0; i<position.count; i++) if (position.getY(i)<.001) {
+        assert.ok(position.getY(i)>-.001);
+        wheels.add(`${Math.sign(position.getX(i))},${Math.sign(position.getZ(i))}`);
+      }
+      assert.equal(wheels.size,4,`${mode}: ${geometry.name}`);
+      const mesh = new Mesh(geometry,material);
+      const top = (x,z) => {
+        ray.ray.origin.set(x,3,z);
+        return ray.intersectObject(mesh)[0]?.point.y;
+      };
+      const roof = top(0,.3);
+      heights.set(geometry.name,roof);
+      assert.ok(roof>1.38 && roof<1.68 && top(0,-2)<roof-.53 && top(0,2)<roof-.32,geometry.name);
+      for (const [x,z] of [[.6,-1.2],[-.6,-1.29],[.4,2.02],[-.4,1.75]])
+        assert.ok(top(x,z)>.82,`${mode}: gap between glass and body at ${x}, ${z}`);
+      const crossover = geometry.name==='Tesla Model Y';
+      for (const x of [-.32,0,.32]) {
+        const front = new Raycaster(new Vector3(x,.792,-3),new Vector3(0,0,1));
+        const [hit] = front.intersectObject(mesh);
+        assert.equal(hit.uv1.x>0,crossover,`${mode}: only the Y has a continuous front light bar`);
+      }
+      const rear = new Raycaster(new Vector3(0,crossover ? .47 : .7,3),new Vector3(0,0,-1));
+      assert.ok(rear.intersectObject(mesh)[0].uv.x>=2,`${mode}: rear plate hidden by the bumper`);
+    }
+    assert.ok(heights.get('Tesla Model Y') > heights.get('Tesla Model 3')+.14,mode);
+    dispose(root);
+  }
+});
+
+test('cars keep their paint and registration when changing batch slots and detail levels', () => {
   const root = new Group(), traffic = new Parts(root, undefined, true, 2);
   const render = (keys, z) => {
     traffic.begin();
-    for (const key of keys) vehicle(traffic, [0, 0, z + key], 0, 2, false, 0, 1, key);
+    for (const key of keys) vehicle(traffic, [0, 0, z + key], 0, 2, false, 0, 1, key, new Vector3());
     traffic.finish();
-    const { instanceColor } = root.children[0];
-    return keys.map((_, i) => [instanceColor.getY(i), instanceColor.getZ(i)]);
+    const { instanceColor } = root.children.find(mesh=>mesh.count);
+    return keys.map((_, i) => [instanceColor.getX(i), instanceColor.getY(i), instanceColor.getZ(i)]);
   };
   const [a, b] = render([12, 34], 0);
-  assert.notDeepEqual(a, b);
-  for (const [letters, digits] of [a, b]) {
+  assert.notDeepEqual(a.slice(1), b.slice(1));
+  for (const [,letters, digits] of [a, b]) {
     assert.ok(Number.isInteger(letters) && letters >= 0 && letters < 26 ** 3);
     assert.ok(Number.isInteger(digits) && digits >= 0 && digits < 10000);
   }
   assert.deepEqual(render([34, 12], 60), [b, a]);
+  const [near, far] = root.children;
+  assert.equal(near.count,0);
+  assert.ok(far.geometry.index.count < near.geometry.index.count);
   dispose(root);
 });
 
-test('the work car holds STOP through red, shows SLOW as it pulls away and blanks at a distance', t => {
+test('traffic keeps its fleet when slots reorder and reserves articulated coaches for freeways', t => {
+  const root = new Group(), traffic = new Parts(root, undefined, true, 128), { move,intersection } = trafficFleet();
+  const roads = ['street','regional','intersection','freeway'];
+  const matrix = new Matrix4();
+  let roll;
+  t.mock.method(Math, 'random', () => roll);
+  function render(reverse) {
+    traffic.begin();
+    for (let i=0; i<128; i++) {
+      const key = reverse ? 127-i : i;
+      roll = reverse ? .99 : (i%32+.5)/32;
+      const road = roads[Math.floor(key/32)], at = [key,0,reverse ? -20 : 0];
+      if (road==='intersection') intersection(traffic,at,0,key,0,true);
+      else move(traffic,at,0,key,false,0,key,road);
+    }
+    traffic.finish();
+    const fleet = new Map();
+    for (const mesh of root.children) {
+      const { geometry, instanceColor } = mesh;
+      assert.ok(geometry.attributes.uv1.array.every(v => v>=0 && v<=1),geometry.name);
+      for (let i=0; i<mesh.count; i++) {
+        mesh.getMatrixAt(i,matrix);
+        const x = matrix.elements[12];
+        fleet.set(x,[geometry.name,instanceColor.getY(i),instanceColor.getZ(i)]);
+      }
+    }
+    return fleet;
+  }
+  const fleet = render(false);
+  const names = i => new Set([...fleet].filter(([key]) => Math.floor(key/32)===i).map(([, [name]])=>name));
+  const local = ['UPS','FedEx','USPS','Amazon','Tesla Model 3','Tesla Model Y'];
+  const regional = [...local,'Sound Transit double-decker'];
+  assert.deepEqual(names(0),new Set(local));
+  assert.deepEqual(names(1),new Set(regional));
+  assert.deepEqual(names(2),new Set([...regional,'King County Metro']));
+  assert.deepEqual(names(3),new Set([...regional,'Sound Transit articulated']));
+  assert.deepEqual(render(true),fleet);
+  dispose(root);
+});
+
+test('each pass through an intersection gets a new vehicle, not a new one every frame', t => {
+  const root = new Group(), traffic = new Parts(root,undefined,true,1), { intersection } = trafficFleet();
+  let roll = 0;
+  t.mock.method(Math,'random',()=>roll);
+  function frame(pass,x) {
+    traffic.begin();
+    intersection(traffic,[x,0,0],0,12,pass,false);
+    traffic.finish();
+    const [mesh] = root.children.filter(o=>o.count);
+    return [mesh.geometry.name,...mesh.instanceColor.array.slice(0,3)];
+  }
+  const first = frame(0,-45);
+  roll = .999;
+  assert.deepEqual(frame(0,45),first);
+  const second = frame(1,-45);
+  assert.notEqual(second[0],first[0]);
+  assert.doesNotMatch(second[0],/Metro|articulated/);
+  assert.deepEqual(frame(1,45),second);
+  assert.notEqual(frame(2,-45)[0],second[0]);
+  dispose(root);
+});
+
+test('the Rivian has a wraparound windshield and a rounded roof above the sliding door', t => {
+  const root = new Group(), parts = new Parts(root,undefined,true,1);
+  const { move } = trafficFleet();
+  t.mock.method(Math,'random',()=>.1);
+  move(parts,[0,0,0],0,0,false);
+  parts.finish();
+  const [van] = root.children;
+  assert.equal(van.geometry.name,'Amazon');
+  const nose = (x,y) => {
+    const ray = new Raycaster(new Vector3(x,y,-5),new Vector3(0,0,1));
+    return ray.intersectObject(van)[0].point.z;
+  };
+  for (const side of [-1,1]) {
+    assert.ok(nose(side,1.9)>nose(0,1.9)+.1,'Glass should curve back toward the A-pillar');
+    const top = x => new Raycaster(new Vector3(x,4,-1.5),new Vector3(0,-1,0)).intersectObject(van)[0].point.y;
+    assert.ok(top(0)>top(side*1.04)+.12,'Roof should roll down to meet the side');
+  }
+  dispose(root);
+});
+
+test('Sound Transit serves both counties, but Metro coaches stay south of the county line', t => {
+  signCanvas(t);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse);
+    setTrack(route);
+    for (const stop of route.stops.filter(st => st.code<=43)) {
+      const root = new Group(), coaches = [];
+      stationSite(stationFrame(root,route,stop),route,stop);
+      root.traverse(o => { if (o.material?.map === busAtlas) coaches.push(o.geometry.name); });
+      assert.ok(coaches.length,stop.name);
+      const snohomish = ['Lynnwood City Center','Mountlake Terrace'].includes(stop.name);
+      assert.equal(coaches.includes('King County Metro'),!snohomish,stop.name);
+      if (snohomish || stop.name==='Shoreline South/148th')
+        assert.ok(coaches.some(name => name.startsWith('Sound Transit')),stop.name);
+      dispose(root);
+    }
+  }
+});
+
+test('the WSDOT pickup has a crowned hood, flared fenders and an open bed below the rack', t => {
+  signCanvas(t);
+  const root = new Group();
+  workCar(root);
+  const pickup = root.getObjectsByProperty('isInstancedMesh',true).find(o=>o.material.map===carAtlas);
+  const top = (x,z) => new Raycaster(new Vector3(x,4,z),new Vector3(0,-1,0)).intersectObject(pickup)[0].point.y;
+  const side = z => new Raycaster(new Vector3(2,.94,z),new Vector3(-1,0,0)).intersectObject(pickup)[0].point.x;
+  assert.ok(top(.55,-2.4)>top(.88,-2.4)+.06,'Hood does not roll into the fender');
+  assert.ok(side(-2.25)>side(.15)+.04 && side(1.92)>side(.15)+.04,'Flat wheel arches');
+  assert.ok(top(.9,1.72)>top(.71,1.72)+.3,'Bed filled to the rails');
+  const plate = new Raycaster(new Vector3(0,.4,4),new Vector3(0,0,-1));
+  assert.ok(plate.intersectObject(pickup)[0].uv.x>=2,'Tow ball hides the rear registration');
+  dispose(root);
+});
+
+test('the WSDOT pickup holds STOP through red, shows SLOW as it pulls away and blanks at a distance', t => {
   signCanvas(t);
   for (const line of [1,2]) for (const reverse of [false,true]) {
     const route = makeRoute(line,reverse), root = new Group();
@@ -354,15 +519,26 @@ test('the work car holds STOP through red, shows SLOW as it pulls away and blank
     assert.equal(render().length,0);
     d.completeStop(true);
     const approach = render();
-    assert.ok(approach.length && !approach.some(o => o.material.map?.image.labels));
+    assert.ok(approach.length && !approach.some(o => o.material.map?.image?.labels));
+    const truck = approach.find(o=>o.material.map===carAtlas);
+    assert.equal(truck.geometry.name,'WSDOT Incident Response Team');
+    truck.geometry.computeBoundingBox();
+    const limit = d.leg.obstacle-OBSTACLE_BUFFER;
+    const nose = new Vector3(...route.geo.track.point(limit+.24,0,route.height(limit)+.31));
+    assert.ok(truck.worldToLocal(nose).z>truck.geometry.boundingBox.max.z,'Hitch clips the nose before collision');
     d.s = d.leg.stopAt;
     const s = d.s-1.76, eye = new Vector3(...route.geo.track.point(s,0,route.height(s)+2.07));
     function read(text) {
-      const meshes = render(), screens = meshes.filter(o => o.material.map?.image.labels);
+      const meshes = render(), screens = meshes.filter(o => o.material.map?.image?.labels);
       assert.deepEqual(screens.flatMap(o => o.material.map.image.labels),[text]);
       const [face] = screens, target = face.getWorldPosition(new Vector3());
-      const ray = new Raycaster(eye,target.clone().sub(eye).normalize());
-      assert.ok(ray.intersectObjects(meshes)[0]?.object === face, 'Roof sign hidden from cab');
+      const local = truck.worldToLocal(target.clone());
+      assert.ok(local.z>0 && local.y-face.scale.y/2>truck.geometry.boundingBox.max.y,'Board must clear the pickup bed and cab');
+      for (const x of [-.47,0,.47]) {
+        const point = face.localToWorld(new Vector3(x,0,0));
+        const ray = new Raycaster(eye,point.sub(eye).normalize());
+        assert.equal(ray.intersectObjects(meshes)[0]?.object,face,'Work sign hidden from cab');
+      }
       const { r,g,b } = new Color(face.material.map.image.ink);
       assert.ok(r>.8 && b<.1 && (text==='STOP' ? g<.1 : g>.65), `Wrong color for ${text}`);
       return eye.distanceTo(target);
@@ -374,7 +550,7 @@ test('the work car holds STOP through red, shows SLOW as it pulls away and blank
     assert.ok(read('SLOW') > stopped+1);
     d.tick(5);
     const far = render();
-    assert.ok(far.length && !far.some(o => o.material.map?.image.labels), 'Car remains, sign goes dark');
+    assert.ok(far.length && !far.some(o => o.material.map?.image?.labels), 'Car remains, sign goes dark');
     d.s += 12;
     read('SLOW');
     d.completeStop(true);
@@ -512,46 +688,63 @@ test('drivers see the pole on the right, the street name beside it and the light
   }
 });
 
-test('the Metro coach rolls off the raised crossing on both axles and clears Link on green', () => {
+test('every non-articulated traffic option can block a crossing and clears the rails on green', t => {
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
   const wheels = new Vector3(), matrix = new Matrix4();
+  let roll = 0;
+  t.mock.method(Math,'random',()=>roll);
   for (const line of [1, 2]) for (const reverse of [false, true]) {
     const route = makeRoute(line, reverse), track = route.geo.track;
     setTrack(route);
-    const pavement = new Group(), root = new Group(), traffic = new Parts(root, undefined, true, 1);
+    const pavement = new Group(), seen = new Set();
     const s = route.legs.find(l => l.hazard === 'traffic').obstacle;
     const start = Math.floor(s/2)*2 - 6;
     roadSurface(pavement, route, start, start + 14, intersections(route));
     const local = new Matrix4().makeRotationY(track.yaw(s)).setPosition(...track.point(s)).invert();
-    let identity;
-    for (const time of [0, 1.2, 1.7, 2.2]) {
-      traffic.begin();
-      crossingBus(traffic, s, time);
-      traffic.finish();
-      const [coach] = root.children;
-      coach.getMatrixAt(0, matrix);
-      const { geometry, instanceColor } = coach;
-      const numbers = instanceColor.array.slice(0, 3);
-      identity ??= numbers;
-      assert.deepEqual(numbers, identity);
-      const contacts = new Box3(), position = geometry.attributes.position;
-      for (let i = 0; i < position.count; i++) {
-        if (position.getY(i) > .001) continue;
-        wheels.fromBufferAttribute(position, i);
-        contacts.expandByPoint(wheels);
-        wheels.applyMatrix4(matrix);
-        ray.ray.origin.copy(wheels).y += .5;
-        const [hit] = ray.intersectObject(pavement);
-        assert.ok(hit && Math.abs(hit.point.y - wheels.y) < .01, `Wheel off pavement at ${s}`);
+    for (let i=0; i<16; i++) {
+      const root = new Group(), traffic = new Parts(root,undefined,true,1), { cross } = trafficFleet();
+      let identity;
+      for (const time of [0,1.2,1.7,2.2]) {
+        roll = time ? .99 : (i+.5)/16;
+        traffic.begin();
+        cross(traffic,s,time);
+        traffic.finish();
+        const [vehicle] = root.children;
+        assert.equal(vehicle.count,1);
+        vehicle.getMatrixAt(0,matrix);
+        const { geometry,instanceColor } = vehicle;
+        const numbers = instanceColor.array.slice(0,3);
+        identity ??= numbers;
+        assert.deepEqual(numbers,identity);
+        seen.add(geometry.name);
+        const contacts = new Box3(), position = geometry.attributes.position;
+        for (let j=0; j<position.count; j++) {
+          if (position.getY(j)>.001) continue;
+          wheels.fromBufferAttribute(position,j);
+          contacts.expandByPoint(wheels);
+          wheels.applyMatrix4(matrix);
+          ray.ray.origin.copy(wheels).y += .5;
+          const [hit] = ray.intersectObject(pavement);
+          // A rigid tandem bogie straddles the change of grade.
+          const tolerance = geometry.name==='Sound Transit double-decker' && position.getZ(j)>0 ? .03 : .01;
+          assert.ok(hit && Math.abs(hit.point.y-wheels.y)<tolerance,`${geometry.name} off pavement at ${s}`);
+        }
+        if (geometry.name==='King County Metro')
+          assert.ok(Math.abs(contacts.max.z-contacts.min.z-7.2)<.02,'XE40 wheelbase');
+        geometry.computeBoundingBox();
+        const bounds = geometry.boundingBox.clone().applyMatrix4(matrix.premultiply(local));
+        assert.ok(bounds.min.x>OTHER+1.5,'Rear bumper fouls the opposing track');
+        if (!time) assert.ok(bounds.min.x< -1.5 && bounds.max.x>1.5);
+        if (time>=1.7) assert.ok(bounds.min.x>1.7,'Rear bumper still fouls the train');
       }
-      assert.ok(Math.abs(contacts.max.z - contacts.min.z - 7.2) < .02, 'XE40 wheelbase');
-      geometry.computeBoundingBox();
-      const bounds = geometry.boundingBox.clone().applyMatrix4(matrix.premultiply(local));
-      assert.ok(bounds.min.x > OTHER + 1.5, 'Rear bumper fouls the opposing track');
-      if (!time) assert.ok(bounds.min.x < -1.5 && bounds.max.x > 1.5);
-      if (time >= 1.7) assert.ok(bounds.min.x > 1.7, 'Rear bumper still fouls the train');
+      traffic.begin();
+      cross(traffic,s,5.1);
+      traffic.finish();
+      assert.equal(root.children[0].count,0);
+      dispose(root);
     }
-    dispose(root);
+    assert.deepEqual(seen,new Set(['UPS','FedEx','USPS','Amazon','King County Metro',
+      'Sound Transit double-decker','Tesla Model 3','Tesla Model Y']));
     dispose(pavement);
   }
 });

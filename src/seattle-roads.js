@@ -1,7 +1,7 @@
 import { MID, STREET_Y, roadCenter, stadiumAvenues, stadiumOrigin } from './roads.js';
 import { roadHalfWidth } from './district-roads.js';
 
-// Holgate and Rose follow the actual bus conflict in each direction. Tie
+// Holgate and Rose follow the actual traffic conflict in each direction. Tie
 // the blocks to that crossing rather than the label on the geographic map.
 export function seattleRoads(route,{street,local,cross,p}) {
   const stadium = local(5255), sodo = local(5655);

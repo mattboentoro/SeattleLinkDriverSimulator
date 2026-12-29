@@ -45,6 +45,8 @@ async function play(mobile) {
   assert.ok(await page.evaluate(() => ['Highway Gothic', 'Inter', 'Barlow'].every(name =>
     [...document.fonts].some(face => face.family.includes(name) && face.status === 'loaded'))));
   assert.ok(!await page.isChecked('#training'));
+  const origin = page.locator('#training-origin'), visibility = page.locator('#hud-toggle');
+  assert.ok(await origin.isHidden());
   await screenshot('home');
   if (mobile) await click('[data-line="2"]');
   const north = 'Lynnwood City Center', far = mobile ? 'Downtown Redmond' : 'Federal Way Downtown';
@@ -88,6 +90,9 @@ async function play(mobile) {
   await click('#start');
   assert.equal(await get('#station'), station);
   assert.ok(await page.isHidden('#setting'));
+  await page.mouse.move(viewport.width / 2, 3);
+  await page.keyboard.press('h');
+  assert.ok(await visibility.isHidden() && await page.isVisible('#hud'));
   await screenshot('platform');
   await click('#door');
   await page.waitForFunction(() => Number(document.querySelector('#onboard').textContent) > 3);
@@ -110,7 +115,8 @@ async function play(mobile) {
   assert.equal(await page.locator('.controller button').count(), 2);
   const session = mobile ? await page.context().newCDPSession(page) : null;
   const look = async (dx, dy) => {
-    const x = viewport.width / 2, y = viewport.height / 2;
+    const { width, height } = page.viewportSize();
+    const x = width / 2, y = height / 2;
     if (mobile) {
       const touch = (type,touchPoints) => session.send('Input.dispatchTouchEvent', {type,touchPoints});
       await touch('touchStart',[{x,y}]);
@@ -175,19 +181,71 @@ async function play(mobile) {
   await click('#pause-panel [data-home]');
   assert.ok(await page.isVisible('#start'));
   await click('#training');
+  assert.ok(await origin.isVisible());
+  assert.equal(await origin.inputValue(), '0');
+  if (mobile) {
+    await page.setViewportSize({ width: 568, height: 320 });
+    const [one,two] = await page.locator('.line').evaluateAll(lines => lines.map(el => el.getBoundingClientRect().toJSON()));
+    assert.ok(one.right < two.left && one.top === two.top && one.width === one.height);
+    await look(0, -120);
+    await page.waitForFunction(() => document.querySelector('#home').scrollTop > 0);
+    await page.setViewportSize(viewport);
+  }
+  const choices = origin.locator('option');
+  assert.equal(await choices.count(), mobile ? 25 : 26);
+  assert.equal(await choices.first().textContent(), north);
+  assert.ok(!(await choices.allTextContents()).includes(far));
   await click('[data-terminal="other"]');
+  assert.equal(await choices.first().textContent(), far);
+  assert.equal(await origin.inputValue(), '0');
+  const penultimate = 'Mountlake Terrace';
+  assert.equal(await choices.last().textContent(), penultimate);
+  await origin.selectOption({ label: penultimate });
+  await click('#map-button');
+  assert.ok((await get('#stop-list .current')).startsWith(penultimate));
+  await click('#stop-list button:first-child');
+  await click('#map-done');
+  assert.equal(await origin.inputValue(), '0');
+  await origin.selectOption({ label: penultimate });
   await screenshot('training-menu');
   await click('#start');
-  assert.equal(await get('#station'), far);
+  assert.equal(await get('#station'), penultimate);
   assert.ok(await page.isVisible('#training-badge'));
   assert.ok(await page.isHidden('#points'));
   assert.ok(await page.isHidden('#onboard'));
   assert.ok(await page.isEnabled('#power-btn'));
   await screenshot('training');
+  await page.mouse.move(viewport.width / 2, 3);
+  if (mobile) {
+    await page.keyboard.press('h');
+    assert.ok(await visibility.isHidden() && await page.isVisible('#hud'));
+  } else {
+    await visibility.click();
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    assert.ok(await visibility.isHidden() && await page.isHidden('#hud'));
+    await page.keyboard.press('d');
+    await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close doors');
+    assert.ok(await page.locator('#door-monitor').evaluate(el => el.hidden));
+    await page.keyboard.press('h');
+    await page.waitForSelector('#door-monitor:visible');
+    await page.keyboard.press('d');
+    await page.waitForSelector('#door-monitor', { state: 'hidden' });
+    await page.keyboard.press('h');
+    await page.keyboard.press('m');
+    assert.ok(await page.isVisible('#map-panel'));
+    await page.keyboard.press('m');
+    assert.ok(await page.isHidden('#hud'));
+    await screenshot('training-clean');
+  }
   await pedal('power', true);
   await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 2);
   await pedal('power', false);
-  assert.notEqual(await get('#station'), far);
+  assert.equal(await get('#station'), north);
+  if (!mobile) {
+    await page.mouse.move(viewport.width / 2, 3);
+    await visibility.click();
+    assert.ok(await page.isVisible('#hud'));
+  }
   await click('#stations');
   assert.doesNotMatch(await page.innerText('#map-panel'), /served|missed|\+10/i);
   await click('#map-done');
@@ -195,6 +253,7 @@ async function play(mobile) {
   assert.doesNotMatch(await get('#pause-note'), /points/i);
   await click('#pause-panel [data-home]');
   await click('#training');
+  assert.ok(await origin.isHidden());
   await click('#start');
   assert.ok(await page.isVisible('#points'));
   assert.equal(await get('#points'), '100');

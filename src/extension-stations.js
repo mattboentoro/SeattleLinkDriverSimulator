@@ -3,6 +3,7 @@ import { platformAt } from './geography.js';
 import { bridgeCover, stationCover, trackCoordinates } from './district-roads.js';
 import { expressway } from './roads.js';
 import { parkingRow, parkedBus } from './scenery.js';
+import { parkedExpress } from './vehicles.js';
 import { asphalt, bridge, glazing, masonry, railSteel } from './surfaces.js';
 import { asphalt as paving, paint } from './pavement.js';
 
@@ -46,7 +47,7 @@ export function terraceFlyer(frame,route) {
   }
   b.box(landing,.39,z,2.61,.93,4,concrete);
   const bay = p(416,3.19,.011);
-  parkedBus(b,...bay,PI-Math.atan(highway(416).slope),410);
+  parkedExpress(b,...bay,PI-Math.atan(highway(416).slope));
   b.finish();
 }
 

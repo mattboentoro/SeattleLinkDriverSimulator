@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" font-family="Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024" viewBox="0 0 2048 1024" font-family="Arial, sans-serif">
   <defs>
     <linearGradient id="glass" x2="0" y2="1">
-      <stop stop-color="#0b151c"/><stop offset=".4" stop-color="#2a404b"/>
-      <stop offset=".59" stop-color="#16252a"/><stop offset="1" stop-color="#0b131b"/>
+      <stop stop-color="#101d26"/><stop offset=".4" stop-color="#465d66"/>
+      <stop offset=".59" stop-color="#293942"/><stop offset="1" stop-color="#101a22"/>
     </linearGradient>
     <linearGradient id="steel" x2=".34" y2="1">
       <stop stop-color="#687173"/><stop offset=".26" stop-color="#eef0ed"/>
@@ -13,6 +13,13 @@
       <stop stop-color="#40444a"/><stop offset=".45" stop-color="#53585c"/>
       <stop offset=".81" stop-color="#a9aeae"/><stop offset=".98" stop-color="#4d5358"/>
     </radialGradient>
+    <radialGradient id="reflector" cx=".42" cy=".42">
+      <stop stop-color="#fffef2"/><stop offset=".36" stop-color="#cfdfeb"/>
+      <stop offset=".69" stop-color="#72818b"/><stop offset=".9" stop-color="#edf4f6"/><stop offset="1" stop-color="#373b41"/>
+    </radialGradient>
+    <pattern id="prisms" width="5" height="9" patternUnits="userSpaceOnUse">
+      <path d="M0 8L3 1L5 8" fill="none" stroke="#fff" stroke-width="1.5" opacity=".56"/>
+    </pattern>
     <pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse">
       <rect width="7" height="7" fill="#293238"/><circle cx="3.5" cy="3.5" r="2.8" fill="#0c1118"/>
     </pattern>
@@ -31,8 +38,8 @@
       <path d="M8 38H240V60H8Z" fill="#28333a"/>
       <path d="M10 55H238M25 82H225" stroke="#101d24" stroke-width="9"/>
       <path d="M17 67H232" stroke="#849093" stroke-width="2"/>
-      <path d="M11 96H237V211H11Z" fill="#0a141a" opacity=".52"/>
-      <path d="M28 95H221M33 87V200M171 87V200" stroke="#89794f" stroke-width="3"/>
+      <path d="M11 96H237V211H11Z" fill="#0a141a" opacity=".38"/>
+      <path d="M28 95H221M33 87V200M171 87V200" stroke="#b49a58" stroke-width="3"/>
       <path d="M9 195H238V214H9ZM43 125H113V187H43ZM172 116H219V181H172Z" fill="#09151d" opacity=".52"/>
       <path d="M13 123V90H67V110H119V87H164V104H218V86H237V158H21Z" fill="#44575d" opacity=".36"/>
       <path d="M49 76V172M73 76V183M193 76V190M14 134H224" stroke="#10191e" stroke-width="5"/>
@@ -40,7 +47,7 @@
       <path d="M30 209V164Q30 152 41 152H73Q84 152 84 165L95 207M145 205L148 156Q150 148 161 148H189Q200 149 202 162L211 210" fill="#203241" stroke="#111b22" stroke-width="6"/>
       <path d="M36 164H53M74 163H82M151 159H166M193 158H200" stroke="#7993a1" stroke-width="3"/>
       <path d="M20 98L104 98L104 135L72 136L72 146H29ZM152 131V93H227V146Z" fill="#7d919b" opacity=".19"/>
-      <path d="M107 5H184L61 230H10V197ZM214 9H237L124 230H99Z" fill="#b4ddf1" opacity=".07"/>
+      <path d="M107 5H184L61 230H10V197ZM214 9H237L124 230H99Z" fill="#b4ddf1" opacity=".11"/>
       <path d="M6 67H242" stroke="#090e11" stroke-width="9"/>
       <path d="M9 64H240" stroke="#707880" stroke-width="2"/>
     </g>
@@ -177,5 +184,105 @@
     <circle cx="48" cy="34" r="22" fill="url(#steel)"/><circle cx="50" cy="34" r="15" fill="#fffde7"/>
     <ellipse cx="99" cy="43" rx="26" ry="16" fill="url(#steel)"/><ellipse cx="98" cy="43" rx="19" ry="10" fill="#f3f6ed"/>
     <path d="M26 56Q97 69 141 54" stroke="#fff" stroke-width="4" fill="none"/>
+  </g>
+
+  <g font-weight="bold" text-anchor="middle">
+    <text x="949" y="883" font-size="30" fill="#164076" font-style="italic">8205800</text>
+    <text x="949" y="919" font-size="31" fill="#ffcc62">155979</text>
+    <text x="949" y="952" font-size="28" fill="#39334e">530277</text>
+    <text x="949" y="984" font-size="27" fill="white">91711</text>
+    <text x="949" y="1017" font-size="29" fill="white">9815</text>
+    <text x="771" y="878" font-size="23" textLength="174" lengthAdjust="spacingAndGlyphs" fill="#25396a">soundtransit.org</text>
+    <text x="771" y="912" font-size="29" font-style="italic" fill="#33c899">ST Express</text>
+    <text x="771" y="939" font-size="24" fill="#ffd46a">ups.com</text>
+  </g>
+
+  <!-- Parcel vans and regional coaches share the Metro wheels and glazing. -->
+  <g transform="translate(1024 0)">
+    <g fill="#24b6fa">
+      <path d="M13 62Q176 155 364 64C380 56 391 70 373 83Q203 218 11 75C4 69 5 58 13 62"/>
+      <path d="M333 51Q382 22 409 42Q418 77 378 114C386 92 399 62 388 55Q378 48 333 57Z"/>
+    </g>
+    <g fill="white" font-weight="bold">
+      <text x="413" y="58" font-size="70" textLength="178" lengthAdjust="spacingAndGlyphs">prime</text>
+      <text x="619" y="48" font-size="44" textLength="175" lengthAdjust="spacingAndGlyphs">amazon</text>
+      <path d="M631 54Q699 84 779 53Q708 103 631 54M759 52L784 50L778 68L776 54Z"/>
+    </g>
+    <!-- Public-domain text-logo outlines; sources in README.txt. -->
+    <g transform="translate(818 4) scale(3.78)">
+      <path fill="#fab80a" d="M25.62 0C15.74 0 7.12 1.91 0 5.69V35.85C0 42.19 2.38 47.5 6.89 51.2C11.08 54.63 24.03 60.29 25.62 60.98C27.12 60.32 40.23 54.58 44.35 51.2C48.86 47.5 51.24 42.19 51.24 35.85V5.69C44.12 1.91 35.5 0 25.62 0Z"/>
+      <path fill="#301506" d="M40.25 5.84Q44.67 5.89 48.89 6.32V35.85C48.89 41.52 46.83 46.1 42.86 49.38C39.31 52.3 28.61 57.09 25.62 58.41C22.59 57.08 11.86 52.22 8.38 49.38C4.43 46.16 2.35 41.47 2.35 35.85V18.59C13.7 8.19 27.48 5.67 40.25 5.84Z"/>
+      <path fill="#fab80a" fill-rule="evenodd" d="M4.63 20.04V34.05C4.63 38.78 6.87 41.17 11.27 41.17Q15.36 41.17 17.99 39.38V20.04H13.54V36.84Q12.81 37.39 11.43 37.39C9.39 37.39 9.09 35.51 9.09 34.25V20.04Z
+        M26.29 19.59Q22.64 19.59 20.28 21.17V50.22H24.74V40.84Q25.41 41.09 26.75 41.09C31.69 41.09 34.54 36.63 34.54 30.12C34.54 23.62 31.61 19.59 26.29 19.59Z
+        M26.32 23.18C28.9 23.18 29.98 25.24 29.98 30.24C29.98 35.11 28.75 37.46 26.19 37.46Q25.28 37.46 24.74 37.19V23.5Q25.28 23.18 26.32 23.18Z
+        M41.52 19.59C38.59 19.67 35.52 21.8 35.54 25.4C35.55 27.77 36.21 29.54 39.88 31.7C41.84 32.85 42.63 33.61 42.67 35.01C42.71 36.56 41.63 37.5 40 37.49C38.57 37.48 36.87 36.69 35.73 35.68V39.78C37.13 40.61 38.87 41.16 40.63 41.16C45.04 41.16 47 38.05 47.09 35.2C47.17 32.6 46.45 30.64 42.73 28.45C41.06 27.47 39.75 26.83 39.8 25.21C39.84 23.63 41.15 23.07 42.42 23.08C43.97 23.1 45.48 23.96 46.41 24.91V21.04C45.63 20.43 43.97 19.51 41.52 19.59Z"/>
+    </g>
+    <text x="12" y="253" fill="#ffc458" font-weight="bold" font-size="49" textLength="492" lengthAdjust="spacingAndGlyphs">Worldwide Services</text>
+    <g transform="translate(613 94)">
+      <circle cx="41" cy="41" r="40" fill="#11171c"/>
+      <circle cx="41" cy="41" r="36" stroke="url(#steel)" stroke-width="4" fill="url(#reflector)"/>
+      <circle cx="41" cy="41" r="32" fill="url(#prisms)"/>
+      <rect x="90" y="2" width="104" height="79" rx="13" fill="url(#steel)" stroke="#303437" stroke-width="3"/>
+      <rect x="96" y="8" width="92" height="67" rx="9" fill="url(#reflector)" stroke="#202931" stroke-width="4"/>
+      <rect x="99" y="11" width="86" height="61" rx="9" fill="url(#prisms)"/>
+      <path d="M10 38H72M100 33H184" stroke="#fff" stroke-width="6" opacity=".78"/>
+    </g>
+    <g transform="translate(534 184)">
+      <rect width="272" height="107" rx="7" fill="#10161c"/>
+      <rect x="5" y="4" width="262" height="98" rx="5" fill="url(#glass)"/>
+      <path d="M5 5H267V100H5Z" fill="#91adb2" opacity=".23"/>
+      <path d="M5 6H267V24H5Z" fill="#174854" opacity=".7"/>
+      <path d="M5 85V63H39V70H72V55H109V81H126V66H150V71H199V77H244V53H267V91Z" fill="#10191b" opacity=".34"/>
+      <path d="M36 88V60Q36 52 48 52H82Q94 53 94 60V88M176 87V55Q176 48 187 48H225Q236 48 236 55V87" fill="#18232c" stroke="#46515b"/>
+      <path d="M4 93L32 85H239L268 93V104H4Z" fill="#0f191e"/>
+      <path d="M179 87Q206 60 234 87" fill="none" stroke="#0b1016" stroke-width="4"/>
+      <path d="M16 76L68 4H98L18 101H8ZM152 83L218 4H239L192 77Z" fill="#c5ebff" opacity=".13"/>
+      <path d="M6 15H266M10 93H263" stroke="#97b0b9" opacity=".33"/>
+    </g>
+    <g transform="translate(821 247)">
+      <rect width="194" height="88" rx="8" fill="#171b21" stroke="url(#steel)" stroke-width="6"/>
+      <rect x="6" y="6" width="182" height="76" rx="3" fill="url(#mesh)"/>
+      <path d="M7 17H187M7 32H187M7 47H187M7 62H187M7 77H187" stroke="#848b90" stroke-width="2"/>
+      <path d="M68 6V82M126 6V82" stroke="#080e14" stroke-width="4"/>
+    </g>
+    <g transform="translate(6 300) scale(8.91)" fill="#ff6200">
+      <path d="M59.95 7.772L62.928 11.054L65.795 7.772H71.917L65.934 14.5L71.999 21.283H65.63L62.68 17.975L59.757 21.283H53.607L59.619 14.528L53.607 7.772Z"/>
+      <path d="M53.607 7.772V12.337H46.798V16.526H53.607V21.283H41.794V0H53.607V4.744H46.798V7.772Z"/>
+      <path fill="#4d148c" fill-rule="evenodd" d="M36.811 0V8.71H36.756C35.652 7.442 34.274 7.001 32.675 7.001C29.399 7.001 26.931 9.229 26.065 12.173C25.076 8.929 22.528 6.94 18.75 6.94C15.682 6.94 13.259 8.317 11.995 10.561V7.772H5.653V4.744H12.574V0H0V21.283H5.653V12.337H11.288Q11.03 13.322 11.03 14.441C11.03 18.88 14.422 21.996 18.75 21.996C22.39 21.996 24.789 20.287 26.057 17.172H21.212C20.557 18.109 20.06 18.386 18.75 18.386C17.231 18.386 15.921 17.061 15.921 15.49H25.786C26.214 19.016 28.961 22.057 32.73 22.057C34.356 22.057 35.845 21.257 36.755 19.907H36.81V21.283H41.794V0Z
+        M16.079 12.4C16.393 11.048 17.442 10.165 18.751 10.165C20.192 10.165 21.187 11.021 21.449 12.4Z
+        M33.786 18.043C31.949 18.043 30.807 16.331 30.807 14.544C30.807 12.634 31.8 10.797 33.786 10.797C35.845 10.797 36.665 12.634 36.665 14.544C36.665 16.355 35.796 18.043 33.786 18.043Z"/>
+    </g>
+    <text x="670" y="412" fill="#4d148c" font-size="84" textLength="329" lengthAdjust="spacingAndGlyphs">Express</text>
+    <text x="676" y="478" fill="#545868" font-size="48">fedex.com</text>
+    <path transform="translate(0 519) scale(6.15)" fill="#15569c" d="M49.564 .335H7.411L7.386 .477L32.658 5.653C38.352 6.658 38.175 7.757 38.175 7.757C42.165 7.737 42.655 7.898 43.353 8.48C45.451 10.232 42.041 15.396 42.041 15.396C41.553 15.756 4.689 29.992 4.689 29.992H43.257Z
+      M27.659 7.191H5.958L1.116 29.999S15.947 22.721 17.761 21.789C21.478 19.879 26.617 17.357 31.366 15.739C32.271 15.433 36.148 14.238 38.406 13.835C39.281 13.679 39.653 13.53 39.642 13.367C39.608 12.899 38.728 12.868 37.238 12.941C32.691 13.155 23.98 16.624 21.472 17.947L18.641 9.173H36.728C37.338 7.467 31.011 7.219 27.659 7.191Z
+      M37.249 9.305C37.118 9.305 37.005 9.393 36.853 9.6C36.714 9.778 36.601 9.899 36.241 10.08C35.683 10.355 34.222 10.509 33.538 10.566C32.882 10.621 32.704 10.688 32.693 10.941C32.686 11.168 32.79 11.297 33.732 11.297C35.898 11.297 39.797 10.48 40.972 10.854C41.592 11.052 41.094 12.157 40.585 13.61C40.388 14.17 40.775 14.131 40.999 13.885C41.224 13.637 42.235 11.786 42.345 10.844C42.501 9.505 41.353 9.304 39.769 9.304Z"/>
+    <g fill="#183967" font-weight="bold" font-style="italic" font-size="40" text-anchor="middle">
+      <text x="502" y="551">UNITED STATES</text><text x="502" y="593">POSTAL SERVICE</text>
+      <text x="502" y="680" font-size="49">www.usps.com</text>
+    </g>
+    <g transform="translate(711 509)">
+      <rect width="302" height="179" rx="19" fill="#0e1520"/>
+      <rect x="7" y="6" width="288" height="167" rx="11" fill="url(#glass)"/>
+      <path d="M11 131H51V111H104V149H163V120H200V91H253V126H291V169H11Z" fill="#0c1521" opacity=".49"/>
+      <path d="M61 156L99 142L119 93Q139 67 172 81L194 98V161H61Z" fill="#17202b"/>
+      <path d="M14 108H121M165 17V158M16 149H284" stroke="#091b23" stroke-width="5"/>
+      <path d="M20 164L113 9H151L57 164M172 164L267 9H278L183 164" fill="#bddeea" opacity=".12"/>
+      <path d="M19 14H278M17 160H277" stroke="#7e8f98" stroke-width="3"/>
+    </g>
+    <!-- The train's horizontal Sound Transit mark is drawn above the fleet tagline. -->
+    <text x="291" y="854" fill="#25396a" font-weight="bold" font-style="italic"
+      font-size="37" textLength="227" lengthAdjust="spacingAndGlyphs">RIDE THE WAVE</text>
+    <rect x="546" y="708" width="476" height="176" fill="#0b121b"/>
+    <g fill="url(#led)" font-weight="bold" text-anchor="middle" font-size="60">
+      <text x="784" y="771" textLength="437" lengthAdjust="spacingAndGlyphs">512 LYNNWOOD</text>
+      <text x="784" y="860" textLength="398" lengthAdjust="spacingAndGlyphs">550 SEATTLE</text>
+    </g>
+    <g transform="translate(0 897)">
+      <rect width="1024" height="127" fill="#fff"/>
+      <path d="M0 6C90 18 87 95 179 59S287-10 376 32S497 95 584 55S694-4 788 33S924 91 1024 12V127H0Z" fill="#27c3da"/>
+      <path d="M0 15C84 26 117 99 195 71S297-1 383 44S514 109 598 66S702 16 802 49S933 99 1024 24V127H0Z" fill="#007e99"/>
+      <path d="M0 36C82 37 111 107 202 85S293 15 396 62S521 113 612 84S731 37 817 65S953 103 1024 46V127H0Z" fill="#173c93"/>
+    </g>
   </g>
 </svg>

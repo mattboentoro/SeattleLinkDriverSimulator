@@ -15,6 +15,7 @@ import canopiesUrl from './canopies.webp';
 import plateUrl from './washington.webp';
 import trackUrl from './track-materials.webp';
 import busUrl from './metro-bus.svg';
+import carUrl from './car-trim.svg';
 import linkUrl from './link-logo.svg';
 import agencyUrl from './sound-transit-logo.svg';
 import noseUrl from './sound-transit-vertical.svg';
@@ -25,40 +26,47 @@ const text = (node, value) => {
   if (node.textContent !== String(value)) node.textContent = value;
 };
 const canvas = el('scene'), panel = el('panel'), sound = new Sound();
+const trainingOrigin = el('training-origin'), hud = el('hud'), hudToggle = el('hud-toggle');
+const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const held = { power: new Set(), brake: new Set() };
-let route = makeRoute(1), origin = 0, drive, view, map;
+let route = makeRoute(1), origin = 0, serviceOrigin = 0, drive, view, map;
 let page, backToPause, animation, lastFrame, toastUntil, captionUntil;
 const playing = () => drive?.state === 'driving' && !panel.open;
+const canHideHud = () => playing() && drive.training && desktop.matches;
 
 function selectRoute(line, reverse = route.reverse) {
   route = makeRoute(line, reverse);
-  origin = 0;
+  origin = serviceOrigin = 0;
+  trainingOrigin.replaceChildren(...route.stops.slice(0, -1).map((stop, i) => new Option(stop.name, i)));
   refreshLines();
   view.menu(route);
 }
 
 function refreshLines() {
+  const training = el('training').checked;
   for (const btn of all('[data-line]')) {
     const n = Number(btn.dataset.line), current = route.line === n;
-    const data = lines[n], start = current ? origin : 0;
+    const data = lines[n];
     btn.setAttribute('aria-pressed', current);
     const startName = route.reverse ? data.short : 'Lynnwood';
     const endName = route.reverse ? 'Lynnwood' : data.short;
+    btn.setAttribute('aria-label', `${n} Line: ${startName} to ${endName}`);
     const label = btn.querySelector('strong');
     label.firstChild.textContent = startName;
     label.lastChild.textContent = endName;
-    const direction = route.reverse ? 'Northbound' : n === 1 ? 'Southbound' : 'Eastbound';
-    text(btn.querySelector('small'), `${data.stops.length - start} stations · ${direction}`);
   }
   const terminals = lines[route.line].stops;
+  const outbound = route.line === 1 ? 'Southbound' : 'Eastbound';
+  text(el('terminal-label'), training ? 'Direction' : 'Start from');
   for (const button of all('[data-terminal]')) {
     const reverse = button.dataset.terminal === 'other';
-    const name = terminals.at(reverse ? -1 : 0)[0];
-    text(button, name);
-    button.setAttribute('aria-pressed', origin === 0 && route.reverse === reverse);
+    const direction = reverse ? 'Northbound' : outbound;
+    text(button, training ? direction : terminals.at(reverse ? -1 : 0)[0]);
+    button.setAttribute('aria-pressed', (training || origin === 0) && route.reverse === reverse);
   }
-  el('map-origin').hidden = !origin;
+  trainingOrigin.selectedIndex = origin;
+  el('map-origin').hidden = training || !origin;
   text(el('map-origin'), origin ? route.stops[origin].name : '');
 }
 
@@ -185,15 +193,25 @@ function home() {
   closeViews();
   document.body.classList.add('selecting');
   el('home').hidden = false;
-  el('hud').hidden = true;
+  hud.hidden = true;
   view.menu(route);
 }
 
 function refreshMode() {
   const training = el('training').checked;
+  if (training) serviceOrigin = origin;
+  origin = training ? 0 : serviceOrigin;
+  refreshLines();
   for (const item of all('[data-service]')) item.hidden = training;
   for (const item of all('[data-training]')) item.hidden = !training;
   text(el('start').querySelector('span'), training ? 'Start training' : 'Start driving');
+}
+
+function showHud(visible) {
+  closeViews();
+  hud.hidden = !visible;
+  hudToggle.setAttribute('aria-expanded', visible);
+  text(hudToggle.querySelector('span'), visible ? 'Hide controls' : 'Show controls');
 }
 
 function start() {
@@ -203,7 +221,7 @@ function start() {
   page = null;
   document.body.classList.remove('selecting');
   el('home').hidden = true;
-  el('hud').hidden = false;
+  showHud(true);
   drive = new Drive(route, origin, { training: el('training').checked });
   el('run-line').style.background = route.color;
   text(el('run-line'), route.line);
@@ -217,6 +235,7 @@ function start() {
 }
 
 function clearInputs() {
+  hudToggle.hidden = true;
   held.power.clear();
   held.brake.clear();
   drive?.coast();
@@ -259,7 +278,7 @@ function frame(now) {
 
 function draw() {
   if (!drive) return view.renderMenu();
-  view.render(drive);
+  view.render(drive, !hud.hidden);
   const d = drive;
   el('recenter').hidden = view.mode !== 0 || Math.hypot(view.pan, view.tilt) < 1e-6;
   text(el('station'), d.stop.name);
@@ -275,7 +294,7 @@ function draw() {
   text(el('speed'), d.v === 0 ? '0' : d.mph < 1 ? '<1' : Math.round(d.mph));
   text(el('traction'), d.traction);
   el('needle').setAttribute('stroke-dasharray', `${d.mph * 1.25} 100`);
-  el('hud').classList.toggle('fast', d.overspeeding);
+  hud.classList.toggle('fast', d.overspeeding);
   const nextLimit = !junction && d.leg && d.limit > 25 && d.distance < 340;
   el('slow').hidden = !nextLimit;
   if (nextLimit) text(el('slow'), `25 in ${feet(d.leg.slowAt - d.s)}`);
@@ -324,7 +343,7 @@ function closeViews() {
 function camera(mode, hint = true) {
   closeViews();
   view.setCamera(mode, terrainAt(route, drive.s).station?.side ?? drive.stop.side);
-  el('hud').classList.toggle('passenger', mode === 2);
+  hud.classList.toggle('passenger', mode === 2);
   text(el('view-name'), CAMERAS[mode]);
   Array.from(el('views').children).forEach((b, i) => b.setAttribute('aria-pressed', mode === i));
   if (hint && mode === 3) toast('Drag to orbit · pinch or scroll to zoom');
@@ -371,6 +390,10 @@ const keys = {
 const touches = new Map();
 function wireControls() {
   el('training').onchange = refreshMode;
+  trainingOrigin.onchange = () => {
+    origin = trainingOrigin.selectedIndex;
+    refreshLines();
+  };
   refreshMode();
   all('[data-line]').forEach(button => {
     button.onclick = () => {
@@ -381,7 +404,7 @@ function wireControls() {
   all('[data-terminal]').forEach(button => {
     button.onclick = () => {
       const reverse = button.dataset.terminal === 'other';
-      if (origin || reverse !== route.reverse) selectRoute(route.line, reverse);
+      if (reverse !== route.reverse || (origin && !el('training').checked)) selectRoute(route.line, reverse);
     };
   });
   all('[data-audio]').forEach(b => b.onclick = () => {
@@ -410,6 +433,19 @@ function wireControls() {
   el('reverse').onclick = reverseMap;
   el('pause-btn').onclick = () => showPage('pause');
   el('recenter').onclick = () => camera(0, false);
+  hudToggle.onclick = () => {
+    if (canHideHud()) showHud(hud.hidden);
+  };
+  // Observe the edge without putting an invisible hit target over the camera or pedals.
+  document.addEventListener('pointermove', e => {
+    const hidden = e.pointerType !== 'mouse' || e.clientY > 52 || !canHideHud();
+    if (hudToggle.hidden !== hidden) hudToggle.hidden = hidden;
+  });
+  document.documentElement.addEventListener('pointerleave', () => { hudToggle.hidden = true; });
+  desktop.addEventListener('change', () => {
+    hudToggle.hidden = true;
+    if (drive?.training) showHud(true);
+  });
   panel.oncancel = e => { e.preventDefault(); dismiss(); };
   door.onclick = () => drive.toggleDoors();
   brake.style.setProperty('--jolt', `${JOLT_LEVEL * 100}%`);
@@ -431,7 +467,7 @@ function wireControls() {
     if (!e.target.closest('#views,#view-button')) closeViews();
   });
   window.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
     if (e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {
       if (panel.open) dismiss();
       else showPage('map');
@@ -454,6 +490,7 @@ function wireControls() {
     if (code === 'Escape') e.preventDefault();
     if (e.repeat) return;
     if (code === 'KeyD' || code === 'KeyO') drive.toggleDoors();
+    else if (code === 'KeyH' && canHideHud()) showHud(hud.hidden);
     else if (code === 'KeyC') camera((view.mode + 1) % CAMERAS.length);
     else if (/^Digit[1-9]$/.test(code) && Number(code.at(-1)) <= CAMERAS.length) camera(Number(code.at(-1)) - 1);
     else if (code === 'Escape' && !el('views').hidden) closeViews();
@@ -509,7 +546,7 @@ function initialize(assets) {
   // Don't leave a live, unmonitored WebGL context waiting for image decoding.
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) {
-    notice('Link Driver requires WebGL 2. Open this file in a current browser with hardware acceleration enabled.');
+    notice('Link Simulator requires WebGL 2. Open this file in a current browser with hardware acceleration enabled.');
     return;
   }
   view = new View(canvas, gl, assets);
@@ -556,18 +593,18 @@ async function loadFont(font) {
 
 async function loadGame() {
   text(el('loading-status'), 'Preparing trains and scenery…');
-  const [rainier, aerial, detail, ground, canopies, panorama, plates, bus, link, agency, nose, track] = await Promise.all([
+  const [rainier, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track] = await Promise.all([
     image(rainierUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
-    image(plateUrl), image(busUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl)
+    image(plateUrl), image(busUrl), image(carUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl)
   ]);
   if (document.readyState !== 'complete') {
     await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
   }
   // Rotating the screen during the download can invalidate the active font faces.
   await Promise.all([loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
-  initialize({ rainier, aerial, detail, ground, canopies, panorama, plates, bus, track, marks: { link, agency, nose } });
+  initialize({ rainier, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, marks: { link, agency, nose } });
 }
 
 loadGame()
-  .catch(error => notice(`Could not start Link Driver. ${error.message || 'Game assets failed to load.'} Reload the page to try again.`))
+  .catch(error => notice(`Could not start Link Simulator. ${error.message || 'Game assets failed to load.'} Reload the page to try again.`))
   .finally(() => { el('loading').hidden = true; });

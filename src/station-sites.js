@@ -12,7 +12,7 @@ import { MID, RAINIER_AVE, SOUTH_BELLEVUE, SPRING, frontage, roadCenter, station
 import { asphalt, bridge, glazing, masonry, surfaceFinish } from './surfaces.js';
 import { asphalt as paving, paint } from './pavement.js';
 import { shrub, stone, verge } from './vegetation.js';
-import { vehicle } from './vehicles.js';
+import { parkedExpress, vehicle } from './vehicles.js';
 import { lake } from './water.js';
 import { signalArm, streetBlade } from './wayside.js';
 
@@ -447,7 +447,13 @@ export function stationSite(frame, route, stop, ground) {
           b.box(x-1.65,2.69,v+4.16,.18,.48,.55,0x234a77);
           b.box(x-1.58,.54,v-4.71,.58,.79,.58,0x455967);
         }
-        if (i%2 === 0 || side > 0) parkedBus(b,x+4.18*side,.08,v,side < 0 ? 0 : PI);
+        if (i%2 === 0 || side > 0) {
+          // North of NE 205th only Sound Transit serves these bays.
+          const lane = x+4.18*side, heading = side < 0 ? 0 : PI;
+          if (stop.code < 42 || (i === 0 && side > 0))
+            parkedExpress(b,lane,.08,v,heading,side < 0);
+          else parkedBus(b,lane,.08,v,heading);
+        }
         b.box(x+6.4*side,.074,v,.12,.029,7,pale);
       }
     }
@@ -547,9 +553,10 @@ export function stationSite(frame, route, stop, ground) {
       layover.layer(asphalt).box(0,-.32,0,28,.76,56,paving);
       for (const k of [-1,1]) {
         layover.layer(asphalt).box(k*17,-.32,14*k,12,.77,6.1,paving);
-        for (let i=-1; i<=1; i++) {
-          parkedBus(layover,k*7,.07,16*i,k<0 ? 0 : PI);
-          layover.box(k*5.12,.095,16*i,.12,.029,12,pale);
+        const long = k < 0;
+        for (const z of long ? [-12,12] : [-16,0,16]) {
+          parkedExpress(layover,k*7,.07,z,long ? 0 : PI,long);
+          layover.box(k*5.12,.095,z,.12,.029,long ? 18 : 12,pale);
         }
       }
       layover.finish();

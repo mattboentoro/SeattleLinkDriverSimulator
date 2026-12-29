@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024" viewBox="0 0 2048 1024" font-family="Arial, sans-serif">
+  <defs>
+    <linearGradient id="alloy" x2=".21" y2="1">
+      <stop stop-color="#616975"/><stop offset=".26" stop-color="#f2f5fa"/><stop offset=".48" stop-color="#87909a"/>
+      <stop offset=".55" stop-color="#424854"/><stop offset=".87" stop-color="#d2d7db"/><stop offset="1" stop-color="#676e76"/>
+    </linearGradient>
+    <radialGradient id="rim">
+      <stop stop-color="#4c525a"/><stop offset=".24" stop-color="#636976"/><stop offset=".4" stop-color="#aab1b6"/>
+      <stop offset=".62" stop-color="#ecf0f4"/><stop offset=".77" stop-color="#adb4ba"/><stop offset=".96" stop-color="#828994"/>
+    </radialGradient>
+    <radialGradient id="sidewall">
+      <stop offset=".72" stop-color="#11151a"/><stop offset=".76" stop-color="#292c30"/>
+      <stop offset=".91" stop-color="#35383b"/><stop offset="1" stop-color="#202126"/>
+    </radialGradient>
+    <linearGradient id="lamp" x2="0" y2="1">
+      <stop stop-color="#11161d"/><stop offset=".34" stop-color="#4f5e6b"/><stop offset=".59" stop-color="#121a25"/>
+      <stop offset=".89" stop-color="#a3aeb7"/><stop offset="1" stop-color="#171920"/>
+    </linearGradient>
+    <radialGradient id="lens" cx=".44" cy=".44">
+      <stop stop-color="#fff"/><stop offset=".42" stop-color="#dcefff"/><stop offset=".66" stop-color="#81abc8"/>
+      <stop offset=".84" stop-color="#2a4253"/><stop offset="1" stop-color="#14202b"/>
+    </radialGradient>
+    <linearGradient id="red" x2=".15" y2="1">
+      <stop stop-color="#521018"/><stop offset=".22" stop-color="#ef3234"/><stop offset=".44" stop-color="#ad0822"/>
+      <stop offset=".57" stop-color="#660314"/><stop offset="1" stop-color="#ba1928"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#141e27"/><stop offset=".29" stop-color="#3e4b55"/><stop offset=".66" stop-color="#35434b"/>
+      <stop offset=".96" stop-color="#26333b"/><stop offset="1" stop-color="#182331"/>
+    </linearGradient>
+    <linearGradient id="matrix" x2=".09" y2="1">
+      <stop stop-color="#434d5a"/><stop offset=".32" stop-color="#adb7c3"/><stop offset=".62" stop-color="#59606d"/>
+      <stop offset=".8" stop-color="#252933"/><stop offset="1" stop-color="#090d17"/>
+    </linearGradient>
+    <linearGradient id="indirect" x2="0" y2="1">
+      <stop stop-color="#42070f"/><stop offset=".1" stop-color="#ff4747"/><stop offset=".25" stop-color="#ec0e21"/>
+      <stop offset=".58" stop-color="#991724"/><stop offset="1" stop-color="#39151c"/>
+    </linearGradient>
+    <pattern id="mesh" width="34" height="20" patternUnits="userSpaceOnUse">
+      <path d="M-6 0L6 0L12 10H22L28 0H40M6 20L12 10M22 10L28 20" fill="none" stroke="#454b50" stroke-width="3"/>
+      <path d="M-5 0H6M12 10H22M28 0H40" stroke="#798593" stroke-width="2"/>
+    </pattern>
+    <pattern id="prisms" width="13" height="10" patternUnits="userSpaceOnUse">
+      <path d="M0 0L6 9L13 0" fill="none" stroke="#fff" stroke-width="2" opacity=".29"/>
+    </pattern>
+    <g id="steelVent">
+      <ellipse cy="-117" rx="28" ry="22" fill="#707984" stroke="#dae0e4" stroke-width="4"/>
+      <ellipse cy="-115" rx="24" ry="18" fill="#11161b"/>
+      <path d="M-21-107Q0-89 21-107" stroke="#454b52" stroke-width="4" fill="none"/>
+      <circle cy="-56" r="14" fill="#191d24" stroke="#dce1e3" stroke-width="3"/>
+    </g>
+    <g id="reflector">
+      <rect x="-63" y="-41" width="126" height="82" rx="12" fill="url(#lamp)" stroke="url(#alloy)" stroke-width="6"/>
+      <path d="M-54-32L-30-14L-43 14L-56 27M54-32L30-14L43 14L56 27" fill="#c6d7e5"/>
+      <ellipse rx="36" ry="29" fill="url(#lens)"/>
+      <ellipse rx="16" ry="13" fill="#fffceb"/>
+      <path d="M-46 13H46L57 28H-57Z" fill="url(#alloy)"/>
+      <path d="M-51-26H51M-47 24H47" stroke="white" stroke-width="4"/>
+    </g>
+    <g id="seats">
+      <path d="M0 200L13 143Q20 125 44 111L50 67Q54 41 86 41H109Q138 41 144 67L150 111Q179 126 181 143L194 200Z"
+        fill="#202a33" stroke="#111a22" stroke-width="5"/>
+      <path d="M51 109Q98 122 143 109M23 134L50 160L56 198M174 134L147 160L140 198" stroke="#46515d" stroke-width="3" fill="none"/>
+    </g>
+    <g id="screen">
+      <rect width="504" height="238" fill="#0b121c"/>
+      <rect x="12" y="10" width="480" height="219" rx="20" fill="url(#glass)"/>
+      <use href="#seats" x="46" y="18"/><use href="#seats" x="276" y="18"/>
+      <path d="M9 193L129 184L183 178H321L460 188L495 200V238H9Z" fill="#0b121b"/>
+      <path d="M18 153L123 11H188L29 217H17ZM331 226L481 13H429L272 226Z" fill="#9ac7eb" opacity=".044"/>
+    </g>
+    <linearGradient id="graphite" x1=".15" y1="0" x2=".67" y2="1">
+      <stop stop-color="#d1d6da"/><stop offset=".19" stop-color="#88919a"/><stop offset=".47" stop-color="#606770"/>
+      <stop offset=".7" stop-color="#363d45"/><stop offset="1" stop-color="#808891"/>
+    </linearGradient>
+    <g id="tire">
+      <circle r="256" fill="url(#sidewall)"/>
+      <circle r="241" fill="none" stroke="#15191f" stroke-width="5" stroke-dasharray="6 2"/>
+      <circle r="228" fill="none" stroke="#424446" stroke-width="12" stroke-dasharray="6 3 8 5 15 2 5 25"/>
+      <circle r="217" fill="#13171b" stroke="#222326" stroke-width="7"/>
+      <circle r="205" fill="#0a0d12" stroke="url(#graphite)" stroke-width="9"/>
+      <circle r="144" fill="none" stroke="#46494e" stroke-width="56"/>
+      <circle r="161" fill="none" stroke="#2b2e33" stroke-width="8" stroke-dasharray="5 10"/>
+      <path d="M129 -82Q171 -76 167 0T127 82L104 61L116 -61Z" fill="#777e86"/>
+    </g>
+    <g id="nova">
+      <path d="M-15-24L-54-115L-45-195Q7-210 56-192L45-130L14-46Z" fill="#25282c" stroke="#0b0c10" stroke-width="5"/>
+      <path d="M-15-31L-34-119L-29-196L3-201L25-138L10-108L14-31Z" fill="url(#alloy)"/>
+      <path d="M-15-31L-34-119L-29-196L-7-199L-4-133Z" fill="#686e76"/>
+      <path d="M-5-33L-2-131L4-196L23-138Z" fill="#e0e3e7"/>
+      <path d="M11-47L24-137L4-196L32-193L46-157L35-129Z" fill="url(#graphite)"/>
+      <path d="M-12-29L-2-132L4-198" stroke="white" fill="none" stroke-width="3"/>
+    </g>
+    <g id="crossflow">
+      <path d="M-25-31L-103-170Q-9-229 111-168L102-143L36-77L23-26Z" fill="#11151b"/>
+      <path d="M-24-24L-84-181Q-3-217 86-181L91-162L30-71L23-26Z" fill="#585e65" stroke="#23262b" stroke-width="3"/>
+      <path d="M-17-26L-52-175L-81-178Q-9-211 85-178L68-144L19-57Z" fill="url(#graphite)" opacity=".65"/>
+      <path d="M-23-22L-92-173L-52-175L-12-82Z" fill="#343941"/>
+      <path d="M23-32L38-89L109-163L110-146L51-80Z" fill="#555b63"/>
+      <path d="M24-38L46-87L108-153" stroke="#a3abb1" stroke-width="3" fill="none"/>
+      <path d="M32-29L54-74L105-121L80-71Z" fill="#0e1116"/>
+    </g>
+    <g id="emblem" fill="url(#alloy)" stroke="#303943" stroke-width="2" stroke-linejoin="round">
+      <path d="M-55 -35Q0 -55 55 -35L52 -28Q0 -46 -52 -28Z"/>
+      <path d="M-50 -24Q-27 -32 -6 -32L0 -25L6 -32Q27 -32 50 -24L42 -13Q26 -21 12 -19L0 49L-12 -19Q-26 -21 -42 -13Z"/>
+    </g>
+    <g id="cap">
+      <circle r="40" fill="#22272d" stroke="url(#graphite)" stroke-width="7"/>
+      <use href="#emblem" transform="scale(.52)"/>
+    </g>
+  </defs>
+  <rect width="1024" height="1024" fill="#fff"/>
+  <g transform="translate(256 256)">
+    <rect x="-256" y="-256" width="512" height="512" fill="url(#sidewall)"/>
+    <circle r="241" fill="none" stroke="#151b20" stroke-width="9" stroke-dasharray="4 6"/>
+    <circle r="223" fill="none" stroke="#46494a" stroke-width="12" stroke-dasharray="15 3 8 3 12 4 18 39"/>
+    <circle r="198" stroke="#191b1d" stroke-width="20" fill="#292929"/>
+    <circle r="180" stroke="#35393e" stroke-width="3" fill="#222428"/>
+    <circle r="169" fill="#13181e"/>
+    <circle r="157" fill="url(#rim)" stroke="url(#alloy)" stroke-width="12"/>
+    <circle r="147" fill="none" stroke="#505861" stroke-width="5"/>
+    <circle r="78" fill="#a4adb6" stroke="url(#alloy)" stroke-width="9"/>
+    <use href="#steelVent"/><use href="#steelVent" transform="rotate(45)"/><use href="#steelVent" transform="rotate(90)"/>
+    <use href="#steelVent" transform="rotate(135)"/><use href="#steelVent" transform="rotate(180)"/>
+    <use href="#steelVent" transform="rotate(225)"/><use href="#steelVent" transform="rotate(270)"/><use href="#steelVent" transform="rotate(315)"/>
+  </g>
+  <!-- Super Duty: stacked reflectors, wraparound lenses and fender vent. -->
+  <g transform="translate(512 0)">
+    <rect width="243" height="251" rx="13" fill="#151b23"/>
+    <rect x="7" y="9" width="227" height="233" rx="12" fill="url(#alloy)"/>
+    <use href="#reflector" transform="translate(95 65)"/>
+    <use href="#reflector" transform="translate(95 185)"/>
+    <path d="M12 19H183V230H12" fill="none" stroke="#e9f6ff" stroke-width="11"/>
+    <path d="M8 105H159V143H8Z" fill="url(#alloy)" stroke="#707988" stroke-width="4"/>
+    <path d="M197 18H232V118L197 154Z" fill="#ff8d14" stroke="#a04805" stroke-width="4"/>
+    <path d="M16 24H232V231H16Z" fill="url(#prisms)" opacity=".42"/>
+    <path d="M11 31H76M11 217H76M189 19V226" stroke="white" stroke-width="5"/>
+  </g>
+  <g transform="translate(759 0)">
+    <rect width="165" height="252" rx="11" fill="#500910"/>
+    <rect x="5" y="6" width="156" height="240" rx="14" fill="url(#red)"/>
+    <path d="M17 219V23H148V218" fill="none" stroke="#fb2539" stroke-width="13"/>
+    <path d="M31 39H126V116H31ZM31 174H126V219H31Z" fill="#c31922" stroke="#740c16" stroke-width="5"/>
+    <path d="M27 127H132L119 165H30Z" fill="url(#alloy)" stroke="#f1f3ed" stroke-width="3"/>
+    <path d="M8 13H153V236H8Z" fill="url(#prisms)" opacity=".69"/>
+  </g>
+  <g transform="translate(928 0)">
+    <path d="M2 2H94V239H35L2 199Z" fill="url(#graphite)"/>
+    <path d="M7 8H86V224H37L7 196Z" fill="#11151b"/>
+    <path d="M8 9H85V57H8Z" fill="url(#alloy)"/>
+    <path d="M14 67H78M14 83H78M14 99H78M14 115H78M14 131H78M14 147H78M14 163H78M14 179H78" stroke="#485059" stroke-width="7"/>
+    <text x="10" y="44" textLength="72" lengthAdjust="spacingAndGlyphs" font-size="31" font-weight="bold">F-350</text>
+  </g>
+  <text x="519" y="303" font-weight="bold" font-size="43" textLength="336" lengthAdjust="spacingAndGlyphs"
+    fill="#8c949c" stroke="#cad1d5" stroke-width="1">SUPER DUTY</text>
+  <rect x="512" y="328" width="512" height="184" fill="#0a1016"/>
+  <rect x="523" y="338" width="490" height="164" rx="24" fill="url(#mesh)" stroke="url(#alloy)" stroke-width="16"/>
+  <rect x="529" y="348" width="478" height="144" rx="14" fill="none" stroke="#232830" stroke-width="8"/>
+  <path d="M551 346V499M647 346V499M889 346V499M985 346V499" stroke="#080b0d" stroke-width="14"/>
+  <path d="M540 378H996M540 457H996" stroke="#161c21" stroke-width="9"/>
+  <path d="M539 400H997M539 437H997" stroke="#828d96" stroke-width="4"/>
+  <use href="#screen" x="4" y="518"/>
+  <path d="M254 519V561" stroke="#0c1318" stroke-width="10"/>
+  <rect x="208" y="549" width="92" height="21" rx="7" fill="#090f13"/>
+  <path d="M298 705C298 624 420 624 420 705" fill="none" stroke="#0a1215" stroke-width="9"/>
+  <use href="#screen" x="516" y="518"/>
+  <path d="M537 574H1000M537 601H1000M537 628H1000M537 655H1000M537 682H1000M537 709H1000" stroke="#77584a" opacity=".29" stroke-width="2"/>
+  <g fill="url(#glass)" stroke="#0a1015" stroke-width="12">
+    <rect x="6" y="772" width="500" height="178" rx="9"/>
+    <rect x="518" y="772" width="500" height="178" rx="9"/>
+  </g>
+  <use href="#seats" transform="translate(220 773) scale(.82)"/>
+  <use href="#seats" transform="translate(673 767) scale(.88)"/>
+  <path d="M97 942L214 777H288L170 942M555 942L672 777H721L603 942" fill="#7096b7" opacity=".08"/>
+  <g transform="translate(12 960)">
+    <rect width="1000" height="54" fill="#141922"/>
+    <path d="M9 10H991L967 46H33Z" fill="#7a838f"/>
+    <path d="M14 11H986L960 34H40Z" fill="#ecf4ff"/>
+    <path d="M46 17H954" stroke="white" stroke-width="8"/>
+    <path d="M266 0L277 54M734 0L723 54" stroke="#1a1c21" stroke-width="4"/>
+  </g>
+
+  <g transform="translate(1280 256)">
+    <use href="#tire"/>
+    <use href="#nova"/><use href="#nova" transform="rotate(36)"/><use href="#nova" transform="rotate(72)"/>
+    <use href="#nova" transform="rotate(108)"/><use href="#nova" transform="rotate(144)"/><use href="#nova" transform="rotate(180)"/>
+    <use href="#nova" transform="rotate(216)"/><use href="#nova" transform="rotate(252)"/><use href="#nova" transform="rotate(288)"/>
+    <use href="#nova" transform="rotate(324)"/><use href="#cap"/>
+  </g>
+  <g transform="translate(1792 256)">
+    <use href="#tire"/>
+    <use href="#crossflow"/><use href="#crossflow" transform="rotate(72)"/><use href="#crossflow" transform="rotate(144)"/>
+    <use href="#crossflow" transform="rotate(216)"/><use href="#crossflow" transform="rotate(288)"/>
+    <use href="#cap" transform="scale(.81)"/>
+  </g>
+  <g transform="translate(1024 512)">
+    <rect width="512" height="132" fill="#0b1018"/>
+    <path d="M10 11H498L461 111L49 124Z" fill="url(#matrix)"/>
+    <path d="M27 91L248 72L359 86L467 58L436 104L62 119Z" fill="#222631"/>
+    <path d="M134 86L305 90L367 83L319 102L141 111Z" fill="#96abc0"/>
+    <path d="M36 99L281 106L366 77L470 76" fill="none" stroke="#e8f0fb" stroke-width="8"/>
+    <path d="M33 33L311 18L477 20L413 40H132Z" fill="#c1d3de" opacity=".76"/>
+    <path d="M461 81L486 57L470 102L446 107Z" fill="#cb7619"/>
+  </g>
+  <g transform="translate(1536 512)">
+    <rect width="512" height="132" fill="#101118"/>
+    <path d="M58 42H454L464 126H48Z" fill="url(#indirect)"/>
+    <path d="M56 43H456" stroke="#ff5952" stroke-width="5"/>
+    <path d="M5 46H51L45 63H12ZM461 46H507L500 63H467Z" fill="url(#red)"/>
+    <path d="M9 91H42L39 109H13ZM470 91H503L499 109H473Z" fill="url(#matrix)"/>
+    <text x="256" y="96" text-anchor="middle" textLength="85" lengthAdjust="spacingAndGlyphs"
+      font-size="53" font-weight="bold" fill="#130d12">T E S L A</text>
+  </g>
+  <g transform="translate(1028 658)" fill="#007b60">
+    <circle cx="62" cy="62" r="55"/>
+    <path d="M7 41H63Q68 41 72 44Q76 41 83 41H117M5 60H48L25 108M61 119L85 66Q88 60 96 60H119"
+      fill="none" stroke="#fff" stroke-width="6"/>
+    <text x="127" y="115" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="99"
+      stroke="#007b60" stroke-width="2.5" textLength="336" lengthAdjust="spacingAndGlyphs">WSDOT</text>
+    <text x="237" y="148" text-anchor="middle" font-weight="bold" font-size="15" textLength="453" lengthAdjust="spacingAndGlyphs">WASHINGTON STATE DEPARTMENT OF TRANSPORTATION</text>
+  </g>
+  <g transform="translate(1521 670)" fill="url(#alloy)" stroke="#39414a" stroke-width="2">
+    <path d="M0 0H57L50 10H34V50H22V10H7ZM77 0H131L124 10H84ZM77 20H131L124 30H84ZM77 40H131L124 50H84Z"/>
+    <path d="M202 0L195 10H164V20H202V50H152L159 40H191V30H152V0ZM225 0H237V40H273L266 50H225Z"/>
+    <path d="M295 0H352L345 10H302ZM295 20H352V50H341V30H306V50H295Z"/>
+  </g>
+  <use href="#emblem" transform="translate(1974 718)"/>
+  <g transform="translate(1912 784)">
+    <ellipse cx="62" cy="25" rx="61" ry="24" fill="url(#alloy)" stroke="#454c55"/>
+    <ellipse cx="62" cy="25" rx="55" ry="21" fill="#123770" stroke="#f1f6ff"/>
+    <text x="62" y="36" text-anchor="middle" textLength="69" lengthAdjust="spacingAndGlyphs"
+      font-family="Brush Script MT,Times New Roman,serif" font-size="32" font-style="italic" fill="#f4faff">Ford</text>
+  </g>
+  <g transform="translate(1512 748)" fill="#212729" font-size="33" font-weight="bold">
+    <text x="7" y="31" textLength="335" lengthAdjust="spacingAndGlyphs">CLEARING ROADS</text>
+    <text x="7" y="70" textLength="335" lengthAdjust="spacingAndGlyphs">HELPING DRIVERS</text>
+  </g>
+  <g transform="translate(1024 838)">
+    <rect width="1024" height="92" rx="6" fill="#f45410"/>
+    <text x="512" y="70" font-size="68" font-weight="bold" fill="#fff" text-anchor="middle"
+      textLength="971" lengthAdjust="spacingAndGlyphs">INCIDENT RESPONSE TEAM</text>
+  </g>
+  <g transform="translate(1024 938)">
+    <path d="M0 1H512L463 83H162L207 57H350L363 27H50Z" fill="#150f18"/>
+    <path d="M12 12H363L329 71H192" stroke="#df0823" stroke-width="20" stroke-linejoin="round" fill="none"/>
+    <path d="M23 11H357L325 69H201" stroke="#ff796f" stroke-width="5" fill="none"/>
+    <path d="M109 24H335L320 40H147Z" fill="url(#alloy)"/>
+    <path d="M382 12H502L474 44H361Z" fill="url(#red)" opacity=".53"/>
+  </g>
+  <g transform="translate(1536 938)">
+    <rect width="512" height="84" fill="#10131a"/>
+    <path d="M22 20H471L485 57L87 65Z" fill="url(#lamp)"/>
+    <path d="M78 24H452L413 42H158Z" fill="#1c242e"/>
+    <path d="M122 49H390L353 59H164Z" fill="#8795a6"/>
+    <path d="M393 26H456L475 39H393Z" fill="#b0692b"/>
+  </g>
+</svg>
