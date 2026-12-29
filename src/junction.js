@@ -6,7 +6,7 @@ import { LANE, asphalt as roadColor, carriageway } from './pavement.js';
 import { Buildings, tree } from './scenery.js';
 import { depotBus } from './vehicles.js';
 import { metroGarage } from './stadiums.js';
-import { streetBlade } from './wayside.js';
+import { signalArm } from './wayside.js';
 import { asphalt, bridge, surfaceFinish } from './surfaces.js';
 import { shrub, woodland } from './vegetation.js';
 import { trackFrame } from './district-roads.js';
@@ -172,13 +172,9 @@ function royalBrougham(root, b, pos, at, branch) {
   for (const side of [-1, 1]) {
     const x = 7.1 * side, s = crossing + 6.2 * side;
     b.cyl(...pos(s, x, 2.85), .117, 6.12, beam);
-    b.beam(pos(s, x, 5.45), pos(s, side * 3.4, 5.45), .14, .14, beam);
-    b.beam(pos(s, x, 5.45), pos(s, side * 18.7, 5.45), .135, .15, beam);
-    for (const u of [10, 16]) {
-      b.box(...pos(s, u * side, 5.18), .38, 1.11, .41, 0x253134, 0, yaw(at(s)));
-      for (const dir of [-1, 1])
-        b.cyl(...pos(s + .218 * dir, u * side, 5.5), .13, .031, 0xf14322, PI / 2, yaw(at(s)));
-    }
+    const angle = yaw(at(s)) + (at(s+side) < at(s) ? PI : 0);
+    signalArm(b,pos(s,x,5.45),pos(s,side*19,5.45),angle,'S Royal Brougham Way',
+      [7.43,11.27],{stop:true,bothSides:true});
     for (const dx of [-.36, .36]) {
       b.cyl(...pos(s, x + dx, 2.64), .29, .21, 0x202834, PI / 2);
       b.cyl(...pos(s + .12 * side, x + dx, 2.64), .18, .038, 0x7d302e, PI / 2);
@@ -186,8 +182,6 @@ function royalBrougham(root, b, pos, at, branch) {
     b.box(...pos(s, x, 1.04), .36, 2.31, .37, 0xf4c949);
     for (const k of [-1, 1])
       b.beam(pos(s, x - .98, 4.03 + k * .49), pos(s, x + .98, 4.03 - k * .49), .19, .08, whiteRail);
-    streetBlade(b,'S Royal Brougham Way',...pos(s-.16*side,x-1.98*side,5.22),
-      yaw(at(s)) + (at(s+side) < at(s) ? PI : 0));
     for (const k of [-1, 1]) {
       const u = 5.77 * k;
       b.cyl(...pos(s, u, .48), .14, 1.36, 0xf3c431);

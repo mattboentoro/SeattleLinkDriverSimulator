@@ -5,7 +5,7 @@ import { stationFrame, trackCoordinates } from './district-roads.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
 import { asphalt, glazing, masonry } from './surfaces.js';
 import { asphalt as roadColor } from './pavement.js';
-import { gantry, streetBlade } from './wayside.js';
+import { gantry, signalArm } from './wayside.js';
 import { lake } from './water.js';
 import { shrub } from './vegetation.js';
 
@@ -221,22 +221,10 @@ function intersection(b, x, y, z, radius, street, avenue) {
   for (const k of [-1,1]) {
     const u = x+8.43*k, v = z+(radius+1.13)*k;
     b.cyl(u,y+3.26,v,.115,6.62,steel);
-    b.rod([u,y+6.53,v],[x-5*k,y+6.53,v],.1,steel);
+    signalArm(b,[u,y+6.53,v],[x-5*k,y+6.53,v],k>0 ? PI : 0,street,[4.91,8.43,11.95],
+      {stop:k<0,subtitle:street==='NE 6th St' ? 'Ofc Jordan Jackson Way' : ''});
     b.rod([u,y+5.45,v],[x+2.16*k,y+6.5,v],.066,steel);
-    streetBlade(b,street,x+6.13*k,y+6.39,v-.17*k,k > 0 ? PI : 0,
-      street === 'NE 6th St' ? 'Ofc Jordan Jackson Way' : '');
-    b.rod([u,y+6.53,v],[u,y+6.53,z-4.85*k],.104,steel);
-    streetBlade(b,avenue,u-.17*k,y+6.42,v-2.89*k,-k*PI/2);
-    for (const offset of [-3.5,1.16]) {
-      b.box(u,y+5.94,z+offset*k,.38,1.29,.52,ink);
-      for (let i = 0; i < 3; i++)
-        b.cyl(u-.21*k,y+6.32-.39*i,z+offset*k,.14,.08,i === (k > 0 ? 0 : 2) ? (k > 0 ? 0xfb5d43 : 0x31cb94) : 0x384342,0,0,PI/2);
-    }
-    for (const lane of [-4.3,-1.52,3.52]) {
-      b.box(x+lane,y+5.93,v,.52,1.29,.38,ink);
-      for (let i = 0; i < 3; i++)
-        b.cyl(x+lane,y+6.32-i*.39,v,.141,.45,i === (k > 0 ? 2 : 0) ? (k > 0 ? 0x31cb94 : 0xfb5d43) : 0x384342,PI/2);
-    }
+    signalArm(b,[u,y+6.53,v],[u,y+6.53,z-5.23*k],-k*PI/2,avenue,[radius-.03,radius+4.63],{stop:k>0});
   }
 }
 

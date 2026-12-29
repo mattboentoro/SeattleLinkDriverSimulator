@@ -88,6 +88,10 @@ lens. Red at the top means stop; green at the bottom means proceed.
 The junction uses a two-lens LED signal. Its route appears in the cab
 guidance when the switch clears.
 
+On each traffic signal arm, the street name sits next to the support pole.
+The three-lens lights with yellow-bordered backplates hang farther out
+over the lanes. They face road traffic and do not control Link trains.
+
 The parked coaches use the blue and gold King County Metro design. Look
 across I-5 between the Shoreline stops for North Base, on both sides of
 the busway at Stadium, and along Airport Way S beyond SODO. South Base is
@@ -209,6 +213,12 @@ run. Serve the final station with points left to win. The Game won screen
 shows your score, stations served, passengers boarded, trip time (minutes
 and seconds), missed stops, passenger jolts and crashes. Skipping the final
 station is not a win.
+
+Artwork
+artwork\seattle-link-simulator.png is the 1080 x 1080 square logo.
+Use artwork\seattle-link-simulator.svg to scale it without losing detail.
+artwork\link-driver-poster.png is a 1080 x 1350 (4:5) social post featuring
+the game's Link train, Seattle skyline and both routes.
 
 Source build
 Use Node.js 22.12+ and npm. Run npm ci, then npm run build. Open

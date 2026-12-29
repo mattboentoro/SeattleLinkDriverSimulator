@@ -3,6 +3,7 @@ import { PI, groundPoint, group, keep, panel, random, texture, yaw } from './gfx
 import { INNER, MID, RAMP_TAPER, STAR_LAKE_EXIT, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
   frontage, northRamps, riverAt, roadCenter, trail520, trailHeight } from './roads.js';
 import { highwayFont, highwayGuides, routeShield } from './road-guides.js';
+import { roadSignal } from './road-signal.js';
 import { terrainAt } from './routes.js';
 import { platformAt } from './geography.js';
 import { asphalt, bridge, railSteel } from './surfaces.js';
@@ -29,8 +30,9 @@ function signFace(key, w, h, paint) {
   return material;
 }
 
-export function streetBlade(b, name, x, y, z, angle, subtitle = '') {
-  const width = Math.min(5.1, Math.max(2.6, .234 * name.length + .57));
+const bladeWidth = name => Math.min(5.1, Math.max(2.6, .234 * name.length + .57));
+
+export function streetBlade(b, name, x, y, z, angle, subtitle = '', width = bladeWidth(name)) {
   const height = subtitle ? 1.01 : .676;
   const material = signFace(`${name}:${subtitle}`, 512, subtitle ? 186 : 124, (c,w,h) => {
     c.fillStyle = '#08714d';
@@ -50,6 +52,21 @@ export function streetBlade(b, name, x, y, z, angle, subtitle = '') {
   b.box(x,y,z,width+.046,height+.04,.076,0x687677,0,angle);
   const blade = panel(b.parent,material,x+.041*Math.sin(angle),y,z+.041*Math.cos(angle),width,height,angle);
   blade.name = name;
+}
+
+// Measure along the arm from the pole, independent of which way the sign
+// faces. Leave space for the detector and the first signal's backplate.
+export function signalArm(b,pole,tip,angle,name,offsets,{stop=false,bothSides=false,subtitle}={}) {
+  const [x,y,z] = pole, dx = tip[0]-x, dz = tip[2]-z, length = Math.hypot(dx,dz);
+  const at = (d,h=0,front=0) => [x+dx*d/length+front*Math.sin(angle),y+h,z+dz*d/length+front*Math.cos(angle)];
+  const first = Math.min(...offsets), inset = .6;
+  const width = Math.min(bladeWidth(name),first-inset-.85);
+  const detector = (inset+width+first)/2;
+  b.rod(pole,tip,.083,0x393b42);
+  streetBlade(b,name,...at(inset+width/2,-.07,.11),angle,subtitle,width);
+  b.cyl(...at(detector,.12),.028,.16,0x393b42);
+  b.box(...at(detector,.243),.106,.16,.113,0x393b42);
+  for (const d of offsets) roadSignal(b,...at(d),angle,stop,bothSides);
 }
 
 function arrow(c, x, y, direction) {
@@ -638,17 +655,10 @@ export function localFeatures(b, route, start, end, guides, crossings) {
         continue;
       }
       b.cyl(...groundPoint(mark,edge,2.88),.104,6.18,steel);
-      b.beam(groundPoint(mark,edge,5.84),groundPoint(mark,u-k*4.08,5.84),.153,.175,steel);
-      streetBlade(b,label,...groundPoint(mark-k*.16,u+k*3.03,5.77),angle);
+      signalArm(b,groundPoint(mark,edge,5.84),groundPoint(mark,u-k*4.08,5.84),angle,label,[5.52,8.53]);
       if (kind === 'median' || kind === 'busway')
         streetBlade(b,kind === 'median' ? 'MLK Jr Way S' : 'SODO Busway',
-          ...groundPoint(mark,edge-k*.23,5.04),angle-k*PI/2);
-      for (const dx of [-3.49,.55]) {
-        const x = u+k*dx;
-        b.box(...groundPoint(mark,x,5.44),.48,1.31,.39,0x232929,0,angle);
-        for (let i = 0; i < 3; i++)
-          b.cyl(...groundPoint(mark-k*.216,x,5.84-i*.396),.143,.082,i === 2 ? 0x3cad78 : 0x3c3832,PI/2,angle);
-      }
+          ...groundPoint(mark,edge-k*.23,5.04),angle-PI/2);
     }
   }
   if (route.line === 1) {

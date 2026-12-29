@@ -14,7 +14,7 @@ import { asphalt as paving, paint } from './pavement.js';
 import { shrub, stone, verge } from './vegetation.js';
 import { vehicle } from './vehicles.js';
 import { lake } from './water.js';
-import { streetBlade } from './wayside.js';
+import { signalArm, streetBlade } from './wayside.js';
 
 const steel = 0x405461, pale = 0xe3e2d7, sidewalk = 0xbabdb5, concrete = 0xa9ada8;
 
@@ -180,16 +180,10 @@ function springBoulevards(frame,route,b) {
   }
   road('121st Ave NE',[[-68,.147,-6],[-42,.147,-6],[-24,.147,-6]],2);
   for (const k of [-1,1]) {
-    const z = -6+k*6.67, x = -24-k*7.84;
+    const z = -6+k*6.67, x = -24+k*7.84;
     b.cyl(x,3.09,z,.109,6.06,steel);
-    b.box(x+3.56*k,5.91,z,7.18,.17,.18,steel);
-    streetBlade(b,'121st Ave NE',x+2.28*k,5.89,z+k*.17,k>0 ? 0 : PI);
+    signalArm(b,[x,5.91,z],[x-7.18*k,5.91,z],k>0 ? 0 : PI,'121st Ave NE',[4.73,6.68]);
     streetBlade(b,'NE Spring Blvd',x-k*.18,4.93,z-1.72*k,-k*PI/2);
-    for (const u of [4.14,6.68]) {
-      b.box(x+u*k,5.42,z,.48,1.29,.39,0x232929);
-      for (let i=0; i<3; i++)
-        b.cyl(x+u*k,5.84-i*.4,z+.23*k,.14,.08,i === 2 ? 0x3cad78 : 0x3c3832,PI/2);
-    }
     for (let i=-6; i<=6; i++) b.box(-24+i,.191,z,.48,.028,2.26,pale);
   }
   for (let i=-3; i<=3; i++) b.box(-32.4,.188,-6+i,2.44,.026,.59,i%2 ? pale : 0x4c9663);
@@ -272,23 +266,12 @@ function southBellevue(frame,route,stop,b,ground) {
     const arm = i => [x-k*2.38*(1-Math.cos(i*PI/12)),7.81+2.38*Math.sin(i*PI/12),v];
     for (let i=0; i<6; i++) b.rod(arm(i),arm(i+1),.081,steel);
     b.box(x-k*2.73,10.19,v,.91,.14,.43,pale);
-    b.rod([x,6.16,v],[curb-k*5.79,6.16,v],.091,steel);
-    b.rod([x,5.11,v],[x-k*3.2,6.16,v],.063,steel);
-    streetBlade(b,k<0 && z===middle ? '112th Ave SE' : 'South Bellevue Station',
-      x-k*3.38,6.09,v-.15*k,k>0 ? PI : 0);
-    for (const u of [1.96,5.26]) {
-      b.box(curb-u*k,5.48,v,.46,1.32,.39,0x2b3332);
-      for (let i=0; i<3; i++)
-        b.cyl(curb-u*k,5.86-.39*i,v-.22*k,.148,.076,i===2 ? 0x36b887 : 0x353c39,PI/2);
-    }
+    const through = 5.84, across = 6.42, setback = Math.abs(x-curb);
+    const name = k<0 && z===middle ? '112th Ave SE' : 'South Bellevue Station';
+    signalArm(b,[x,through,v],[curb-k*5.9,through,v],k>0 ? PI : 0,name,[setback+1.96,setback+5.26]);
+    b.rod([x,through-1.05,v],[x-k*3.2,through,v],.063,steel);
     if (z===south && k<0) continue;
-    b.rod([x,6.16,v],[x,6.16,z-k*3.54],.091,steel);
-    streetBlade(b,'Bellevue Way SE',x-.15*k,6.09,v-2.38*k,-k*PI/2);
-    for (const u of [1.14,3.18]) {
-      b.box(x,5.48,z+u*k,.39,1.32,.46,0x2b3332);
-      for (let i=0; i<3; i++)
-        b.cyl(x-.22*k,5.86-.39*i,z+u*k,.148,.076,i===0 ? 0xff5a32 : 0x353c39,0,0,PI/2);
-    }
+    signalArm(b,[x,across,v],[x,across,z-k*4.25],-k*PI/2,'Bellevue Way SE',[6.98,9.02],{stop:true});
   }
   const at = trackCoordinates(route,frame), trail = roadCenter(1)-MID-1.83;
   for (const u of [trail-1.34,trail+1.34]) b.cyl(...at(SOUTH_BELLEVUE.center+north+7,u,.56),.083,1.14,0xe3ab3a);

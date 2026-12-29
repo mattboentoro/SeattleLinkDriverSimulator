@@ -53,6 +53,7 @@ function diffuser(led) {
   return map;
 }
 const fresnel = diffuser(false), leds = diffuser(true);
+export { bezel, hood, leds };
 
 export function railSignal(parent, s, plate, junction) {
   const height = 2.84, head = place(group(parent), s, 2.11, height);
