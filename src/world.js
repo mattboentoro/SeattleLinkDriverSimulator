@@ -29,8 +29,8 @@ import { buildBusBase } from './bus-bases.js';
 import { bridgeSigns, overheadRoads, roadBridge } from './overpasses.js';
 import { buildExtensionRoad } from './extension-roads.js';
 import { buildExtensionBlock } from './extension-blocks.js';
-import { EAST_CHANNEL, GUIDEWAY, LAKE_BELLEVUE, LANE, MID, OTHER, SOUTH_BELLEVUE, SPRING, STREET_Y, SURREY_TURN,
-  downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
+import { EAST_CHANNEL, GUIDEWAY, LAKE_BELLEVUE, LANE, MID, OTHER, RIZAL, SOUTH_BELLEVUE, SPRING, STREET_Y, SURREY_TURN,
+  downtownFreeway, expressway, freewayDrop, frontage, intersections, opposingPoint, overFreeway,
   riverAt, roadCenter, roadSurface, trail520 } from './roads.js';
 import { corridorDetails, freightYard, guideLocations, highwayDetails, localFeatures, riverBridge, roadFurniture } from './wayside.js';
 import { belowTechnologyBridge, technologyBridge } from './technology.js';
@@ -45,16 +45,17 @@ function local(s) {
   return frame.matrix;
 }
 
-function viaduct(deck, s, station, height, route, bellevue, crossing) {
+function viaduct(deck, s, station, height, route, bellevue, crossing, opposite) {
   const center = OTHER / 2;
   const baker = station?.name === 'Mount Baker';
   const star = station?.name === 'Star Lake';
   const wings = station?.side === 1 && !baker;
   const width = wings ? 18.1 : GUIDEWAY.width;
-  const run = (x, y, w, h, c) => strip(deck, s, s + 8, x, y, w, h, c);
-  const split = bellevue && !station;
-  if (!split) run(center, -.694, width, .93, 0xb2bdc5);
+  const split = (bellevue && !station) || opposite !== point;
+  if (!split) strip(deck, s, s + 8, center, -.694, width, .93, 0xb2bdc5);
   for (const side of [-1, 1]) {
+    const along = side > 0 ? point : opposite;
+    const run = (x, y, w, h, c) => strip(deck, s, s + 8, x, y, w, h, c, along);
     const trackX = side > 0 ? 0 : OTHER, edge = center + side * (width / 2 - GUIDEWAY.railInset);
     if (split) {
       run(trackX, -.694, 4.78, .93, 0xcacdc9);
@@ -81,19 +82,19 @@ function viaduct(deck, s, station, height, route, bellevue, crossing) {
     run(edge, floor, .24, .23, 0xd5d9d6);
     const drain = edge+side*.165;
     run(drain,-.82,.118,.117,0x5c666b);
-    deck.box(...point(s,drain,-.815),.16,.18,.11,0x969b9d,0,yaw(s));
+    deck.box(...along(s,drain,-.815),.16,.18,.11,0x969b9d,0,yaw(s));
     if (s%24 === 0) {
-      deck.box(...point(s,edge,-.69),.389,.932,.049,0x404649,0,yaw(s));
-      deck.box(...point(s+.29,drain,-.44),.084,.22,.34,0x777d7a,0,yaw(s));
+      deck.box(...along(s,edge,-.69),.389,.932,.049,0x404649,0,yaw(s));
+      deck.box(...along(s+.29,drain,-.44),.084,.22,.34,0x777d7a,0,yaw(s));
     }
     for (const y of [.45, .79, 1.12]) run(edge, floor + y, .057, .055, y > 1 ? 0x40576b : 0x8597a4);
     for (let j = 0; j < 8; j += 2) {
-      deck.box(...point(s + j, edge, floor + .56), .075, 1.16, .078, steel, 0, yaw(s + j));
-      deck.box(...point(s + j, edge, floor + .15), .165, .116, .181, 0x4f5e63, 0, yaw(s+j));
+      deck.box(...along(s + j, edge, floor + .56), .075, 1.16, .078, steel, 0, yaw(s + j));
+      deck.box(...along(s + j, edge, floor + .15), .165, .116, .181, 0x4f5e63, 0, yaw(s+j));
     }
-    deck.box(...point(s, edge, floor + .94), .094, .19, .098, yellow, 0, yaw(s));
+    deck.box(...along(s, edge, floor + .94), .094, .19, .098, yellow, 0, yaw(s));
   }
-  if (bellevue || baker || star || station?.name==='Federal Way Downtown' || station?.name==='Downtown Redmond' ||
+  if (split || bellevue || baker || star || station?.name==='Federal Way Downtown' || station?.name==='Downtown Redmond' ||
       station?.name==='Angle Lake' || s % 24 !== 0 || height < 3.4 || airportPierGap(route, s) || riverAt(route,s)) return;
   if (crossing?.under && Math.abs(s - crossing.s) < (crossing.wide ? 12 : 8)) return;
   if (route.line === 2 && overFreeway(groundPoint(s, center), downtownFreeway(route), 3)) return;
@@ -156,6 +157,21 @@ function channelPortal(b) {
   }
 }
 
+// Offset the two rails and deck edges along their own normal. Offsetting
+// along the cab's normal would narrow the gauge as the tracks diverge.
+function otherDeck(route) {
+  const axis = (s,h=0) => opposingPoint(route,s,route.height(s)+h);
+  return (s,x,h) => {
+    const p = axis(s,h);
+    if (x === OTHER) return p;
+    const [a,,b] = axis(s-1), [c,,d] = axis(s+1);
+    const scale = (x-OTHER) / Math.hypot(d-b,c-a);
+    p[0] -= (d-b)*scale;
+    p[2] += (c-a)*scale;
+    return p;
+  };
+}
+
 function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, route, overpass, length) {
   const { area, station, elevated, flyover, cut, eastChannel } = terrain;
   const height = route.height(s);
@@ -166,14 +182,22 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
     station?.level === 'At grade' && (station.area === 'street' || station.name === 'SODO');
   const run = (x, y, w, h, c) => strip(body, s - .025, s + length + .025, x, y, w, h, c);
   const approach = route.line===2 && at>6380 && at<6560;
-  if ((elevated || approach) && area !== 'lake') viaduct(deck, s, station, height, route, flyover, crossing);
-  else run(OTHER / 2, -.71, GUIDEWAY.width, .97, elevated ? 0x939fa9 : 0x575c63);
-  if (!elevated && height > .7) {
+  const split = route.geo.track.gap(s) || route.geo.track.gap(s+length);
+  const opposite = split ? otherDeck(route) : point;
+  if ((elevated || approach) && area !== 'lake') viaduct(deck, s, station, height, route, flyover, crossing, opposite);
+  else if (split) {
+    // Keep each foundation inside the ballast until the ramps clear
+    // the two ground tracks. A full-width slab buries the inner rails.
+    run(0, -.71, 3.48, .97, 0x575c63);
+    strip(body, s, s + length, OTHER, -.71, 3.48, .97, 0x575c63, opposite);
+  } else run(OTHER / 2, -.71, GUIDEWAY.width, .97, elevated ? 0x939fa9 : 0x575c63);
+  if (!elevated && !split && height > .7) {
     const depth = height + .8;
     run(OTHER / 2, -.8 - depth / 2, 11.41, depth, 0x8e9da3);
   }
   if (busTunnel) run(MID,-.17,10.37,.22,0x787570);
   for (const x of [0, OTHER]) {
+    const along = x === 0 ? point : opposite;
     if (sodo || paved) {
       run(x, -.134, 3.43, .183, 0xb7a38a);
       run(x, -.067, 1.35, .064, 0x99816d);
@@ -188,24 +212,25 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
         for (let j=0; j<length; j++) body.box(...point(s+j,rail,-.097),.41,.051,.21,0x484849,0,yaw(s+j));
       }
     } else if (area !== 'tunnel' || station) {
-      strip(bed,s-.025,s+length+.025,x,-.239,3.48,.07,0x706a60);
+      strip(bed,s-.025,s+length+.025,x,-.239,3.48,.07,0x706a60,along);
       for (let j = 0; j < length; j++) {
         const a = s+j;
-        body.box(...point(a,x,-.159),2.35,.105,.266,0xabaaa4,0,yaw(a));
-        for (const k of [-1,1]) body.box(...point(a,x+k*.72,-.098),.391,.053,.197,0x544e46,0,yaw(a));
+        if (along === point) body.box(...point(a,x,-.159),2.35,.105,.266,0xabaaa4,0,yaw(a));
+        else body.beam(along(a,x-1.175,-.159),along(a,x+1.175,-.159),.266,.105,0xabaaa4);
+        for (const k of [-1,1]) body.box(...along(a,x+k*.72,-.098),.391,.053,.197,0x544e46,0,yaw(a));
       }
     }
     for (const rail of [x - .72, x + .72]) {
       const rust = rails.layer(railRust);
-      strip(rust, s, s + length, rail, -.102, .162, .025, 0x6f6257);
-      strip(rust, s, s + length, rail, -.058, .065, .086, 0x80695a);
-      strip(rails, s, s + length, rail, -.01, .085, .041, 0xbac2c6);
+      strip(rust, s, s + length, rail, -.102, .162, .025, 0x6f6257, along);
+      strip(rust, s, s + length, rail, -.058, .065, .086, 0x80695a, along);
+      strip(rails, s, s + length, rail, -.01, .085, .041, 0xbac2c6, along);
     }
     const wires = area === 'tunnel' ? overhead : body;
-    strip(wires, s, s + length, x, 5.55, .035, .031, 0x303540);
+    strip(wires, s, s + length, x, 5.55, .035, .031, 0x303540, along);
     if (area !== 'tunnel') {
-      strip(wires, s, s + length, x, 6.17, .021, .022, 0x324451);
-      wires.cyl(...point(s, x, 5.86), .013, .64, steel);
+      strip(wires, s, s + length, x, 6.17, .021, .022, 0x324451, along);
+      wires.cyl(...along(s, x, 5.86), .013, .64, steel);
     }
   }
   if (area === 'lake') {
@@ -225,13 +250,17 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
   }
   if (s % 32 === 0 && area !== 'tunnel' && !station && !crossing && !overpass) {
     const branch = sodo && stadiumTurnout(route), marker = route.geo.outbound(s);
-    if (!branch || marker<branch.toe || marker>branch.rise) {
+    if ((!branch || marker<branch.toe || marker>branch.rise) && Math.abs(s-route.junction.switchAt)>6) {
       body.transform = local(s);
       if (eastChannel) channelPortal(body);
       else {
-        const turnout = route.legs.some(l => l.hazard === 'switch' && s >= l.signal && s < l.signal + 32);
-        if (!turnout) mast(body, 2.33, route.legs.some(l => l.signal === s) ? -.67 : 0);
-        mast(body, OTHER - 2.33, 0, -1);
+        mast(body, 2.33, route.legs.some(l => l.signal === s) ? -.67 : 0);
+        if (split) {
+          const [x,,z] = opposite(s,OTHER);
+          const [a,,c] = opposite(s-1,OTHER), [u,,v] = opposite(s+1,OTHER);
+          body.transform = new T.Matrix4().makeRotationY(Math.atan2(a-u,c-v)).setPosition(x,height,z);
+          mast(body,-2.33,0,-1);
+        } else mast(body, OTHER - 2.33, 0, -1);
       }
       body.transform = null;
     }
@@ -281,7 +310,7 @@ function streetBlock(b, buildings, route, terrain, side, s, junctions, exclusion
       (route.line === 1 && out < 0 && Math.abs(marker-10694)<23)) return;
   // The district's rail yard and ramps take the place of generic lots.
   if (route.line === 2 && ((out > 0 && chainage >= 4870 && chainage < 5144) ||
-    Math.abs(chainage - 5111) < 19)) return;
+    Math.abs(chainage - RIZAL) < 19)) return;
   if (route.line === 2 && chainage >= 6468 && marker <= SOUTH_BELLEVUE.end) return;
   if (route.line === 2 && marker>=7744 && marker<LAKE_BELLEVUE+8) return;
   if (route.line === 2 && marker >= SPRING.start-8 && marker <= SPRING.end+8) return;
@@ -688,17 +717,18 @@ function speedSign(root, b, s, limit) {
   panel(sign, print(limit, '#142638', '#fdf8e6', 150, 150), 0, 0, .059, .636, .705);
 }
 
-function switchBlades(root, s) {
+function switchBlades(root, route) {
   const moving = group(root), blades = new Parts(moving);
-  pointBlades(blades,s+1);
+  const s = route.junction.switchAt;
+  pointBlades(blades,route);
   blades.finish();
   return (red, fraction) => {
-    const offset = .15 * (red ? 1 - 2 * fraction : -1);
+    const offset = (route.line===1 ? .15 : -.15) * (red ? 1 - 2 * fraction : -1);
     moving.position.set(Math.cos(yaw(s)) * offset, 0, -Math.sin(yaw(s)) * offset);
   };
 }
 
-function signals(root, leg, index) {
+function signals(root, leg, index, route) {
   const b = new Parts(root);
   speedSign(root, b, leg.start + 25, leg.limit);
   speedSign(root, b, leg.slowAt, 25);
@@ -707,8 +737,11 @@ function signals(root, leg, index) {
   const id = `S${String(index + 1).padStart(2, '0')}`;
   const plate = junction ? print(id, '#14191f', '#c8cbd0', 224, 96) : print(id, '#eeeeea', '#21272e', 224, 96);
   const setAspect = railSignal(root, s, plate, junction);
-  const move = junction ? switchBlades(root, s) : null;
-  if (junction) b.box(...point(s + 2, 1.68, .087), .57, .38, 1.05, 0xe1a22b, 0, yaw(s));
+  const move = junction ? switchBlades(root, route) : null;
+  if (junction) {
+    const motor = leg.switchAt + (route.reverse ? -1 : 1);
+    b.box(...point(motor, 1.68, .087), .57, .38, 1.05, 0xe1a22b, 0, yaw(motor));
+  }
   if (leg.hazard) {
     const marker = junction ? leg.stopAt : s;
     b.box(...point(marker, 0, .063), 2.75, .033, .253, 0xffdb7b, 0, yaw(marker));
@@ -822,8 +855,8 @@ export class World {
     this.block = null;
   }
 
-  stream(s, reach) {
-    const block = Math.floor(s / CHUNK);
+  stream(d, reach) {
+    const block = Math.floor(d.s / CHUNK);
     if (this.block === block && this.reach === reach) return;
     this.block = block;
     this.reach = reach;
@@ -876,8 +909,8 @@ export class World {
         st.name === 'Spring District' ? 170 : st.name === 'South Bellevue' ? 155 : 78;
       if (st.s-24+margin > start && st.s-24-margin < end) need(`stop${i}`, o => station(o, st, this.route, i, this.ground));
     });
-    this.route.legs.forEach((leg, i) => {
-      if (leg.end > start && leg.start < end) need(`signal${i}`, o => signals(o, leg, i));
+    d.legs.forEach((leg, i) => {
+      if (leg.end > start && leg.start < end) need(`signal${i}`, o => signals(o, leg, i, this.route));
     });
     for (const [key, item] of this.items) if (!used.has(key)) {
       dispose(item.obj);
@@ -892,7 +925,7 @@ export class World {
     const range = enclosed ? 0 : far * Math.hypot(1,corner);
     const orbit = mode === 3 && !enclosed;
     const offset = orbit ? camera.position.distanceTo(localCamera.set(...point(d.s))) : 0;
-    this.stream(d.s, orbit ? Math.ceil((range+offset)/CHUNK) : 0);
+    this.stream(d, orbit ? Math.ceil((range+offset)/CHUNK) : 0);
     this.moveWorkCar(d);
     this.moveTrains(d, this.trackStart, this.trackEnd);
     this.ground.update(camera.position,range);
@@ -915,7 +948,7 @@ export class World {
       if (item.left) item.left.visible = !exposeTunnel || cameraSide >= 0;
       if (item.right) item.right.visible = !exposeTunnel || cameraSide <= 0;
     }
-    this.route.legs.forEach((leg, i) => {
+    d.legs.forEach((leg, i) => {
       const setSignal = this.items.get(`signal${i}`)?.setSignal;
       if (!setSignal) return;
       const red = leg.hazard && (i + 1 > d.next || (d.leg === leg && d.red));

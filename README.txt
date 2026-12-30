@@ -1,11 +1,12 @@
 LINK SIMULATOR | Seattle
 
 Play
-Open Link-Driver.html in a browser with WebGL 2 enabled. The file is
-self-contained. A static web host can also serve it unchanged. The loading
-screen stays up until the game has downloaded, the scenery and fonts are
-ready, and the 3D menu has rendered. Voice announcements use the browser's
-speech support; captions are built in.
+On the website, pick a route and press Start driving or Start training.
+Only then does the loading screen appear while the game downloads, prepares
+its assets and draws the first frame. For offline play, download
+Link-Driver.html from How to play and open it in a browser with WebGL 2.
+The self-contained file includes its own 3D menu. Voice announcements
+use the browser's speech support; captions are built in.
 
 Choose a line, then select either terminal under Start from. Route map
 also lets you begin at an intermediate station. On smaller screens, scroll
@@ -108,8 +109,11 @@ Between stations, look for the joints in the round tunnel rings, lighted
 walkways and cable trays. The I-90 and Bellevue tunnels have flatter roofs.
 
 Trackside signals and buses
+Each new run gives each scripted work stop and road blockage an independent
+50% chance of a red signal. The roads stay in place even when
+there is no obstruction. The Chinatown switch is always active.
 For a close view, start the northbound 1 Line at SODO and approach
-S Holgate Street. Each crossing picks a car, delivery truck, Metro coach
+S Holgate Street. Each blocked crossing picks a car, delivery truck, Metro coach
 or Sound Transit double-decker at random and keeps it until it clears
 the rails. Passing traffic at intersections also changes with each new
 arrival. Articulated buses stay out of intersections. Look for the
@@ -160,15 +164,14 @@ the East and Bellevue yards are north of the Spring District tracks,
 on opposite sides of 124th Avenue NE.
 
 Chinatown junction
-After International District/Chinatown, both outbound lines must stop at
-the junction. Aim for the yellow marker before the red signal with the
-doors closed. Stay stopped for three seconds. The switch automatically
-sets for Stadium on the 1 Line or Judkins Park on the 2 Line. Wait for
-green before applying power. This is not a passenger stop. Passing the red
-light derails the train and ends passenger service immediately, regardless
-of score. In training the train resets at the marker instead.
-On the Lynnwood-bound 1 Line, the 2 Line flyover joins the tracks just
-before the Chinatown portal. This trailing switch requires no extra stop.
+Both lines stop at the junction in both directions. Outbound, the switch
+is after International District/Chinatown, on the way to Stadium (1 Line)
+or Judkins Park (2 Line). Toward Lynnwood, stop before the tracks merge
+on the approach to Chinatown. Aim for the yellow marker before the red
+signal. Keep the doors closed and stay stopped for three seconds. Wait
+for green before applying power. This is not a passenger stop. Passing
+the red light derails the train and ends passenger service immediately,
+regardless of score. In training the train resets at the marker instead.
 
 Stadium district
 For a view of both parks from the cab, choose the 2 Line, set Start from to
@@ -176,6 +179,10 @@ Downtown Redmond, then pick Judkins Park on the route map. On the way to
 International District/Chinatown, look for T-Mobile Park to the left of
 Lumen Field. Look for the white and blue Lumen Field logo on the brick
 corners below the roof trusses. The glass between them is unlettered.
+At the signal, use Orbit to see the two separate 2 Line ramps flanking
+the straight 1 Line tracks. The turn toward Judkins Park starts beyond
+the switch. The blue and white Sounder at King Street Station is
+on its own railway between the Link tracks and Lumen Field.
 For a closer look, start at Stadium on the southbound 1 Line.
 Choose Orbit (4), zoom out and drag right to face the ballpark.
 Between Stadium and SODO the busway runs west of Link, opposite the trail
@@ -265,6 +272,8 @@ Training mode
 Turn on Training mode, choose a direction and pick a Starting station.
 The dropdown starts at the first station and includes every stop except
 the destination. Changing line or direction resets it to the first station.
+Using the browser's Back button to return to the route selector turns
+Training mode off.
 Hold Power to depart immediately. Intermediate stops are optional. When stopped within
 23 ft of a marker, you can practice the doors without waiting for boarding.
 Close them before applying power. Signals, speed guidance and collision
@@ -332,6 +341,9 @@ The build uses the full logo on the loading screen and a transparent,
 text-free crop of the same artwork for the browser tab.
 artwork\link-driver-poster.png is a 1080 x 1350 (4:5) social post featuring
 the game's Link train, Seattle skyline and both routes.
+The menu WebP sheets are renders of the game's title scene without the
+controls. Each row shows one direction and each column one line, with
+different framing for wide screens, tablets and phones.
 
 Source build
 Use Node.js 22.12+ and npm. Run npm ci, then npm run build. Open
@@ -341,10 +353,15 @@ npm run smoke also exercises the game using a local Chrome installation.
 Netlify
 Import the GitHub repository into Netlify and select main as the production
 branch. Leave the base directory at the repository root. netlify.toml
-selects Node 22, runs npm run build, and publishes dist/site. Only the
-standalone index.html is served; no server, API keys or build-time map
-downloads are needed. For a manual deployment use the dist/site directory
-from a local build. The offline Link-Driver.html has identical content.
+selects Node 22, runs npm run build, and publishes dist/site. The index is
+the route selector, not an extra landing page. It uses a static preview;
+the detailed map layers load on zoom. Start opens Link-Driver.html with
+the selected line, direction, station, training and audio settings.
+Production builds use Netlify's URL for the canonical page, link previews,
+game metadata and sitemap.xml. Set PUBLIC_SITE_URL to the public origin
+(including https://) to override it or prepare a manual production build.
+Deploy previews and builds without a public URL are marked noindex and
+omit the sitemap. No server, API keys or build-time map downloads are needed.
 
 Mount Rainier
 The title and driving views share the hand-drawn src\rainier.svg. Its
@@ -434,6 +451,12 @@ resized and recolored). The trademarks belong to Sound Transit.
 https://commons.wikimedia.org/wiki/File:Sound_Transit_Link_Light_Rail_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_logo.svg
 https://commons.wikimedia.org/wiki/File:Sound_Transit_vertical_logo.svg
+
+The King Street Sounder model pairs a streamlined F59PHI locomotive
+with three bi-level coaches and a cab car. The geometry and wave paint
+are drawn in the game. Photos were used for reference only.
+https://commons.wikimedia.org/wiki/File:Emd_f59phi.jpg
+https://www.alstom.com/press-releases-news/2026/6/alstom-and-sound-transit-celebrate-new-sounder-cars-entering-revenue-service
 
 The Metro depot, station, busway and crossing coaches share a low-floor
 model based on the New Flyer XE40. The blue and gold version follows

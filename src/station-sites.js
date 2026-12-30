@@ -8,7 +8,7 @@ import { northgateBlocks } from './northgate.js';
 import { pinehurstParks } from './pinehurst.js';
 import { sodoBlocks, valleyBlocks, beachBlocks } from './south-seattle.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
-import { MID, RAINIER_AVE, SOUTH_BELLEVUE, SPRING, frontage, roadCenter, stationCrossings, streetSeam } from './roads.js';
+import { MID, RAINIER_AVE, SOUTH_BELLEVUE, SPRING, roadCenter, stationCrossings, streetSeam } from './roads.js';
 import { asphalt, bridge, glazing, masonry, surfaceFinish } from './surfaces.js';
 import { asphalt as paving, paint } from './pavement.js';
 import { shrub, stone, verge } from './vegetation.js';
@@ -17,19 +17,6 @@ import { lake } from './water.js';
 import { signalArm, streetBlade } from './wayside.js';
 
 const steel = 0x405461, pale = 0xe3e2d7, sidewalk = 0xbabdb5, concrete = 0xa9ada8;
-
-function crossing(b, z, side, wide = false) {
-  const x = roadCenter(side)-MID, edge = wide ? 11 : 7;
-  // The wide crossing already has stripes following both bends of 5th.
-  if (!wide) for (let i = -3; i <= 3; i++) {
-    b.box(x+i*1.06,.039,z-edge,.53,.046,2.25,pale);
-    b.box(x+i*1.06,.039,z+edge,.53,.046,2.25,pale);
-  }
-  for (let i=4-edge; i<=edge-4; i++) {
-    b.box(x-side*6.97,.039,z+i*1.06,2.21,.046,.56,pale);
-    if (wide) b.box(x+side*6.97,.039,z+i*1.06,2.21,.046,.56,pale);
-  }
-}
 
 function shelter(b, x, z, side) {
   b.box(x,3.02,z,2.92,.16,7.4,0x6499a3,0,0,side*.07);
@@ -1308,15 +1295,6 @@ export function stationSite(frame, route, stop, ground) {
         }
       }
       break;
-  }
-  if (cross !== undefined && stop.code!==43) for (const side of [-1,1]) {
-    const sign = route.reverse ? -1 : 1;
-    const road = frontage(route,stop.s-24+sign*cross,-sign*side);
-    if (road !== 'freeway' && road !== 'trail') {
-      const marker = route.geo.outbound(stop.s);
-      const z = stop.code===44 ? streetSeam(route,marker+cross)-marker : cross;
-      crossing(b,z,side,stop.code===44);
-    }
   }
   lots.finish();
   b.finish();

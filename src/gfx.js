@@ -16,16 +16,16 @@ export const ease = t => t * t * (3 - 2 * t);
 
 // Keep straight spans batched, but follow the one-meter tie positions
 // on bends. Sample both halves so an S-curve cannot cancel its own turn.
-export function trackStrip(batch, start, end, x, y, w, h, color) {
+export function trackStrip(batch, start, end, x, y, w, h, color, at = point) {
   const mid = (start + end) / 2, heading = yaw(mid);
   const turn = Math.abs(Math.sin(yaw(start) - heading)) + Math.abs(Math.sin(yaw(end) - heading));
   const rise = Math.abs(height(start) + height(end) - 2 * height(mid));
-  const steps = turn > .03 || rise > .025 ? 4 : turn > .004 || rise > .008 ? 2 : 1;
+  const steps = at !== point || turn > .03 || rise > .025 ? 4 : turn > .004 || rise > .008 ? 2 : 1;
   const count = w < .2 && steps > 1 ? steps * 2 : steps;
   const overlap = .002 + Math.min(.34, turn * w * .31 / count);
   for (let i = 0; i < count; i++) {
     const a = mix(start, end, i / count), b = mix(start, end, (i + 1) / count);
-    batch.beam(point(a - overlap, x, y), point(b + overlap, x, y), w, h, color);
+    batch.beam(at(a - overlap, x, y), at(b + overlap, x, y), w, h, color);
   }
 }
 

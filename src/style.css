@@ -48,7 +48,7 @@ svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; st
   .link:hover { color:var(--mint); }
 }
 
-/* Visible while the rest of the self-contained page is still arriving. */
+/* The selector shows this on Start, then the game keeps it until the first frame. */
 #loading {
   position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center;
   --logo:min(86vw,61vh,444px);
@@ -77,6 +77,19 @@ svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; st
 }
 
 /* Route selection */
+.preview { container-type:size; overflow:hidden; }
+/* The four destination signs share a sheet: columns select line, rows select direction. */
+.preview::before {
+  content:""; position:absolute; left:71.45%; top:50%; transform:translate(-71.45%,-50%);
+  width:max(100cqw,169.02cqh); aspect-ratio:1440/852;
+  background:url(menu-wide.webp) var(--line-x,0%) var(--direction-y,0%)/200% 200%;
+}
+@media(max-aspect-ratio:1/1) {
+  .preview::before { background-image:url(menu-phone.webp); width:max(100cqw,120.38cqh); aspect-ratio:390/324; }
+  @container (min-aspect-ratio: 19/10) {
+    .preview::before { background-image:url(menu-tablet.webp); width:max(100cqw,284.31cqh); aspect-ratio:779/274; }
+  }
+}
 #home {
   display:flex; align-items:flex-start; padding:var(--top) 0 var(--bottom) max(6vw,var(--left));
   overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;

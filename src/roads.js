@@ -14,6 +14,12 @@ export const BLOCK_Y = STREET_Y - .31;
 export const BANK_Y = BLOCK_Y + .14;
 export const MID = OTHER / 2, INNER = 7.5 - MID;
 export const GUIDEWAY = { width: 11.65, railInset: .16 };
+
+export function opposingPoint(route,s,h) {
+  const { ground, gap } = route.geo.track;
+  return ground(s,OTHER-gap(s)/2,h);
+}
+
 const i90 = { number:90, lanes:4, offset:0, slope:0, stretch:1, median:INNER, edge:INNER+4*LANE+2.2, split:true };
 // Signed offsets face north from the median. The trail extends beyond
 // the highway shoulder on the independent westbound deck.
@@ -21,6 +27,7 @@ export const EAST_CHANNEL = {
   water:-8.65, soffit:-1.95, spans:[[-i90.edge,GUIDEWAY.width/2],[i90.median,i90.edge+2.97]]
 };
 export const RAINIER_AVE = 5255;
+export const RIZAL = 5160;
 // South garage, 112th Ave SE and north garage, in outbound platform meters.
 export const SOUTH_BELLEVUE = { center:6595, entries:[[31,-42],[39.25,-8],[29,54]], end:6700 };
 export const SPRING = { start:7856, end:8140 };
@@ -41,10 +48,8 @@ export function crossingHeight(x) {
   return CROSSING_Y + (STREET_Y-CROSSING_Y)*Math.min(1, ramp/(MID+INNER-CROSSING_EDGE));
 }
 
-export function downtownFreeway(route) {
-  // Different stop buffers on the two tracks shift the playable bend.
-  return route.geo.track.point(route.geo.outbound(route.reverse ? 5094 : 5076), MID);
-}
+export const freewayCrossing = route => route.reverse ? 5116 : 5106;
+export const downtownFreeway = route => route.geo.track.ground(route.geo.outbound(freewayCrossing(route)),MID);
 
 export const stadiumAvenues = [[-685,1260],[-424,1156]];
 export function stadiumOrigin(route) {
@@ -332,6 +337,12 @@ export const stationCrossings = {
   BelRed: [56, '132nd Ave NE'],
   'Downtown Redmond': [0, '166th Ave NE']
 };
+
+export function stationCrossingAt(route,stop) {
+  const [offset] = stationCrossings[stop.name];
+  return 2*Math.round((stop.s-24+(route.reverse ? -offset : offset))/2);
+}
+
 export function intersections(route) {
   const roads = [], streets = streetsFor(route.line);
   // Never move a gameplay conflict to make room for a street.
@@ -344,12 +355,11 @@ export function intersections(route) {
   for (const stop of route.stops) {
     const crossing = stationCrossings[stop.name];
     if (!crossing) continue;
-    const [offset, name] = crossing;
-    const s = 2 * Math.round((stop.s - 24 + (route.reverse ? -offset : offset)) / 2);
-    roads.push({ s, under: stop.level === 'Elevated', name, wide:stop.code===43 || stop.code===44 });
+    const [,name] = crossing, s = stationCrossingAt(route,stop);
+    roads.push({ s, under: stop.level === 'Elevated', name, station:true, wide:stop.code===43 || stop.code===44 });
   }
   if (route.line===1) roads.push({s:2*Math.round(platformAt(route,10694)/2),under:true,name:'S 320th St'});
-  const special = route.line === 1 ? [[5184]] : [[5036],[5074]];
+  const special = route.line === 1 ? [[5184]] : [[freewayCrossing(route)]];
   for (const [anchor,name,other,street = anchor] of [...special,...streets]) {
     if (street === null || name && roads.some(j => j.name === name)) continue;
     const at = name ? platformAt(route,street) : route.geo.outbound(anchor);
@@ -364,7 +374,7 @@ export function intersections(route) {
       Math.max(Math.abs(route.height(s - 6)), Math.abs(route.height(s + 6))) > .001) continue;
     const crossing = { s, under, name, other };
     if (name === 'S 116th St') crossing.shortSide = route.reverse ? -1 : 1;
-    if (route.line === 2 && anchor === 5074) {
+    if (route.line === 2 && !name) {
       // The return alignment bends farther south. Fit the freeway between
       // the piers, running north-south instead of fanning out with the bend.
       crossing.freeway = downtownFreeway(route);
@@ -439,7 +449,7 @@ function bank(route, s, side, overpasses) {
 // Adjacent triangles use exactly the same cross-section, even where a curve
 // or chunk ends. Paint is part of the surface, not a second plane above it.
 export function roadSurface(root, route, start, end, junctions, landQuads, overpasses = [], links = []) {
-  const ground = route.geo.track.point;
+  const { ground } = route.geo.track;
   const vertices = [], colors = [], streams = [];
   // On steep approaches the terrain must also clear the straight
   // eight-meter chord of the track bed, not just the elevation curve.

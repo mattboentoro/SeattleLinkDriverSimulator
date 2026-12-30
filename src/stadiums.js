@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { PI, Parts, faces, group, panel, random, texture } from './gfx.js';
 import { landmarks, stadiumDistrict } from './geography.js';
-import { STREET_Y, downtownFreeway, stadiumOrigin } from './roads.js';
+import { STREET_Y, downtownFreeway, stadiumAvenues, stadiumOrigin } from './roads.js';
 import { Buildings, tree } from './scenery.js';
 import { depotBus } from './vehicles.js';
+import { sounder } from './sounder.js';
 import { asphalt, bridge, glazing } from './surfaces.js';
 import { asphalt as roadColor } from './pavement.js';
 
@@ -351,16 +352,17 @@ function yard(root) {
     b.box(30, 27.4, k * 67, 12, .8, 16, 0xe1dbc3);
   }
   b.transform = null;
-  const rail = stadiumDistrict.railway;
+  const rail = stadiumDistrict.railway, spacing = 9.2;
   for (let i = 1; i < rail.length; i++) {
     const [x, z] = rail[i - 1], [u, v] = rail[i];
     b.beam([x, .35, z], [u, .35, v], 58, .6, 0x73695e);
     for (let track = -2; track <= 2; track++) {
-      const dx = 9.2 * track;
+      const dx = spacing * track;
       b.beam([x + dx, .78, z], [u + dx, .78, v], 6.3, .34, 0x47403b);
       for (const k of [-1.58, 1.58]) b.beam([x + dx + k, 1, z], [u + dx + k, 1, v], .63, .36, 0xc8c7bd);
     }
   }
+  sounder(root,rail,-spacing);
   // South Royal Brougham Way separates the event center and the ballpark.
   const road = b.layer(bridge);
   for (const [x,y,u,h] of [[-1135,.21,-995,.21],[-995,.21,-888,4.45],[-888,4.45,-746,4.45]]) {
@@ -373,10 +375,6 @@ function yard(root) {
   }
   for (const [x,y] of [[-930,2.77],[-887,4.45],[-824,4.45],[-749,4.45]])
     road.box(x,y/2-1.34,844,2.24,y-.84,15.8,concrete);
-  for (let i = 0; i < 6; i++) {
-    b.box(-738, 3.52, 283 + 34 * i, 5.2, 5.4, 32, 0xbcc6ca);
-    b.box(-735.25, 4, 283 + 34 * i, .32, 1.9, 31, navy);
-  }
   // Coach yard immediately south of the open roof.
   for (let i = 0; i < 4; i++) {
     const x = -837 - i * 8;
@@ -509,6 +507,16 @@ function districtBlock(b, rng, x, z, w, d, n, type) {
   b.box(x, h + .4, z, w - 1.35, .25, d - 1.4, shed ? 0xb7c2c4 : 0x8e9796);
 }
 
+// The ramp and the gap in the west sidewalk must share the same curb.
+// x, north and south are district coordinates; height and width are playable.
+export function fourthExit(route) {
+  const { scale } = stadiumOrigin(route), close = route.line === 1;
+  const z = stadiumDistrict.ramps[0].at(-1)[1], half = close ? 4.48 : 3.25;
+  const x = close ? stadiumAvenues[0][0] - 5.95/scale : -686 - 10.5;
+  const y = STREET_Y + (close ? .06 : .065 + .16*scale);
+  return { x, y, z, half, north:z-half/scale, south:z+half/scale };
+}
+
 // The same street-side blocks seen from East Link, in geographic meters
 // instead of the larger playable 1 Line platform scale.
 function stadiumFrontage(root, b, lots, route, rng) {
@@ -521,22 +529,21 @@ function stadiumFrontage(root, b, lots, route, rng) {
   districtBlock(b, rng, -647, 1165, 19, 24, 1);
   districtBlock(b, rng, -488, 1041, 44, 30, 2);
   districtBlock(b, rng, -509, 1161, 28, 28, 2);
-  // The southbound aerial approach crosses the east end of the office
-  // parcel. Set its wall back from the cross street in that direction.
-  districtBlock(b, rng, route.reverse ? -625 : -638, 818, route.reverse ? 81 : 55, 21, 3, 'office');
+  // Keep the east wall clear of the flyover pier beside Royal Brougham.
+  districtBlock(b, rng, route.reverse ? -632 : -638, 818, route.reverse ? 67 : 55, 21, 3, 'office');
   if (!route.reverse) {
     garage(b, -650, 486, 26, 74, 7, 3, 0xb8bcb9);
     districtBlock(b, rng, -645, 556, 43, 28, 4, 'office');
     districtBlock(b, rng, -497, 883, 52, 16, 1, 'glass');
-    districtBlock(b, rng, -408, 1076, 52, 46, 2, 'shed');
+    districtBlock(b, rng, -441, 1076, 42, 46, 2, 'shed');
     districtBlock(b, rng, -484, 766, 44, 65, 2, 'shed');
-    districtBlock(b, rng, -411, 756, 42, 95, 2, 'shed');
+    districtBlock(b, rng, -439, 756, 32, 95, 2, 'shed');
   }
   metroGarage(b, -495, route.reverse ? 982 : 946, 52, 77, 3.45, stadiumDistrict.metroBridge[1][1], -550);
   b.box(-647, -.46, 748, 41, 1, 111, 0x777d7c);
   for (const z of [725, 748, 770, 793]) {
     for (const x of [-656, -635, -614]) {
-      if (route.reverse && x === -614 && z < 770) continue;
+      if (route.reverse && (x === -614 || (x === -635 && z < 793))) continue;
       if (!route.reverse && ((x === -614 && z > 725) || (x === -635 && z === 770))) continue;
       lots.lot(x, .06, z, 0, rng);
     }
@@ -544,11 +551,16 @@ function stadiumFrontage(root, b, lots, route, rng) {
   b.box(-619, -.4, 1032, 99, .92, 335, 0x848481);
   b.box(-497, -.4, 1114, 61, .92, 170, 0x828786);
   const roadway = b.layer(asphalt);
+  const { north, south } = fourthExit(route);
   roadway.box(-686, .02, 979.5, 21, .28, 1911, roadColor);
-  b.box(-686, .22, 979.5, .54, .13, 1911, 0xe0b355);
+  b.box(-674.5, .23, 979.5, 1.9, .42, 1911, concrete);
+  for (const [a,c] of [[24,north],[south,1935]]) {
+    b.box(-686, .22, (a+c)/2, .54, .13, c-a, 0xe0b355);
+    b.box(-697.45, .23, (a+c)/2, 1.9, .42, c-a, concrete);
+  }
   for (const k of [-1, 1]) {
-    b.box(-686 + k * 11.5, .23, 979.5, 1.9, .42, 1911, concrete);
-    for (let z = 24; z < 1935; z += 24) b.box(-686 + k * 5.2, .22, z, .39, .12, 8, white);
+    for (let z = 24; z < 1935; z += 24)
+      if (z+4<north || z-4>south) b.box(-686 + k * 5.2, .22, z, .39, .12, 8, white);
   }
   const east = roadX - 53;
   roadway.box((-686 + east) / 2, .31, 845, east + 686, .34, 16, roadColor);
@@ -583,7 +595,7 @@ function stadiumFrontage(root, b, lots, route, rng) {
     if (Math.abs(z - 845) < 23 || Math.abs(z - 1080) < 17) continue;
     tree(b, -670, 0, z, 7 + rng() * 5, rng() * .58);
     b.box(-669, 1, z, 2.49, 2.2, 15.7, 0x4a663f);
-    if (z % 32 === 4) {
+    if (z % 32 === 4 && (z<north || z>south)) {
       b.cyl(-699, 4.1, z, .21, 8.4, steel);
       b.box(-697, 8.4, z, 4.25, .37, .75, white);
     }

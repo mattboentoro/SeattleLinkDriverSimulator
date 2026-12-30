@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { PI, groundPoint, group, keep, panel, random, texture, yaw } from './gfx.js';
 import { I5_SOUTH, INNER, MID, RAMP_TAPER, STAR_LAKE_EXIT, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
-  frontage, northRamps, riverAt, roadCenter, trail520, trailHeight } from './roads.js';
+  crossingHeight, freewayCrossing, frontage, northRamps, riverAt, roadCenter, trail520, trailHeight } from './roads.js';
 import { highwayFont, highwayGuides, routeShield } from './road-guides.js';
 import { roadSignal } from './road-signal.js';
 import { terrainAt } from './routes.js';
@@ -661,7 +661,7 @@ export function localFeatures(b, route, start, end, guides, crossings) {
     if (s >= start && s < end) gantry(b,position,headingY,span,signs);
   const north = platformAt(route,2116);
   if (north >= start && north < end) overInterstate(b,route,north,'N 92nd St',true);
-  for (const {s,name,other,frontage:turnout,shortSide,through,wide} of crossings) {
+  for (const {s,name,other,frontage:turnout,shortSide,through,wide,station,under} of crossings) {
     if (!name || s < start || s >= end) continue;
     const drop = freewayDrop(route,s);
     if (drop > 6) overInterstate(b,route,s,name,through,wide);
@@ -688,6 +688,14 @@ export function localFeatures(b, route, start, end, guides, crossings) {
       const edge = u+k*5.04;
       const first = (k > 0) !== route.reverse;
       const label = first || !other ? name : other;
+      // roadSurface paints the approaches. Only extend the station
+      // sidewalks across the cross street, following its slope and bend.
+      if (station && kind!=='trail') for (const offset of wide ? [-6.97,6.97] : [-6.97]) {
+        const stripe = (d,x) => groundPoint(s+d,x,(under ? STREET_Y : crossingHeight(x))+.018);
+        const center = u+k*offset;
+        for (let d=2.5-half; d<half-2; d++)
+          b.beam(stripe(d,center-1.1),stripe(d,center+1.1),.5,.021,white);
+      }
       if (kind === 'trail' || kind === 'bank') {
         b.cyl(...groundPoint(mark,edge,1.77),.081,4.01,steel);
         streetBlade(b,label,...groundPoint(mark-k*.13,edge,3.41),angle);
@@ -705,7 +713,7 @@ export function localFeatures(b, route, start, end, guides, crossings) {
     if (field >= start && field < end) kentField(b,route);
   } else {
     const [x,,z] = downtownFreeway(route);
-    at(5074, () => {
+    at(freewayCrossing(route), () => {
       gantry(b,[x+6,STREET_Y+.115,z+111],0,11.57,[
         {shield:5,direction:'NORTH',lines:['Vancouver BC']},
         {exit:'164B',lines:['Edgar Martinez Dr'],turn:1}

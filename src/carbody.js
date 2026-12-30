@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { PI, ease, roundedOutline } from './gfx.js';
-import { OTHER } from './roads.js';
+import { opposingPoint } from './roads.js';
 
 export const HALF = 12.6;
 export const doorCenters = [3.55, 10.44];
@@ -10,7 +10,7 @@ export const doorCenters = [3.55, 10.44];
 // articulations and couplers stay together through curves and grades.
 export function opposingTrack(route) {
   const { track } = route.geo, end = route.stops.at(-1).s;
-  const rail = s => track.point(s, OTHER, route.height(s));
+  const rail = s => opposingPoint(route,s,route.height(s));
   const distance = new Float64Array(end + 1);
   const a = new T.Vector3(...rail(0)), b = new T.Vector3();
   for (let i = 1; i <= end; i++) {
@@ -30,7 +30,8 @@ export function opposingTrack(route) {
     b.set(...rail(at + 6)).sub(a);
     const pitch = Math.atan2(b.y, Math.hypot(b.x, b.z));
     obj.position.set(...rail(at));
-    obj.rotation.set(rear ? pitch : -pitch, track.yaw(at) + (rear ? 0 : PI), 0, 'YXZ');
+    const heading = track.gap(at-6) || track.gap(at+6) ? Math.atan2(-b.x,-b.z) : track.yaw(at);
+    obj.rotation.set(rear ? pitch : -pitch, heading + (rear ? 0 : PI), 0, 'YXZ');
   };
 }
 

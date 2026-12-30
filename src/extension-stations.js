@@ -2,7 +2,7 @@ import { DoubleSide, MeshLambertMaterial } from 'three';
 import { PI, Parts, glass, panel, print, stairs, texture, unlit } from './gfx.js';
 import { platformAt } from './geography.js';
 import { bridgeCover, stationCover, trackCoordinates } from './district-roads.js';
-import { INNER, expressway, stationCrossings } from './roads.js';
+import { INNER, expressway, stationCrossingAt } from './roads.js';
 import { parkingRow, parkedBus } from './scenery.js';
 import { parkedExpress } from './vehicles.js';
 import { asphalt, bridge, glazing, masonry, paintedSteel, railSteel, stationGlass } from './surfaces.js';
@@ -239,8 +239,9 @@ function artPanel(star) {
 
 // Both termini have two glazed entry halls under the island. Keep the
 // stair runs and lifts inside those halls, clear of the street between.
-export function downtownStation(frame,b,h,stop,name,icon) {
-  const federal = stop.name==='Federal Way Downtown', cross = stationCrossings[stop.name][0];
+export function downtownStation(frame,b,h,route,stop,name,icon) {
+  const federal = stop.name==='Federal Way Downtown';
+  const cross = (stationCrossingAt(route,stop)-(stop.s-24))*(route.reverse ? -1 : 1);
   const roof = new Parts(stationCover(frame),paintedSteel,true);
   const white = 0xecece5, charcoal = 0x324350, timber = 0xb57646;
   const soffit = h-1.94, floor = h+.523;

@@ -160,7 +160,7 @@ const body = 0xffffff;
 
 // Horizontal profiles describe the bumpers, shoulder line, raked pillars
 // and roof. The front is -Z, matching the tangent used by road traffic.
-function shell(rows, steps = 4) {
+export function shell(rows, steps = 4) {
   const points = [], indices = [];
   const count = 4*(steps+1);
   for (const [y,w,front,rear,r] of rows) {

@@ -96,6 +96,11 @@ export class Drive {
     this.training = training;
     this.origin = this.next = origin;
     this.opposingStops = opposingTimetable(route);
+    // The route owns the physical crossings. Only this run's red signals
+    // and obstacles vary, including when replaying the same route.
+    this.legs = route.legs.map(leg =>
+      (leg.hazard === 'work' || leg.hazard === 'traffic') && Math.random() >= .5 ?
+        { ...leg, hazard: undefined } : leg);
     this.results = route.stops.map((_, i) => i < origin ? 'before' : 'next');
     this.state = 'driving';
     this.derailed = false;
@@ -176,7 +181,7 @@ export class Drive {
   get stop() { return this.route.stops[this.next]; }
   get lastStop() { return this.next === this.route.stops.length - 1; }
   get won() { return !this.training && this.state === 'finished' && this.results[this.next] === 'served'; }
-  get leg() { return this.next > this.origin ? this.route.legs[this.next - 1] : null; }
+  get leg() { return this.next > this.origin ? this.legs[this.next - 1] : null; }
   get distance() { return this.stop.s - this.s; }
   get aligned() { return Math.abs(this.distance) <= ZONE; }
   get stopped() { return this.v === 0; }

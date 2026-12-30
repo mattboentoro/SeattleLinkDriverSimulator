@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt, trackStep } from '../src/routes.js';
 import { Drive, MPH, OBSTACLE_BUFFER, SIGNAL_HOLD } from '../src/drive.js';
-import { airportAt, basemap, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
-import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
+import { airportAt, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
+import stationBlocks from '../src/station-blocks.json' with { type: 'json' };
+import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, opposingPoint, RIM, riverBanks,
   northRamps, roadCenter, roadSurface, STAR_LAKE_EXIT, STREET_Y, trail520 } from '../src/roads.js';
 import { Parts, dispose, setTrack, trackStrip } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
@@ -43,7 +44,7 @@ const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol H
 // Record painted labels, but raycast the real sign and support geometry.
 function signCanvas(t) {
   const gradient = () => ({ addColorStop(){} });
-  const ctx = { fillRect(){}, strokeRect(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){}, setLineDash(){},
+  const ctx = { fillRect(){}, clearRect(){}, strokeRect(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){}, setLineDash(){},
     moveTo(){}, lineTo(){}, arc(){}, closePath(){}, fill(){}, clip(){}, translate(){}, scale(){}, rotate(){}, save(){}, restore(){},
     measureText: () => ({ width: 120 }), createLinearGradient: gradient, createRadialGradient: gradient };
   globalThis.document = { createElement() {
@@ -148,6 +149,64 @@ test('both Stadium tracks connect to the East Link flyover outside the Chinatown
   }
 });
 
+test('both lines share a straight Chinatown approach with the same two diverging tracks', () => {
+  for (const reverse of [false,true]) {
+    const one = makeRoute(1,reverse), two = makeRoute(2,reverse);
+    const toe = one.junction.switchAt, merge = two.junction.switchAt, dir = reverse ? -1 : 1;
+    const a = one.geo.track, b = two.geo.track;
+    const start = new Vector3(...a.point(toe,MID)), other = new Vector3(...b.point(merge,MID));
+    const across = new Vector3(Math.cos(a.yaw(toe)),0,-Math.sin(a.yaw(toe)));
+    for (let d=-20; d<=38; d++) {
+      const s = toe+dir*d, t = merge+dir*d;
+      const middle = new Vector3(...a.point(s,MID)).sub(start);
+      assert.ok(Math.abs(middle.dot(across))<.001,'Stadium tracks should run straight through the points');
+      const left = new Vector3(...opposingPoint(two,t,0)).sub(other);
+      const right = new Vector3(...b.point(t)).sub(other);
+      assert.ok(left.lerp(right,.5).distanceTo(middle)<.001,'The two decks should straddle the same alignment');
+      if (d<=0) assert.ok(Math.abs(a.yaw(s)-b.yaw(t))<.001);
+    }
+  }
+});
+
+test('the Redmond flyovers straddle two Stadium leads and rejoin on both sides of the bend', async t => {
+  signCanvas(t);
+  const { World } = await import('../src/world.js');
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), root = new Group(), dir = reverse ? -1 : 1;
+    const d = new Drive(route,route.legs.indexOf(route.junction));
+    setTrack(route);
+    const world = new World(root,route,new Texture(),{});
+    d.s = route.junction.signal;
+    world.stream(d,0);
+    junction(root,route,buildStadiumDistrict(root,route));
+    root.updateMatrixWorld(true);
+    const place = opposingTrack(route), train = new Group();
+    const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,10);
+    const { point } = route.geo.track;
+    for (const distance of [-8, 16, 38, 64, 96, 120, 174]) {
+      const s = route.junction.switchAt + dir*distance, y = route.height(s);
+      place(train,s,0,false);
+      const cab = new Vector3(...point(s,0,y)), span = cab.distanceTo(train.position);
+      if (distance===-8 || distance===174) assert.ok(Math.abs(span+OTHER)<.01);
+      if (distance===38 || distance===64) assert.ok(span>12,'Flyovers should separate around the 1 Line');
+      for (const side of [-1,1]) {
+        ray.ray.origin.copy(train.localToWorld(new Vector3(side*.72,0,0)));
+        ray.ray.origin.y = y+.2;
+        assert.ok(Math.abs(ray.intersectObject(root)[0]?.point.y-y)<.04,`Missing running rail at ${s}`);
+      }
+      if (distance!==38) continue;
+      ray.ray.origin.set(...point(s,-span/2,y+.2));
+      assert.ok(ray.intersectObject(root)[0].point.y<0,'A shared slab still spans the gap');
+      for (const side of [-1,1]) for (const rail of [-.72,.72]) {
+        ray.ray.origin.set(...point(s,-span/2+side*3.45+rail,y+.2));
+        const [hit] = ray.intersectObject(root);
+        assert.ok(hit && Math.abs(hit.point.y+.035)<.02,'Missing or obstructed Stadium rail');
+      }
+    }
+    dispose(root);
+  }
+});
+
 test('opposing cars face back along the other rail and stay coupled through bends and grades', () => {
   const front = new Group(), rear = new Group();
   const facing = new Vector3(), along = new Vector3(), rail = new Vector3();
@@ -156,7 +215,7 @@ test('opposing cars face back along the other rail and stay coupled through bend
     for (let s = -48; s <= route.stops.at(-1).s; s += 17) {
       place(front, s, 0, false);
       place(rear, s, HALF, true);
-      rail.set(...route.geo.track.point(s, OTHER, route.height(s)));
+      rail.set(...opposingPoint(route,s,route.height(s)));
       assert.ok(front.position.distanceTo(rail) < .001);
       along.subVectors(front.position, rear.position);
       assert.ok(Math.abs(along.length() - HALF) < .05);
@@ -607,10 +666,20 @@ test('the WSDOT pickup has a crowned hood, flared fenders and an open bed below 
 
 test('the WSDOT pickup holds STOP through red, shows SLOW as it pulls away and blanks at a distance', t => {
   signCanvas(t);
+  let roll;
+  t.mock.method(Math,'random',()=>roll);
   for (const line of [1,2]) for (const reverse of [false,true]) {
     const route = makeRoute(line,reverse), root = new Group();
     setTrack(route);
-    const move = workCar(root), d = new Drive(route,route.legs.findIndex(l => l.hazard === 'work'));
+    const move = workCar(root), index = route.legs.findIndex(l => l.hazard === 'work');
+    roll = .9;
+    const clear = new Drive(route,index);
+    clear.completeStop(true);
+    clear.s = clear.leg.stopAt;
+    move(clear);
+    assert.ok(!root.children[0].visible,'Truck at a clear signal');
+    roll = .1;
+    const d = new Drive(route,index);
     function render() {
       move(d);
       root.updateMatrixWorld(true);
@@ -790,6 +859,35 @@ test('drivers see the pole on the right, the street name beside it and the light
   }
 });
 
+test('S Lander and BelRed have one set of stripes on each road approach, not a second straight overlay', t => {
+  signCanvas(t);
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.2);
+  for (const [line,station,name] of [[1,'SODO','S Lander St'],[2,'BelRed','132nd Ave NE']]) {
+    for (const reverse of [false,true]) {
+      const route = makeRoute(line,reverse), root = new Group(), b = new Parts(root);
+      const stop = route.stops.find(st=>st.name===station), crossings = intersections(route);
+      const {s} = crossings.find(j=>j.name===name);
+      setTrack(route);
+      stationSite(stationFrame(root,route,stop),route,stop);
+      const road = roadSurface(root,route,s-12,s+12,crossings);
+      localFeatures(b,route,s-12,s+12,[],crossings);
+      b.finish();
+      root.updateMatrixWorld(true);
+      for (const side of [-1,1]) for (const dir of [-1,1]) {
+        if (frontage(route,s+dir*7,side)==='trail') continue;
+        for (const d of [5.5,6.5,7.5,8.5,9.5]) {
+          ray.ray.origin.set(...route.geo.track.point(s+dir*d,roadCenter(side)+side*1.25,STREET_Y+1));
+          const [hit] = ray.intersectObject(root);
+          assert.ok(hit?.object===road,`${name}: duplicate marking at ${d}`);
+          const tint = new Color().fromBufferAttribute(road.geometry.attributes.color,hit.face.a).getHex();
+          assert.equal(tint,d>6 && d<8 ? paint : asphalt,name);
+        }
+      }
+      dispose(root);
+    }
+  }
+});
+
 test('only crossing vehicles block the tracks and all clear the rails on green', t => {
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
   const wheels = new Vector3(), matrix = new Matrix4();
@@ -943,7 +1041,7 @@ test('cross streets reach the streamed pavement across the outer terrain seam', 
 });
 
 test('OSM simplification keeps the station drive, arterial and residential side streets connected', () => {
-  const {size,tiles} = basemap.stationBlocks;
+  const {size,tiles} = stationBlocks;
   // 112th Ave SE at the station, SE 30th and SE 31st. A near miss
   // after rounding is not a join.
   const edges = new Map([['9696,1552',[]],['9677,1842',[]],['9677,1938',[]]]);
@@ -2279,6 +2377,69 @@ test('the SR 520 trail clears both streets at North Creek and meets the parkway 
       }
     }
     dispose(root);
+  }
+});
+
+test('the stadium off-ramp meets 4th Ave S at grade without a wall or curb across either road', t => {
+  signCanvas(t);
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.6);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), root = new Group();
+    setTrack(route);
+    const district = buildStadiumDistrict(root,route);
+    junction(root,route,district);
+    root.updateMatrixWorld(true);
+    const middle = district.localToWorld(new Vector3(line===1 ? -685 : -686,0,643));
+    const half = line===1 ? 5.95 : 10.5*district.scale.x;
+    const surface = (x,z) => {
+      ray.ray.origin.set(middle.x+x,1,middle.z+z);
+      return ray.intersectObject(root)[0]?.point.y;
+    };
+    const street = surface(half*.76,-8);
+    for (const lane of [-.75,-.25,.25,.75]) for (let z=-6; z<=6; z+=.25) {
+      assert.ok(Math.abs(surface(lane*half,z)-street)<.04,`Blocked 4th Ave lane, line ${line} at ${z}`);
+    }
+    for (const lane of [-1.45,1.45]) for (const offset of [-1.25,-.5,-.01,.01,.5,1]) {
+      assert.ok(Math.abs(surface(offset-half,lane)-street)<.005,'Ramp must meet the open curb flush');
+    }
+    dispose(root);
+  }
+});
+
+test('Sounder wheels sit on one King Street siding through both bends at each district scale', t => {
+  signCanvas(t);
+  for (const line of [1,2]) {
+    const route = makeRoute(line,true), district = buildStadiumDistrict(new Group(),route);
+    district.updateMatrixWorld(true);
+    const train = district.getObjectByName('Sounder');
+    const yard = district.children.filter(o=>o!==train);
+    const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.25);
+    const matrix = new Matrix4(), center = new Vector3(), size = new Vector3();
+    let wheels = 0;
+    for (const mesh of train.children) {
+      if (mesh.geometry.type!=='CylinderGeometry') continue;
+      for (let i=0; i<mesh.count; i++) {
+        mesh.getMatrixAt(i,matrix);
+        center.setFromMatrixPosition(matrix);
+        size.setFromMatrixScale(matrix);
+        if (Math.abs(center.y-size.x)>.001) continue;
+        const foot = train.localToWorld(center.setY(0));
+        ray.ray.origin.copy(foot);
+        ray.ray.origin.y += .1;
+        const [hit] = ray.intersectObjects(yard);
+        assert.ok(hit && Math.abs(hit.point.y-foot.y)<.001,`Wheel off rail at ${foot.z}`);
+        wheels++;
+      }
+    }
+    assert.equal(wheels,40,'Diesel, three coaches and cab car each need four wheelsets');
+    const eye = new Vector3(...route.geo.track.point(route.geo.outbound(5050),0,14));
+    ray.ray.origin.copy(eye);
+    ray.far = Infinity;
+    for (const z of [-60,-38,-13]) {
+      ray.ray.direction.copy(train.localToWorld(new Vector3(0,2.8,z))).sub(eye).normalize();
+      assert.ok(ray.intersectObject(district)[0]?.object.parent===train,'Sounder hidden from Link');
+    }
+    dispose(district);
   }
 });
 

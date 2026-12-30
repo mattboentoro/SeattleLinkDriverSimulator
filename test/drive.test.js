@@ -205,7 +205,31 @@ test('releasing a brake resets its force and lets passengers avoid a jolt', () =
   assert.ok(d.v > 0);
 });
 
-test('red block causes one 50-point crash then recovers, or ends the run at zero', () => {
+test('the same route can have blocked or clear work sites and crossings on different runs', t => {
+  let roll = .1;
+  t.mock.method(Math, 'random', () => roll);
+  const route = makeRoute(1);
+  for (const hazard of ['work','traffic']) {
+    const index = route.legs.findIndex(leg => leg.hazard === hazard);
+    roll = .1;
+    const blocked = new Drive(route,index);
+    roll = .9;
+    const clear = new Drive(route,index);
+    for (const d of [blocked,clear]) serve(d);
+    assert.equal(blocked.leg.hazard,hazard);
+    assert.ok(blocked.red);
+    assert.ok(!clear.leg.hazard && !clear.red);
+    assert.equal(clear.target,clear.distance);
+    clear.s = blocked.leg.obstacle - 1;
+    clear.v = 5;
+    run(clear,1);
+    assert.ok(clear.s > blocked.leg.obstacle && !clear.crashes);
+    assert.equal(route.legs[index].hazard,hazard);
+  }
+});
+
+test('red block causes one 50-point crash then recovers, or ends the run at zero', t => {
+  t.mock.method(Math, 'random', () => .1);
   for (const score of [100, 40]) {
     const d = new Drive(makeRoute(1), 1);
     serve(d);
@@ -227,13 +251,15 @@ test('red block causes one 50-point crash then recovers, or ends the run at zero
   }
 });
 
-test('only outbound trains must stop at the Chinatown switch, which clears after three continuous seconds', () => {
-  for (const line of [1, 2]) {
-    const route = makeRoute(line), index = route.stops.findIndex(st => st.code === 53);
+test('both directions must stop at the Chinatown switch for three continuous seconds even on a clear run', t => {
+  t.mock.method(Math, 'random', () => .9);
+  for (const line of [1, 2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), index = route.stops.findIndex(st => st.code === (reverse ? 54 : 53));
     const d = new Drive(route, index);
     serve(d);
     const { stopAt, signal } = d.leg;
-    assert.equal(d.stop.name, line === 1 ? 'Stadium' : 'Judkins Park');
+    assert.equal(d.stop.name, reverse ? 'International District/Chinatown' : line === 1 ? 'Stadium' : 'Judkins Park');
+    assert.ok(d.junction && signal < d.leg.switchAt && d.leg.switchAt < d.stop.s - 72);
     assert.ok(stopAt > d.s + ZONE && stopAt < signal && signal < d.stop.s);
     run(d, 5);
     assert.ok(d.red, 'Waiting at Chinatown must not count toward the switch stop');
@@ -255,13 +281,14 @@ test('only outbound trains must stop at the Chinatown switch, which clears after
     assert.equal(d.next, index + 1);
     assert.deepEqual([d.served, d.missed, d.score, d.onboard, d.crashes], [1, 0, 110, 16, 0]);
     assert.equal(d.events.filter(e => e.type === 'clear').length, 1);
-    assert.ok(!makeRoute(line, true).legs.some(l => l.hazard === 'switch'));
+    assert.equal(route.legs.filter(l=>l.hazard==='switch').length,1);
   }
 });
 
 test('entering the switch on red ends service with points left but resets training at the marker', () => {
-  for (const line of [1, 2]) for (const training of [false, true]) {
-    const r = makeRoute(line), d = new Drive(r, r.stops.findIndex(st => st.code === 53), { training });
+  for (const line of [1, 2]) for (const reverse of [false,true]) for (const training of [false, true]) {
+    const r = makeRoute(line,reverse);
+    const d = new Drive(r, r.stops.findIndex(st => st.code === (reverse ? 54 : 53)), { training });
     if (training) run(d, .1, true);
     else serve(d);
     d.s = d.leg.signal - .05;
@@ -334,7 +361,8 @@ test('speeding costs points and skipping a stop is charged once', () => {
   assert.equal(d.score, 86);
 });
 
-test('training can pass every station and recover from collisions without a score or passengers', () => {
+test('training can pass every station and recover from collisions without a score or passengers', t => {
+  t.mock.method(Math, 'random', () => .1);
   const d = new Drive(makeRoute(1), 0, { training: true });
   run(d, 1, true);
   assert.ok(d.s > 0);

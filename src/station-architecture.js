@@ -304,7 +304,7 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   const sides = stop.side === 1;
   const [profile,fascia,accent,ends] = platforms[stop.name];
   const freeway = stop.name === 'Judkins Park' || stop.name === 'Mercer Island';
-  if (profile==='terminal') downtownStation(frame,b,h,stop,name,icon);
+  if (profile==='terminal') downtownStation(frame,b,h,route,stop,name,icon);
   else if (profile==='pinehurst') pinehurstStation(frame,h,name,icon);
   else if (profile==='baker') mountBakerStation(frame,b,h,name,icon);
   else if (profile==='starLake') starLakePassage(frame,h);

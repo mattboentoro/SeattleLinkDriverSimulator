@@ -1,25 +1,10 @@
-import { View, CAMERAS } from './view.js';
 import { Drive, JOLT_LEVEL, SIGNAL_HOLD, clamp, feet } from './drive.js';
 import { makeRoute, lines, terrainAt } from './routes.js';
 import { RailMap } from './map.js';
 import { basemap, landmarks } from './geography.js';
-import { highwayFont } from './road-guides.js';
 import { Sound } from './audio.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import rainierUrl from './rainier.svg';
-import aerialUrl from './seattle-metro.webp';
-import skyUrl from './noon.hdr';
-import detailUrl from './surface-detail.webp';
-import groundUrl from './ground-cover.webp';
-import canopiesUrl from './canopies.webp';
-import plateUrl from './washington.webp';
-import trackUrl from './track-materials.webp';
-import busUrl from './metro-bus.svg';
-import carUrl from './car-trim.svg';
-import linkUrl from './link-logo.svg';
-import agencyUrl from './sound-transit-logo.svg';
-import noseUrl from './sound-transit-vertical.svg';
 
+const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
 const text = (node, value) => {
@@ -40,7 +25,11 @@ function selectRoute(line, reverse = route.reverse) {
   origin = serviceOrigin = 0;
   trainingOrigin.replaceChildren(...route.stops.slice(0, -1).map((stop, i) => new Option(stop.name, i)));
   refreshLines();
-  view.menu(route);
+  if (view) view.menu(route);
+  else {
+    canvas.style.setProperty('--line-x', line===1 ? '0%' : '100%');
+    canvas.style.setProperty('--direction-y', reverse ? '100%' : '0%');
+  }
 }
 
 function refreshLines() {
@@ -229,6 +218,15 @@ function hideEdgeControls() {
 }
 
 function start() {
+  if (!view) {
+    if (!el('loading').hidden) return;
+    const options = new URLSearchParams({ line:route.line, reverse:+route.reverse, origin,
+      training:+el('training').checked, muted:+!sound.enabled });
+    el('home').hidden = true;
+    el('loading').hidden = false;
+    location.assign(`Link-Driver.html#${options}`);
+    return;
+  }
   cancelAnimationFrame(animation);
   sound.unlock();
   panel.close();
@@ -478,7 +476,7 @@ function wireControls() {
     if (!e.target.closest('#views,#view-button')) closeViews();
   });
   window.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
+    if (!el('loading').hidden || e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
     if (e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {
       if (panel.open) dismiss();
       else showPage('map');
@@ -549,20 +547,44 @@ function wireControls() {
   }
 }
 
-function notice(message) {
+export function notice(message) {
   el('notice').hidden = false;
   text(el('notice'), message);
 }
-function initialize(assets) {
+export function initializeMenu(loadDetails) {
+  map = new RailMap(el('route-map'), selectStop, {loadDetails});
+  selectRoute(1);
+  wireControls();
+  window.addEventListener('pageshow', event => {
+    // Back can restore form controls without restoring the page or firing change.
+    if (!event.persisted && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
+    el('training').checked = false;
+    refreshMode();
+    el('loading').hidden = true;
+    el('home').hidden = false;
+  });
+}
+
+export function initialize(View, assets) {
   // Don't leave a live, unmonitored WebGL context waiting for image decoding.
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) {
     notice('Link Simulator requires WebGL 2. Open this file in a current browser with hardware acceleration enabled.');
     return;
   }
+  const options = new URLSearchParams(location.hash.slice(1));
+  const line = Number(options.get('line')), first = Number(options.get('origin'));
+  const launch = (line===1 || line===2) && Number.isInteger(first) && first>=0 && first<lines[line].stops.length-1;
+  if (launch) {
+    el('training').checked = options.get('training')==='1';
+    sound.enabled = options.get('muted')!=='1';
+    audioUI();
+    selectRoute(line,options.get('reverse')==='1');
+  }
   view = new View(canvas, gl, assets);
-  map = new RailMap(el('route-map'), selectStop, assets.aerial);
-  el('download-data').href = URL.createObjectURL(new Blob([JSON.stringify({ ...basemap, landmarks })], { type: 'application/json' }));
+  map = new RailMap(el('route-map'), selectStop, assets);
+  const data = { ...basemap, stationBlocks:assets.stationBlocks, landmarks };
+  el('download-data').href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   new ResizeObserver(() => {
     if (gl.isContextLost()) return;
     view.resize();
@@ -584,38 +606,12 @@ function initialize(assets) {
     } else view.menu(route);
     el('notice').hidden = true;
   });
-  selectRoute(1);
+  if (!launch) selectRoute(1);
   wireControls();
-  el('home').hidden = false;
+  if (launch) {
+    origin = first;
+    if (!el('training').checked) serviceOrigin = first;
+    refreshLines();
+    start();
+  } else el('home').hidden = false;
 }
-
-async function image(url) {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  return img;
-}
-
-// A canvas texture will not repaint itself when a webfont finishes loading.
-async function loadFont(font) {
-  const faces = await document.fonts.load(font);
-  if (!faces.length) throw new Error(`Missing embedded font: ${font}.`);
-}
-
-async function loadGame() {
-  text(el('loading-status'), 'Preparing trains and scenery…');
-  const [rainier, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track] = await Promise.all([
-    image(rainierUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
-    image(plateUrl), image(busUrl), image(carUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl)
-  ]);
-  if (document.readyState !== 'complete') {
-    await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
-  }
-  // Rotating the screen during the download can invalidate the active font faces.
-  await Promise.all([loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
-  initialize({ rainier, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, marks: { link, agency, nose } });
-}
-
-loadGame()
-  .catch(error => notice(`Could not start Link Simulator. ${error.message || 'Game assets failed to load.'} Reload the page to try again.`))
-  .finally(() => { el('loading').hidden = true; });

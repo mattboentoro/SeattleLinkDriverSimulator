@@ -7,6 +7,65 @@ const url = pathToFileURL(resolve(process.argv[2] || 'dist/Link-Driver.html')).h
 const browser = await chromium.launch({ channel: 'chrome' });
 const errors = [];
 
+// Hold one decoded image past the page load event, even on a warm cache.
+async function delayGameImage(page) {
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      HTMLImageElement.prototype.decode = decode;
+      await decode.call(this);
+      await new Promise(resolve => { window.releaseImage = resolve; });
+    };
+  });
+}
+
+async function launchFromMenu() {
+  const page = await browser.newPage({viewport:{width:779,height:813}});
+  const menu = pathToFileURL(resolve('dist/site/index.html')).href;
+  const requests = [];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',request=>{
+    if (request.url().startsWith('file:')) requests.push(new URL(request.url()).pathname.split('/').at(-1));
+    if (/^https?:/.test(request.url())) errors.push(request.url());
+  });
+  await page.goto(menu);
+  assert.ok(await page.isVisible('#home') && await page.isHidden('#loading'));
+  assert.deepEqual(requests,['index.html','menu-tablet.webp']);
+  await page.click('[data-line="2"]');
+  await page.click('[data-terminal="other"]');
+  await page.click('#training');
+  await page.click('[data-audio]');
+  await page.click('#map-button');
+  await page.locator('#stop-list button').filter({hasText:'Judkins Park'}).click();
+  await page.waitForFunction(()=>window.stationBlocks?.tiles.length>0);
+  await page.click('#map-done');
+  assert.equal(await page.locator('#training-origin option:checked').textContent(),'Judkins Park');
+  assert.ok(!requests.includes('Link-Driver.html'));
+  await delayGameImage(page);
+  await page.click('#start');
+  await page.waitForFunction(()=>!!window.releaseImage);
+  assert.ok(await page.isVisible('#loading') && await page.isHidden('#home'));
+  await page.evaluate(()=>window.releaseImage());
+  await page.waitForSelector('#hud:visible, #notice:visible');
+  assert.ok(await page.isVisible('#hud'),await page.textContent('#notice'));
+  assert.equal(await page.textContent('#station'),'Judkins Park');
+  assert.equal(await page.textContent('#run-line'),'2');
+  assert.ok(await page.isVisible('#training-badge') && await page.isHidden('#loading'));
+  assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable audio');
+  await page.click('#stations');
+  assert.equal(await page.textContent('#direction'),'To Lynnwood City Center');
+  await page.goBack();
+  await page.waitForSelector('#home:visible');
+  assert.equal(page.url(),menu);
+  assert.ok(!await page.isChecked('#training') && await page.isHidden('#training-origin'));
+  assert.equal(await page.textContent('#start span'),'Start driving');
+  assert.equal(await page.textContent('#terminal-label'),'Start from');
+  await page.click('#training');
+  assert.ok(await page.isVisible('#training-origin'));
+  assert.equal(await page.textContent('#start span'),'Start training');
+  await page.close();
+}
+
 async function play(mobile) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 768 };
   const page = await browser.newPage({ viewport, hasTouch: mobile, isMobile: mobile });
@@ -21,15 +80,7 @@ async function play(mobile) {
     if (!process.env.CAPTURE) return;
     await page.screenshot({ path: resolve('dist', `${mobile ? 'mobile' : 'wide'}-${file}.png`) });
   };
-  // Hold one decoded image past the page load event, even on a warm cache.
-  await page.addInitScript(() => {
-    const decode = HTMLImageElement.prototype.decode;
-    HTMLImageElement.prototype.decode = async function () {
-      HTMLImageElement.prototype.decode = decode;
-      await decode.call(this);
-      await new Promise(resolve => { window.releaseImage = resolve; });
-    };
-  });
+  await delayGameImage(page);
   await page.goto(url);
   await page.waitForFunction(() => !!window.releaseImage);
   assert.ok(await page.isVisible('#loading'));
@@ -326,6 +377,7 @@ async function play(mobile) {
 }
 
 try {
+  if (!process.argv[2]) await launchFromMenu();
   await play(false);
   await play(true);
   assert.deepEqual(errors.slice(0, 3), []);

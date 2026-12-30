@@ -1,22 +1,24 @@
 import { CatmullRomCurve3, Matrix4, Vector3 } from 'three';
 import { PI, Parts, ease, faces, groundPoint, group, lit, mix, panel, point, print, random, yaw } from './gfx.js';
-import { stadiumDistrict } from './geography.js';
-import { MID, OTHER, STREET_Y, downtownFreeway, expressway, freewaySeam, overFreeway, roadCenter, stadiumAvenues } from './roads.js';
-import { LANE, asphalt as roadColor, carriageway } from './pavement.js';
+import { flyoverSpread, leadLength, leadWidth, stadiumDistrict } from './geography.js';
+import { MID, OTHER, RIZAL, STREET_Y, downtownFreeway, expressway, freewaySeam, opposingPoint,
+  overFreeway, roadCenter, stadiumAvenues } from './roads.js';
+import { LANE, asphalt as roadColor, carriageway, paint } from './pavement.js';
 import { Buildings, tree } from './scenery.js';
 import { depotBus } from './vehicles.js';
-import { metroGarage } from './stadiums.js';
+import { fourthExit, metroGarage } from './stadiums.js';
 import { signalArm } from './wayside.js';
 import { asphalt, bridge, surfaceFinish } from './surfaces.js';
 import { shrub, woodland } from './vegetation.js';
 import { trackFrame } from './district-roads.js';
 
 const concrete = 0xabaeab, beam = 0x77808a, pale = 0xd0cec5, dark = 0x344858;
-const whiteRail = 0xd4d9dd, flyoverOffset = 9.21, railLevel = .136;
+const whiteRail = 0xd4d9dd, railLevel = .136;
+const flyoverOffset = leadWidth - MID;
 
 // Each ramp follows its own centerline. Offset the edges along its local
 // normal, not the active train's, especially where East Link turns away.
-function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48, tie) {
+function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48, tie, exit) {
   const root = group(parent), b = new Parts(root,bridge,true);
   const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
   const subdivisions = 4;
@@ -28,7 +30,15 @@ function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48
   };
   const edges = path.map(([x, y, z], i) => {
     // Fan out to the exact I-90 cross-section while Link turns away.
-    const scale = tie ? mix(tie.half/half,1,ease(Math.min(1,i/8))) : 1;
+    const left = path.length-1-i;
+    if (exit && left<=subdivisions) {
+      // A spline through the last flat section would dip below the curb.
+      const [u,h,v] = path.at(-1);
+      const at = mix(u,points.at(-2)[0],left/subdivisions);
+      return (offset,rise) => [at,h+rise,v-offset*exit.half/half];
+    }
+    const scale = exit && left<5*subdivisions ? mix(exit.half/half,1,ease((left-subdivisions)/(4*subdivisions))) :
+      tie ? mix(tie.half/half,1,ease(Math.min(1,i/8))) : 1;
     if (tie && !i) return (u,h) => tie.at(u*scale,h);
     const a = path[Math.max(0, i - 1)], c = path[Math.min(path.length - 1, i + 1)];
     const dx = c[0] - a[0], dz = c[2] - a[2], length = Math.hypot(dx, dz);
@@ -67,11 +77,16 @@ function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48
         if (tie?.side===-1) quad(u,v,c,a,color);
         else quad(v,u,a,c,color);
       };
-      carriageway(band,lanes,Math.floor((distance+length/2)/4)%2===1);
+      if (exit && i>=path.length-subdivisions) {
+        const stop = i===path.length-3;
+        quad(prev(half,0),prev(-half,0),p(-half,0),p(half,0),stop ? paint : roadColor);
+      } else carriageway(band,lanes,Math.floor((distance+length/2)/4)%2===1);
       distance += length;
     }
     quad(prev(half, -.44), p(half, -.44), p(-half, -.44), prev(-half, -.44), 0x797875);
     run(0, -.9, 1.66 * half, .99, 0x969692);
+    // End the barriers before the flat apron, not in a through lane.
+    if (exit && i>=path.length-subdivisions) continue;
     for (const k of [-1, 1]) {
       const u = k * half;
       // Open the inner barrier where the approach joins I-5 at grade.
@@ -101,18 +116,28 @@ function ramp(parent, points, rail, supports, freeway, half = rail ? 2.39 : 4.48
   return edges[0];
 }
 
-// Outbound markers for both tracks. The inbound portal ends at 5049;
-// leave the trailing points outside it, clear of the signal at 5078.
+// Use outbound markers for the two fixed flyovers in either direction.
 export function stadiumTurnout(route) {
-  const toe = route.reverse ? 5053 : route.legs.find(l=>l.hazard==='switch').signal+1;
-  return { toe, rise:toe+38 };
+  const toe = route.geo.outbound(route.junction.switchAt);
+  return { toe, rise:toe+leadLength };
 }
 
-export function pointBlades(b,s,x=0,dir=1,throwOffset=0) {
-  const side = x===0 ? 1 : -1;
-  const at = (d,u,h) => point(s+dir*d,x+side*(u+throwOffset),h);
+export function pointBlades(b,route,x=0,throwOffset=0) {
+  const side = (x===0 ? 1 : -1) * (route.line===1 ? 1 : -1);
+  const at = (d,u,h) => {
+    const s = route.junction.switchAt + (route.reverse ? -d : d);
+    if (x===0) return point(s,side*(u+throwOffset),h);
+    const [a,y,z] = opposingPoint(route,s,route.height(s)+h);
+    return [a+side*(u+throwOffset)*Math.cos(yaw(s)),y,z-side*(u+throwOffset)*Math.sin(yaw(s))];
+  };
   for (const u of [-.57,.57]) b.beam(at(0,u,.017),at(5,u+.13,.017),.09,.079,0xcbd6da);
   b.beam(at(1,-.91,-.028),at(1,.91,-.028),.093,.077,0xf6bf38);
+}
+
+function opposingPoints(b,route) {
+  pointBlades(b,route,OTHER,-.15);
+  const s = route.junction.switchAt + (route.reverse ? -1 : 1);
+  b.box(...point(s,OTHER-1.78,.087),.57,.38,1.05,0xe1a22b,0,yaw(s));
 }
 
 // Keep the running rails continuous. The 2 Line view tapers its diverging
@@ -120,26 +145,34 @@ export function pointBlades(b,s,x=0,dir=1,throwOffset=0) {
 function turnout(b, points, flyover) {
   const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
   const n = Math.ceil(curve.getLength()), path = curve.getSpacedPoints(n);
+  const scale = i => flyover ? 1 : mix(.31, 1, ease(Math.min(1, (n - i) / 36)));
   const at = (i, x, h) => {
     // Both rails end on the ramp's first cross section, not the slightly
     // different normal of the last chord of the diverging track.
     if (i===n && flyover) return flyover(x,h+railLevel);
     const a = path[Math.max(0, i - 1)], c = path[Math.min(n, i + 1)], p = path[i];
     const angle = Math.atan2(c.x - a.x, c.z - a.z);
-    const scale = flyover ? 1 : mix(.31, 1, ease(Math.min(1, (n - i) / 36)));
-    return [p.x + scale * x * Math.cos(angle), p.y + h * scale, p.z - scale * x * Math.sin(angle)];
+    const size = scale(i);
+    return [p.x + size * x * Math.cos(angle), p.y + h * size, p.z - size * x * Math.sin(angle)];
   };
   for (let i = 1; i <= n; i++) {
-    const rail = (x, y, w, h, color) => b.beam(at(i - 1, x, y), at(i, x, y), w, h, color);
+    const k = scale(i);
+    const rail = (x, y, w, h, color) => b.beam(at(i - 1, x, y), at(i, x, y), w*k, h*k, color);
     if (i > 6) {
-      rail(0, -.27, 2.8, .11, 0x726a62);
-      b.beam(at(i, -1.15, -.156), at(i, 1.15, -.156), .25, .1, concrete);
+      rail(0, flyover ? -.27 : -.155, 2.8, .11, 0x726a62);
+      const y = flyover ? -.156 : -.097;
+      b.beam(at(i, -1.15, y), at(i, 1.15, y), .25*k, .1*k, concrete);
     }
     for (const x of [-.72, .72]) {
       rail(x, -.065, .137, .12, 0x745243);
       rail(x, .004, .09, .031, whiteRail);
     }
     rail(0, 5.55, .031, .031, dark);
+    if (!flyover && i>28 && (n-i)%23===5) {
+      b.rod(at(i,1.7,-.17),at(i,1.7,6.15),.081*k,dark);
+      b.rod(at(i,1.7,5.92),at(i,-.27,5.92),.046*k,dark);
+      b.rod(at(i,0,5.92),at(i,0,5.55),.026*k,dark);
+    }
   }
 }
 
@@ -151,14 +184,8 @@ function eastLink(parent, b, pos, route, {toe,rise}) {
     const lead = [], path = [];
     for (let i=0; i<=10; i++) {
       const t = i/10;
-      lead.push(point(at(mix(toe,rise,t)),x+flank*(flyoverOffset+MID)*ease(t)));
+      lead.push(point(at(mix(toe,rise,t)),x+flank*flyoverSpread(t*leadLength)));
       path.push(pos(mix(rise,5134,t),side*flyoverOffset,mix(deck,11.38,ease(t))));
-    }
-    // Only the outbound facing switch is animated by the signal interlock.
-    if (route.reverse || x!==0) {
-      pointBlades(b,at(toe),x,dir,-.15);
-      const s = at(toe+1);
-      b.box(...point(s,x+flank*1.68,.087),.57,.38,1.05,0xe1a22b,0,yaw(s));
     }
     const radius = side > 0 ? 37 : 30;
     for (let i = 1; i <= 12; i++) {
@@ -178,6 +205,35 @@ function eastLink(parent, b, pos, route, {toe,rise}) {
     }
     const join = ramp(parent,path,true,[6,10,22,28,33,38,41,44,47,49]);
     turnout(b,lead,join);
+  }
+}
+
+// From East Link, the Stadium tracks stay in the middle while the two
+// flyovers climb outside them. Both leads meet the scaled SODO rail yard.
+function stadiumTracks(b, route, mapped) {
+  const dir = route.reverse ? -1 : 1, at = route.geo.outbound;
+  const toe = route.junction.switchAt, a = yaw(toe);
+  const [u,v] = stadiumDistrict.royalBrougham[2];
+  const supports = route.reverse ? [5025,5041,5054,5078,5092,5135] : [5001,5022,5033,5066,5085,5126];
+  for (const side of [-1,1]) {
+    const x = side === dir ? 0 : OTHER, [px,,pz] = point(toe,x), lead = [];
+    for (let d=0; d<=leadLength; d+=2) {
+      const y = Math.min(-.055,route.height(toe+dir*d));
+      lead.push([px-dir*d*Math.sin(a),y,pz-dir*d*Math.cos(a)]);
+    }
+    lead.push(mapped([u-side*6.3,v],-.018));
+    turnout(b,lead);
+
+    // Single-track piers leave the ground tracks, Royal Brougham and
+    // both I-5 carriageways clear below the curve.
+    for (const m of supports) {
+      const s = at(m), [cx,,cz] = x===0 ? point(s) : opposingPoint(route,s,0);
+      if (overFreeway([cx,0,cz],downtownFreeway(route),2.5)) continue;
+      const h = route.height(s)-STREET_Y-2.32;
+      b.cyl(cx,STREET_Y+h/2,cz,.82,h,concrete);
+      b.box(cx,STREET_Y+.13,cz,2.41,.4,2.41,beam,0,yaw(s));
+      b.box(cx,route.height(s)-2.29,cz,3.95,.75,2.12,concrete,0,yaw(s));
+    }
   }
 }
 
@@ -311,7 +367,7 @@ function sodo(b, route, pos, cutaways) {
 }
 
 function rizalBridge(parent,route,freeway) {
-  const frame = trackFrame(parent,route,route.geo.outbound(5111));
+  const frame = trackFrame(parent,route,route.geo.outbound(RIZAL));
   const b = new Parts(frame,bridge,true), green = 0x526b5a, rail = 0x84ac99;
   const rng = random(5111);
   // Use the street's own tangent. Offsetting the rails' changing heading
@@ -394,19 +450,22 @@ function rizalBridge(parent,route,freeway) {
   b.finish();
 }
 
-function streets(b, pos, mapped) {
+function streets(b, pos, mapped, exit) {
   // Connect the grade crossing to the two arterials and the short bridge
   // over the railway. These streets do not bend with the Link tracks.
   const pavement = b.layer(asphalt);
   const lane = (p, q, width, color, height = .032) => pavement.beam(p, q, width, height, color);
   for (const [x,end] of stadiumAvenues) {
+    const fourth = x===stadiumAvenues[0][0];
     const p = (dx, z, h = .044) => mapped([x + dx, z], STREET_Y + h);
     lane(p(0, 344), p(0, end), 11.9, roadColor);
     for (const k of [-1, 1]) {
-      lane(p(k * 15.8, 344), p(k * 15.8, end), 1.8, 0xb9b5aa, .14);
-      for (const [a, z] of [[344, 829], [858, end]]) {
+      const walk = fourth && k<0 ? [[344,exit.north],[exit.south,end]] : [[344,end]];
+      for (const [a,z] of walk) lane(p(k*15.8,a),p(k*15.8,z),1.8,0xb9b5aa,.14);
+      const north = fourth ? [[344,exit.north],[exit.south,829]] : [[344,829]];
+      for (const [a, z] of [...north, [858, end]]) {
         lane(p(k * .48, a, .073), p(k * .48, z, .073), .124, 0xeeb64a);
-        for (let i = a; i < z; i += 21) lane(p(k * 7.6, i, .073), p(k * 7.6, i + 7, .073), .126, pale);
+        for (let i = a; i < z; i += 21) lane(p(k*7.6,i,.073),p(k*7.6,Math.min(i+7,z),.073),.126,pale);
       }
     }
   }
@@ -426,46 +485,57 @@ export function junction(parent, route, district) {
   const at = route.geo.outbound, sign = route.reverse ? -1 : 1;
   const pos = (s, u, h = STREET_Y) => groundPoint(at(s), MID + u * sign, h);
   const mapped = ([x, z], y) => [district.position.x + x * district.scale.x, y, district.position.z + z * district.scale.z];
+  const fourth = fourthExit(route);
+  const offRamp = (road,supports,freeway,tie) => {
+    const [x,y,z] = mapped([fourth.x,fourth.z],fourth.y);
+    const [west,high] = road.at(-4), radius = x-west-1.5;
+    // Turn through a quarter circle and ease down to the street surface.
+    road.length -= 3;
+    for (let i=0; i<=4; i++) {
+      const a = i*PI/8;
+      road.push([x-1.5-radius*Math.cos(a),mix(y,high,.58*(1-Math.sin(a))),z+radius*(1-Math.sin(a))]);
+    }
+    road.push([x,y,z]);
+    ramp(cutaways,road,false,supports,freeway,4.48,tie,fourth);
+  };
+  opposingPoints(b,route);
   if (route.line === 1) {
     sodo(b,route,pos,cutaways);
-    streets(b, pos, mapped);
+    streets(b, pos, mapped, fourth);
     for (const [i, pts] of stadiumDistrict.ramps.slice(0, 2).entries()) {
       const end = i ? district.position.y + 8.7 * district.scale.y : 0;
       const road = pts.map((p, j) => mapped(p, end + ((i ? 10.65 : 8.47) - end) * Math.min(1, (pts.length - j - 1) / 6)));
       road.unshift(mapped([245,592+i*24],STREET_Y+.11),mapped([150,611+i*24],5+i),
         mapped([32,649+i*24],10+i*2),mapped([-114,711+i*20],9+i*2));
-      ramp(cutaways,road,false,i ? [1,2,4,8,10,11] : [1,2,3,5,8,12,14]);
+      if (i) ramp(cutaways,road,false,[1,2,4,8,10,11]);
+      else offRamp(road,[1,2,3,5,8,12,14]);
     }
   } else {
-    const branch = route.legs.find(leg=>leg.hazard==='switch');
-    if (branch) {
-      const start = branch.signal+1;
-      turnout(b,[point(start),point(start+5,.18),point(start+13,1.35),point(start+22,3.69),
-        mapped([-606,501],-.08),mapped([-587,605],-.08),mapped([-555,738],-.08),mapped([-546.3,845],-.025)]);
-    }
+    stadiumTracks(b,route,mapped);
     const freeway = downtownFreeway(route);
     rizalBridge(cutaways,route,freeway);
     const lots = new Buildings(parent), rng = random(1768);
-    for (const s of route.reverse ? [5046] : [5011, 5046]) {
-      lots.lot(...pos(s, 0), yaw(at(s)), rng);
-    }
+    lots.lot(...mapped([-458,610],STREET_Y),0,rng);
     lots.finish();
     const { edge, median } = expressway(route,at(5144));
     const seam = at(freewaySeam(route,at(5144))), center = (edge+median)/2;
     const tie = side => ({side, half:(edge-median)/2, at:(u,h) => pos(seam,side*center+u,STREET_Y+h)});
     const east = tie(1), west = tie(-1);
-    const approach = [east.at(0,0),pos(5124,16.8,3.7),pos(5104,14.8,5.6),
-      pos(5084,12.8,6.1),pos(5064,13.2,6.1)];
-    if (!route.reverse) {
-      approach.push(mapped([-448, 738], 6.1), pos(5035, 32, 6.1), pos(5027, 52, 6.1));
-    }
+    // Cross I-5 on a single westbound arc, clear of both rail ramps.
+    const approach = [east.at(0,0),pos(seam-10,center,3.58),mapped([-316,route.reverse ? 1071 : 953],6.6),
+      mapped([-384,route.reverse ? 1052 : 938],7.35),mapped([-506,route.reverse ? 963 : 896],7.35),
+      mapped([-593,866],6.64)];
     const exit = stadiumDistrict.ramps[0].slice(5).map((p, i) => mapped(p, Math.max(0, 6.1 - i * .685)));
-    if (!route.reverse) exit[0] = mapped([-631,844],6.1);
-    ramp(cutaways, [...approach, ...exit], false, [1, 2, 5, approach.length + 3, approach.length + 6], freeway,4.48,east);
+    offRamp([...approach,...exit],[1,2,5,8,10,12],freeway,east);
     const [x,,z] = freeway;
     const merge = STREET_Y+.13;
-    const north = [west.at(0,0),pos(5126,-center,merge),route.reverse ? [x+23,merge,z-15] : pos(5111,-center,merge),
-      [x+18,merge,z-35],[x+15,merge,z-58],[x+9,merge,z-93]];
+    const start = west.at(0,0), north = [start];
+    const radius = start[0]-3.5-(x+13);
+    for (let i=0; i<=4; i++) {
+      const a = i*PI/8;
+      north.push([x+13+radius*(1-Math.sin(a)),merge,start[2]-radius*(1-Math.cos(a))]);
+    }
+    north.push([x+12,merge,z-55],[x+9,merge,z-93]);
     ramp(cutaways,north,false,[],freeway,6.94,west);
     for (const side of [-1,1]) {
       for (const s of [5122,5132,5141]) {

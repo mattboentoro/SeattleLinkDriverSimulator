@@ -1,15 +1,28 @@
 import { build } from 'esbuild';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { basemap, landmarks } from './src/geography.js';
 
 const output = process.argv[2] ?? 'dist';
+const { CONTEXT, PUBLIC_SITE_URL, URL: netlifyUrl } = process.env;
+// Netlify also supplies the production URL to branch and preview builds.
+const address = CONTEXT === 'production' ? PUBLIC_SITE_URL || netlifyUrl : !CONTEXT && PUBLIC_SITE_URL;
+if (CONTEXT === 'production' && !address) throw new Error('Production requires URL or PUBLIC_SITE_URL.');
+const home = address ? new URL(address) : null;
+if (home && (!['http:', 'https:'].includes(home.protocol) || home.href !== `${home.origin}/`))
+  throw new Error('The public site URL must be an HTTP(S) origin without a path, credentials, query or fragment.');
+
 const read = file => readFile(file, 'utf8');
 const base64 = async file => (await readFile(file)).toString('base64');
-const [html, css, code, logo, ui, display, highway, highwayLicense, licenses] = await Promise.all([
-  read('src/index.html'), read('src/style.css'),
-  build({ entryPoints: ['src/app.js'], bundle: true, minify: true, write: false,
+const bundle = async entry => {
+  const result = await build({ entryPoints: [entry], bundle: true, minify: true, write: false,
     loader: { '.svg': 'dataurl', '.webp': 'dataurl', '.hdr': 'dataurl' },
-    format: 'iife', target: 'es2020', legalComments: 'none' }),
+    format: 'iife', target: 'es2020', legalComments: 'none' });
+  return `<script>${result.outputFiles[0].text}</script>`;
+};
+const [html, css, code, selector, blocks, logo, ui, display, highway, highwayLicense, licenses] = await Promise.all([
+  read('src/index.html'), read('src/style.css'), bundle('src/game.js'), bundle('src/selector.js'),
+  read('src/station-blocks.json'),
   read('artwork/seattle-link-simulator.svg'),
   base64('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
   base64('node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2'),
@@ -24,16 +37,61 @@ const icon = logo.replace('viewBox="0 0 1080 1080"', 'viewBox="115 -2.5 840 840"
   .replace('fill="url(#night)"', 'fill="none"')
   .replace(/<g id="(?:destination|wordmark)".*?<\/g>/gs, '')
   .replace(/<desc .*?<\/desc>/s, '<desc id="desc">Link train, Space Needle and Mount Rainier</desc>');
-const page = html.replace('ICON_DATA', Buffer.from(icon).toString('base64'))
+const poster = 'link-driver-poster.png';
+const game = {
+  '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Seattle Link Simulator',
+  description: 'Drive Seattle Link light rail in a free 3D train simulator. Play the 1 and 2 Lines from Lynnwood to Federal Way or Redmond in your browser.',
+  genre: 'Simulation', gamePlatform: 'Web browser', playMode: 'https://schema.org/SinglePlayer',
+  browserRequirements: 'WebGL 2', inLanguage: 'en-US', isAccessibleForFree: true
+};
+if (home) {
+  game.url = home.href;
+  game.image = new URL(poster,home).href;
+  game.potentialAction = { '@type': 'PlayAction', target: home.href };
+}
+const links = home ? `<link rel="canonical" href="${game.url}">
+  <meta property="og:url" content="${game.url}">
+  <meta property="og:image" content="${game.image}">
+  <meta property="og:image:width" content="1080">
+  <meta property="og:image:height" content="1350">
+  <meta property="og:image:alt" content="A Link train with Mount Rainier and the Seattle skyline">
+  <meta name="twitter:image" content="${game.image}">` : '<meta name="robots" content="noindex">';
+const metadata = `<meta property="og:type" content="website">
+  <meta property="og:title" content="Seattle Link Simulator · Free 3D Light Rail Game">
+  <meta property="og:description" content="${game.description}">
+  <meta name="twitter:card" content="summary_large_image">
+  ${links}
+  <script type="application/ld+json">${JSON.stringify(game)}</script>`;
+const template = html.replace('ICON_DATA', Buffer.from(icon).toString('base64'))
   .replace('LOGO_DATA', Buffer.from(logo).toString('base64'))
+  .replace('GAME_DESCRIPTION',game.description)
   .replace('<!-- style -->', () =>
-    `<style>${css.replace('INTER_DATA', ui).replace('BARLOW_DATA', display).replace('HIGHWAY_DATA', highway)}</style>`)
-  .replace('<!-- bundle -->', () => `<script>${code.outputFiles[0].text}</script>`)
+    `<style>${css.replace('INTER_DATA',ui).replace('BARLOW_DATA',display).replace('HIGHWAY_DATA',highway)}</style>`)
   .replace('<!-- licenses -->', () => `<!--\n${licenses.join('\n\n').replaceAll('-->', '-- >')}\n-->`);
+const page = template.replace('<!-- scene -->','<canvas id="scene" aria-label="3D light rail simulation"></canvas>')
+  .replace('id="loading" role="status" hidden','id="loading" role="status"')
+  .replace('id="home"','id="home" hidden')
+  .replace('<!-- bundle -->', () => code);
+const index = template.replace('<!-- metadata -->', () => metadata)
+  .replace('<!-- scene -->','<div id="scene" class="preview" role="img" aria-label="Link train on the Seattle waterfront"></div>')
+  .replace('id="download-data"', 'id="download-data" href="Link-Driver-map.json"')
+  .replace('<!-- download -->','<p class="fine"><a href="Link-Driver.html" download="Link-Driver.html">Download the game for offline play</a></p>')
+  .replace('<!-- bundle -->', () => selector);
 const site = join(output, 'site');
+const sitemap = join(site, 'sitemap.xml');
 await mkdir(site, { recursive: true });
 await Promise.all([
-  writeFile(join(output, 'Link-Driver.html'), page),
-  writeFile(join(site, 'index.html'), page)
+  writeFile(join(output, 'Link-Driver.html'), page.replace('<!-- metadata -->','')),
+  writeFile(join(site, 'Link-Driver.html'), page.replace('<!-- metadata -->','<meta name="robots" content="noindex">')),
+  writeFile(join(site, 'index.html'), index),
+  writeFile(join(site, 'Link-Driver-map.json'), JSON.stringify({...basemap,stationBlocks:JSON.parse(blocks),landmarks})),
+  writeFile(join(site, 'station-blocks.js'),`window.stationBlocks=${blocks};`),
+  copyFile('src/seattle-metro.webp',join(site,'seattle-metro.webp')),
+  ...[poster,'menu-wide.webp','menu-tablet.webp','menu-phone.webp'].map(file => copyFile(`artwork/${file}`,join(site,file))),
+  writeFile(join(site, 'robots.txt'), `User-agent: *\nAllow: /\n${home ? `Sitemap: ${home}sitemap.xml\n` : ''}`),
+  home ? writeFile(sitemap, `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${home}</loc></url>
+</urlset>\n`) : rm(sitemap,{force:true})
 ]);
-console.log(`Built Link-Driver.html and site/index.html (${Math.round(Buffer.byteLength(page) / 1024)} KiB each)`);
+console.log(`Built Link-Driver.html (${Math.round(Buffer.byteLength(page)/1024)} KiB) and site (${Math.round(Buffer.byteLength(index)/1024)} KiB home page)`);

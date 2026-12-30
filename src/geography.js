@@ -1,7 +1,6 @@
 import data from './map-data.json' with { type: 'json' };
 import rooflines from './rooflines.json' with { type: 'json' };
 import surface from './surface.json' with { type: 'json' };
-import stationBlocks from './station-blocks.json' with { type: 'json' };
 import { bellevueDistrict } from './bellevue-data.js';
 import { extensionDistricts } from './extension-data.js';
 import { crossStreets, highwayGuides, highwayLabels } from './road-guides.js';
@@ -167,7 +166,7 @@ export const stadiumDistrict = {
 };
 export const basemap = {
   ...data, rooflines, surface, stadiumDistrict, airportDistrict, bellevueDistrict, extensionDistricts,
-  crossStreets, highwayGuides, highwayLabels, stationBlocks,
+  crossStreets, highwayGuides, highwayLabels,
   attribution: `${data.attribution} Station blocks, streets, parking and district details: © OpenStreetMap contributors (ODbL 1.0). Tree cover: USDA FPAC-BC NAIP 2023. Roof statistics: Microsoft Global ML Building Footprints (https://cdla.dev/permissive-2-0/) and OpenStreetMap contributors. Surface profiles: OpenStreetMap contributors (ODbL), USDA FPAC-BC NAIP 2023, USGS 3DEP, © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (https://doi.org/10.5281/zenodo.7254221, https://creativecommons.org/licenses/by/4.0/).`
 };
 export const landmarks = [
@@ -193,7 +192,7 @@ const interpolate = (a, b, t) => a + (b - a) * t;
 
 // Positions on the full-size, north-up map. Only the game clock and driving
 // distances are compressed. Each platform remains a fixed geographic anchor.
-export function geography(line, stops, reverse) {
+export function geography(line, stops, reverse, junction) {
   const { points, stations, spans } = data.routes[line - 1];
   const meters = [0], progress = [];
   for (let i = 1; i < points.length; i++) {
@@ -282,16 +281,37 @@ export function geography(line, stops, reverse) {
     const [x, z] = locate(s - radius), [x1, z1] = locate(s + radius);
     return Math.atan2(x - x1, z - z1);
   }
-  return { points, sections, eastChannel, channelRamp, locate, direction, roofsAt, surfaceAt, outbound, track: track(stops, direction) };
+  return { points, sections, eastChannel, channelRamp, locate, direction, roofsAt, surfaceAt, outbound,
+    track: track(stops,direction,line,reverse,junction) };
+}
+
+// Both views of the junction use the same straight 1 Line axis and the
+// same pair of outward sweeps, with zero lateral speed at either end.
+export const leadLength = 38, leadWidth = 5.76;
+export function flyoverSpread(distance) {
+  const t = Math.max(0,Math.min(1,distance/leadLength));
+  return leadWidth * (t < .5 ? 2*t*t : 1 - 2*(1-t)**2);
 }
 
 // A full-size curve shrunk to a few meters can put a car through a platform.
 // Preserve its headings but spread the turn over the open track on either side.
-function track(stops, direction) {
+function track(stops, direction, line, reverse, junction) {
+  const dir = reverse ? -1 : 1;
+  const [x,z] = stops.find(st=>st.code===53).xy, [u,v] = stadiumDistrict.royalBrougham[2];
+  const axis = Math.atan2(u-x,v-z) - (reverse ? 0 : Math.PI);
   const keys = [];
   for (const st of stops) {
-    const angle = direction(st.s, 10);
-    if (keys.length) {
+    const angle = st.code===53 ? axis : direction(st.s, 10);
+    if (st.s===junction.end) {
+      // Finish the merge before turning toward Judkins Park. The return
+      // journey has a shorter arc because the cab follows the inside rail.
+      if (line===2) {
+        const start = junction.switchAt + dir*56;
+        const from = {s:start,a:axis}, to = {s:start+dir*(reverse ? 90 : 110),a:reverse ? keys.at(-1).a : angle};
+        if (reverse) keys.push(to,from);
+        else keys.push(from,to);
+      } else keys.push({s:junction.switchAt+dir*80,a:axis});
+    } else if (keys.length) {
       const last = keys.at(-1);
       const span = st.s - 70 - last.s;
       const steps = Math.max(2, Math.round(span / 72));
@@ -321,14 +341,35 @@ function track(stops, direction) {
     }
   }
   const index = s => Math.min(length - 1, Math.max(0, Math.floor(s)));
-  function yaw(s) {
+  function bearing(s) {
     const i = index(s);
     return angles[i] + delta(angles[i], angles[i + 1]) * (s - i);
   }
-  function point(s, offset = 0, height = 0) {
-    const i = index(s), angle = yaw(s);
-    return [interpolate(xs[i], xs[i + 1], s - i) + offset * Math.cos(angle), height,
-      interpolate(zs[i], zs[i + 1], s - i) - offset * Math.sin(angle)];
+  function yaw(s) {
+    const d = dir*(s-junction.switchAt);
+    if (line!==2 || d<=0 || d>=leadLength) return bearing(s);
+    return axis-dir*Math.atan(4*leadWidth*Math.min(d,leadLength-d)/leadLength**2);
   }
-  return { point, yaw };
+  const across = Math.cos(axis), along = -Math.sin(axis);
+  function position(s,offset,height,angle) {
+    const i = index(s);
+    const shift = line===2 ? flyoverSpread(dir*(s-junction.switchAt)) : 0;
+    return [interpolate(xs[i],xs[i+1],s-i) + across*shift + offset*Math.cos(angle),height,
+      interpolate(zs[i],zs[i+1],s-i) + along*shift - offset*Math.sin(angle)];
+  }
+  function point(s,offset=0,height=0) {
+    return position(s,offset,height,yaw(s));
+  }
+  // Use the common tangent for the street grid and opposite deck. The
+  // local curvature of the points must not fold the banks over the tracks.
+  function gap(s) {
+    if (line!==2) return 0;
+    const d = dir*(s-junction.switchAt), taper = reverse ? 92 : 130;
+    if (d<=0 || d>=leadLength+taper) return 0;
+    return 2*flyoverSpread(d<=leadLength ? d : leadLength*(1-(d-leadLength)/taper));
+  }
+  function ground(s,offset=0,height=0) {
+    return position(s,offset-gap(s)/2,height,bearing(s));
+  }
+  return { point, yaw, ground, gap };
 }

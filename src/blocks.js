@@ -1,6 +1,7 @@
 import { ShapeUtils, Vector2 } from 'three';
-import { basemap, inBellevue, inExtension, inSeattleDistrict } from './geography.js';
-import { BLOCK_Y, EAST_CHANNEL, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, SOUTH_BELLEVUE, STREET_Y,
+import { inBellevue, inExtension, inSeattleDistrict } from './geography.js';
+import stationBlocks from './station-blocks.json' with { type: 'json' };
+import { BLOCK_Y, EAST_CHANNEL, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, RIZAL, SOUTH_BELLEVUE, STREET_Y,
   downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
   riverAt, riverBanks, roadCenter, roadReservation } from './roads.js';
 import { CURB, LANE, MOUTH, WALK, asphalt, gold, paint, sidewalk } from './pavement.js';
@@ -17,7 +18,7 @@ import { overheadRoads } from './overpasses.js';
 import { busBases } from './bus-bases.js';
 import { gable, hip } from './scenery.js';
 
-const { size, step, tiles } = basemap.stationBlocks;
+const { size, step, tiles } = stationBlocks;
 const scale = .6, span = size * scale;
 const grid = new Map(tiles.map(t => [t[0]+','+t[1], t]));
 const clapboard = [0xe0d3ad, 0xc3c6b3, 0xa6b0b9, 0xbda68b, 0x91a4ae];
@@ -173,7 +174,7 @@ function footprint(route, centers, exclusions, banks) {
     }
   }
   if (route.line===2) {
-    const s = route.geo.outbound(5111), [x,,z] = point(s,MID);
+    const s = route.geo.outbound(RIZAL), [x,,z] = point(s,MID);
     const heading = yaw(s)+(route.reverse ? 0 : PI), c = Math.cos(heading), t = Math.sin(heading);
     for (const end of [-1,1]) for (let d=76; d<=166; d+=10) {
       const u = -end*d, v = end<0 ? 0 : 38.4+(d-80)*.5;

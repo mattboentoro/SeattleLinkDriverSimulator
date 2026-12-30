@@ -126,23 +126,3 @@ export class MetroGround {
     }
   }
 }
-
-export function drawAerial(ctx, image, scale, [cx, cz], w, h) {
-  if (scale <= .05) return;
-  const left = cx - w / (2 * scale), top = cz - h / (2 * scale);
-  const right = 2 * cx - left, bottom = 2 * cz - top;
-  ctx.save();
-  ctx.fillStyle = '#233f4b';
-  for (const r of [atlas.north, atlas.south, atlas.east, atlas.seattle, atlas.bellevue]) {
-    const x = Math.max(left, r.west), z = Math.max(top, r.north);
-    const dx = Math.min(right, r.west + r.width * r.meters) - x;
-    const dz = Math.min(bottom, r.north + r.height * r.meters) - z;
-    if (dx <= 0 || dz <= 0) continue;
-    ctx.globalAlpha = 1;
-    ctx.fillRect(x, z, dx, dz);
-    ctx.globalAlpha = Math.min(.43, (scale - .05) * 3.6);
-    ctx.drawImage(image, r.x + (x-r.west) / r.meters, r.y + (z-r.north) / r.meters,
-      dx / r.meters, dz / r.meters, x, z, dx, dz);
-  }
-  ctx.restore();
-}

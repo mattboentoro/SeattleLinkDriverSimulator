@@ -1,6 +1,6 @@
 import { airportDistrict, basemap, bellevueStop, inBellevue, inExtension, inSeattleDistrict, landmarks, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
-import { drawAerial } from './metro.js';
+import atlas from './metro-atlas.json' with { type: 'json' };
 import { highwayLabels, routeShield, streetsFor } from './road-guides.js';
 
 const places = [
@@ -20,12 +20,30 @@ const line = (ctx, pts) => {
   for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
 };
 
+function drawAerial(ctx, image, scale, [cx, cz], w, h) {
+  const left = cx - w / (2 * scale), top = cz - h / (2 * scale);
+  const right = 2 * cx - left, bottom = 2 * cz - top;
+  ctx.save();
+  ctx.fillStyle = '#233f4b';
+  for (const r of [atlas.north, atlas.south, atlas.east, atlas.seattle, atlas.bellevue]) {
+    const x = Math.max(left, r.west), z = Math.max(top, r.north);
+    const dx = Math.min(right, r.west + r.width * r.meters) - x;
+    const dz = Math.min(bottom, r.north + r.height * r.meters) - z;
+    if (dx <= 0 || dz <= 0) continue;
+    ctx.globalAlpha = 1;
+    ctx.fillRect(x, z, dx, dz);
+    ctx.globalAlpha = Math.min(.43, (scale - .05) * 3.6);
+    ctx.drawImage(image, r.x + (x-r.west) / r.meters, r.y + (z-r.north) / r.meters,
+      dx / r.meters, dz / r.meters, x, z, dx, dz);
+  }
+  ctx.restore();
+}
+
 // The close-up map and the 3D blocks use the same OSM features. Keep the
 // map in full-size meters, and only build paths for tiles in the viewport.
 const neighborhoodPaths = new WeakMap();
 const neighborhoodZoom = .15;
-function drawNeighborhoods(c, scale, [cx,cz], w, h) {
-  const { size, tiles } = basemap.stationBlocks;
+function drawNeighborhoods(c, scale, [cx,cz], w, h, { size, tiles }) {
   const reachX = w/(2*scale)+size, reachZ = h/(2*scale)+size;
   const visible = [];
   for (const tile of tiles) {
@@ -195,9 +213,11 @@ function drawStadiums(c, scale, stroke) {
 }
 
 export class RailMap {
-  constructor(canvas, select, aerial) {
+  constructor(canvas, select, { aerial, stationBlocks, loadDetails }) {
     this.canvas = canvas;
     this.aerial = aerial;
+    this.stationBlocks = stationBlocks;
+    this.loadDetails = loadDetails;
     this.ctx = canvas.getContext('2d');
     this.select = select;
     this.pointers = new Map();
@@ -369,7 +389,21 @@ export class RailMap {
     c.translate(...this.xy([0, 0]));
     c.scale(scale, scale);
     c.lineJoin = c.lineCap = 'round';
-    drawAerial(c, this.aerial, scale, this.center, w, h);
+    if (scale > .05) {
+      if (this.aerial) drawAerial(c, this.aerial, scale, this.center, w, h);
+      else if (this.loadDetails) {
+        const load = this.loadDetails;
+        this.loadDetails = null;
+        load().then(({aerial,stationBlocks}) => {
+          this.aerial = aerial;
+          this.stationBlocks = stationBlocks;
+          this.draw();
+        }).catch(error => {
+          this.loadDetails = load;
+          document.getElementById('map-note').textContent = `Could not load map details: ${error.message}`;
+        });
+      }
+    }
     const { north, south, east } = basemap.extensionDistricts;
     const districts = [north, route.line === 1 ? south : east];
     const fill = (rings,color) => {
@@ -408,7 +442,7 @@ export class RailMap {
     c.strokeStyle = '#506b74';
     c.lineWidth = Math.min(4.2, 1 + 19 * scale) / scale;
     c.stroke(this.roads[2]);
-    if (scale > neighborhoodZoom) drawNeighborhoods(c,scale,this.center,w,h);
+    if (scale > neighborhoodZoom && this.stationBlocks) drawNeighborhoods(c,scale,this.center,w,h,this.stationBlocks);
     const stroke = (pts, col, width) => {
       c.beginPath();
       line(c, pts);

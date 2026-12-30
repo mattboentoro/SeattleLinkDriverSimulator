@@ -16,7 +16,6 @@ import { World } from './world.js';
 import { Riders } from './riders.js';
 import { Governor, standard, ultra } from './quality.js';
 
-export const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
 const passengerEye = 11.93;
 
 export class View {

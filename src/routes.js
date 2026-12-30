@@ -63,16 +63,21 @@ export function makeRoute(line, reverse = false) {
     const id = reverse ? data.stops.length - 1 - i : i;
     const [name, code, area, level, side] = data.stops[id];
     if (i) {
-      const [, , , , , length, limit, hazard] = data.stops[reverse ? id + 1 : id];
+      const segment = reverse ? id + 1 : id;
+      const [, , , , , length, limit, hazard] = data.stops[segment];
       const start = s;
       s += length;
-      // The two legs have different distance compression. Both signals
-      // protect the same junction just south of the Chinatown portals.
-      const junction = !reverse && i === trunk.length;
-      const signal = junction ? start + (line === 1 ? 123 : 40) : Math.round(start + length * .52);
+      // Outbound trains face the points. Hold incoming trains before
+      // the converging rails, not at the far end of the turnout.
+      const junction = segment === trunk.length;
+      let signal = Math.round(start + length * .52), switchAt;
+      if (junction) {
+        switchAt = reverse ? s - (line === 1 ? 138 : 78) : start + (line === 1 ? 124 : 41);
+        signal = switchAt - (reverse ? 42 : 1);
+      }
       legs.push({
         start, end: s, length, limit, hazard: junction ? 'switch' : hazard,
-        signal, stopAt: signal - 5, obstacle: junction ? signal : signal + 12,
+        signal, switchAt, stopAt: signal - 5, obstacle: junction ? signal : signal + 12,
         slowAt: s - 76, from: stops[i - 1].area, to: area
       });
     }
@@ -86,8 +91,10 @@ export function makeRoute(line, reverse = false) {
     }
     stops.push(stop);
   }
+  const junction = legs.find(leg => leg.hazard === 'switch');
   const route = {
-    line, reverse, stops, legs, geo: geography(line, stops, reverse), color: data.color, bright: data.bright,
+    line, reverse, stops, legs, junction,
+    geo: geography(line, stops, reverse, junction), color: data.color, bright: data.bright,
     destination: stops.at(-1).name, sign: reverse ? 'Lynnwood' : data.short
   };
   route.height = elevationProfile(route);
@@ -132,8 +139,8 @@ function elevationProfile(route) {
   // Keep the East Link flyover above I-5. Smoothing this short bridge
   // against Chinatown's below-grade platform used to flatten it inbound.
   if (route.line === 2) {
-    const crossing = route.geo.outbound(5074);
-    flats.push({ a: crossing - 16, b: crossing + 16, h: DECK_HEIGHT });
+    const crossing = route.geo.outbound(5094);
+    flats.push({ a: crossing - 36, b: crossing + 36, h: DECK_HEIGHT });
     const approach = route.geo.outbound(5210);
     flats.push({ a: approach, b: approach, h: 0 });
   } else {
