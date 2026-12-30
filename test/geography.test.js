@@ -1242,23 +1242,42 @@ test('I-5 keeps its lane width, bearing and grade on the northern and southern e
       const s = platformAt(route,m);
       return new Vector3(...point(s,MID+expressway(route,s).offset));
     };
-    for (const [start,end,limit] of [[260,526],[1250,1920,.18],[9410,10694,.06]]) for (let m=start; m<=end; m++) {
+    for (const [start,end,limit] of [[0,526,.18],[1250,1920,.18],[9410,10694,.06]]) for (let m=start; m<=end; m++) {
       const s = platformAt(route,m), h = expressway(route,s), p = median(m);
       const a = p.clone().sub(median(m-1)), b = median(m+1).sub(p);
       assert.ok(a.angleTo(b)<.04,`Sharp corner at ${m}`);
-      if (limit) {
-        const drop = freewayDrop(route,s), grade = freewayDrop(route,s+1)-drop;
-        assert.ok(Math.abs(grade)<limit && Math.abs(grade+freewayDrop(route,s-1)-drop)<.01,
-          `Abrupt freeway grade at ${m}`);
-        if (m>=9634 && m<=10322) assert.ok(drop < -6,`Dip between Kent and S 288th at ${m}`);
-        if (m>10322) assert.ok(drop>=freewayDrop(route,platformAt(route,m-1)),`Secondary crest at ${m}`);
-      }
+      const drop = freewayDrop(route,s), grade = freewayDrop(route,s+1)-drop;
+      assert.ok(Math.abs(grade)<limit && Math.abs(grade+freewayDrop(route,s-1)-drop)<.01,
+        `Abrupt freeway grade at ${m}`);
+      if (m>=251 && m<=431) assert.ok(drop>6,`Extra crest between 220th and 236th at ${m}`);
+      if (m>=9634 && m<=10322) assert.ok(drop < -6,`Dip between Kent and S 288th at ${m}`);
+      if (m>10322) assert.ok(drop>=freewayDrop(route,platformAt(route,m-1)),`Secondary crest at ${m}`);
       const normal = a.add(b).normalize();
       for (const k of [-1,1]) {
         const side = u => new Vector3(...point(s,MID+h.offset+k*u));
         const width = side(h.edge).sub(side(h.median)).cross(normal).length();
         assert.ok(Math.abs(width-(4*LANE+2.2))<.21,`Narrowed lanes at ${m}: ${width}`);
       }
+    }
+  }
+});
+
+test('I-5 pavement stays exposed as it passes through street level near Lynnwood', () => {
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,2);
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), crossings = intersections(route);
+    const [start,end] = [0,251].map(m=>platformAt(route,m)).sort((a,b)=>a-b);
+    for (let s=start-start%2; s<end; s+=2) {
+      if (freewayDrop(route,s)*freewayDrop(route,s+2)>=0) continue;
+      const road = roadSurface(new Group(),route,s,s+2,crossings);
+      for (const at of [s+.2,s+1.8]) for (const k of [-1,1]) {
+        const h = expressway(route,at);
+        const x = MID+h.offset+k*(h.median+h.stretch*(1+LANE/2));
+        ray.ray.origin.set(...route.geo.track.point(at,x,STREET_Y-freewayDrop(route,at)+1));
+        const [hit] = ray.intersectObject(road);
+        assert.ok(hit && Math.abs(hit.distance-1)<.01,`Step in freeway lane at ${at}`);
+      }
+      dispose(road);
     }
   }
 });
@@ -2142,11 +2161,12 @@ test('freeways cross on the correct level without a step in the road or rails', 
   for (const line of [1, 2]) for (const reverse of [false, true]) {
     const route = makeRoute(line, reverse), crossings = intersections(route);
     const at = name => crossings.find(j => j.name === name || j.other === name).s;
-    for (const street of ['NE 175th St', 'NE 155th St']) {
+    for (const street of ['52nd Ave W', '212th St SW', 'NE 175th St', 'NE 155th St']) {
       const s = at(street);
       assert.ok(freewayDrop(route, s) < -6 && route.height(s) > 6, street);
     }
-    assert.ok(freewayDrop(route, at('NE 145th St')) > 6);
+    for (const street of ['46th Ave W', '220th St SW', '236th St SW', 'NE 145th St'])
+      assert.ok(freewayDrop(route, at(street)) > 6, street);
     if (line === 1) {
       for (const name of ['42nd Ave S','S 133rd St']) {
         const s = at(name);

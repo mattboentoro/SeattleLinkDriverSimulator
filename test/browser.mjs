@@ -172,7 +172,7 @@ async function play(mobile) {
     assert.ok(await scoreToast.isHidden() && await page.isHidden('#toast'));
   } else {
     assert.ok(await page.isHidden('#hud') && await scoreToast.isVisible());
-    assert.match(await scoreToast.innerText(), /110\s*\+10\s+Station served/);
+    assert.match(await scoreToast.innerText(), /110\s*\+10\s+Station Served/);
     await page.keyboard.press('4');
     assert.ok(await scoreToast.isVisible() && await page.isHidden('#toast'));
     await screenshot('score-gain');
@@ -259,7 +259,7 @@ async function play(mobile) {
   await page.waitForFunction(() => document.querySelector('#points').textContent === '105');
   if (!mobile) {
     assert.ok(await scoreToast.isVisible() && await page.isHidden('#points'));
-    assert.match(await scoreToast.innerText(), /105\s*−5\s+Hard braking · passengers jolted/);
+    assert.match(await scoreToast.innerText(), /105\s*−5\s+Hard Braking · Passengers Jolted/);
     await page.keyboard.press('h');
   }
   assert.ok(await page.isVisible('#points') && await scoreToast.isHidden() && await page.isHidden('#toast'));

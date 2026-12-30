@@ -374,6 +374,7 @@ test('speeding costs points and skipping a stop is charged once', () => {
   assert.equal(d.missed, 1);
   assert.equal(d.next, 2);
   assert.equal(d.score, 86);
+  assert.equal(d.events.find(e => e.type === 'points' && e.change === -20)?.text, 'Missed Station');
 });
 
 test('training can pass every station and recover from collisions without a score or passengers', t => {

@@ -48,8 +48,9 @@ bridge crosses Bear Creek next to the train.
 
 Lynnwood to Northgate
 Start at Lynnwood City Center and turn toward the bus bays. Follow 46th
-through the transit center to 202nd, 48th and 200th. At Mountlake Terrace
-look down at the freeway bus island, the walkway to the garage and the
+through the transit center to 202nd, 48th and 200th. I-5 rises over 52nd
+and 212th, then runs below 220th and the tracks to Mountlake Terrace.
+Look down at the freeway bus island, the walkway to the garage and the
 236th Street crossing. The bus plaza at Shoreline North is on the garage
 roof, level with NE 185th. The Shoreline South garage is on 5th Avenue NE.
 

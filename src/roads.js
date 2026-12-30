@@ -66,9 +66,10 @@ export function overFreeway([x, , z], [cx, , cz], radius = 0) {
 
 // OSM motorway transects simplified to bends in the compressed alignment.
 // Offsets are from the track median, positive to the right from Lynnwood.
-// I-5 passes *under* the guideway just north of Mountlake Terrace.
-const i5North = [[-600,-66],[12,-66,0],[72,-39,0],[198,-39,0],[244,-46,.09],
-  [282,-36,.34],[331,-16,.62],[352,0,.83],[411,53,.39],[442,58,0],[556,36,-.045],[602,35,0],[734,30],
+// Spread the Lynnwood bend across the approach to 52nd. The rail curve
+// already turns at 220th; keep one sweep under Link into the flyer stop.
+const i5North = [[-600,-66],[0,-66,0],[110,-39,0],[205,-42,-.02],[287,-35,.25],
+  [352,0,.94],[387,36,.94],[411,53,.44],[442,58,0],[556,36,-.045],[602,35,0],[734,30],
   [932,30],[1030,34],[1150,32,-.02],[1250,30,0],[1378,37,0],[1468,31,-.008],[1820,30,0],
   [1916,41,.1],[2008,48,0],[2076,40,0],[2130,41,.07],[2170,48,0]];
 export const I5_SOUTH = 9300;
@@ -88,8 +89,10 @@ const gridShift = route => route.geo.outbound(0) % 8;
 
 // A positive drop carries the street above the freeway. A negative one carries
 // both the freeway and Link over it, as at 175th and Northgate Way.
-const northGrades = [[9,1],[101,-1,140],[251,1],[411,1,453],[596,-1],[1054,-1],
-  [1250,-1],[1916,-1],[2116,1]];
+const northGrades = [[596,-1],[1054,-1],[1250,-1],[1916,-1],[2116,1]];
+// One crest over 52nd and 212th, then a continuous cut from 220th
+// through the Mountlake Terrace bus island and 236th.
+const lynnwoodGrades = [[-84,0],[6,1],[104,-1],[136,-1],[255,1],[463,1],[545,0]];
 // Shoulder tapers south of each overcrossing, in outbound platform meters.
 export const northRamps = [
   [1508,'NE 145th St',1], [1522,'NE 145th St',-1],
@@ -106,17 +109,28 @@ const shorelineGrades = [[1260,-1],[1375,1],[1402,1],[1508-RAMP_TAPER,0],[1548,0
 const federalGrades = [[9410,0],[9622,-1],[10336,-1],[10680,1],[10708,1],[10920,0]];
 const southGrades = [[7966,-1,8002]];
 const eastGrades = [[8601,-1,8661],[8749,1],[9523,-1,9545]];
+
+// On the short Lynnwood approaches, ease into a constant grade with a
+// parabolic curve at each end rather than steepening the whole middle.
+function lynnwoodRamp(t) {
+  const transition = .2, d = Math.min(t,1-t);
+  const rise = (d < transition ? d*d/(2*transition) : d-transition/2)/(1-transition);
+  return t < .5 ? rise : 1-rise;
+}
+
 export function freewayDrop(route,s) {
   const m = route.geo.outbound(s+24);
   // The level rail plinth sits above the road girders. Preserve the
   // sightline over the parapet even on the compressed crossing.
   if (m > 2170 && m < (route.line === 1 ? 7915 : 8550)) return 1.65*ease(route.geo.channelRamp(s));
-  const profile = route.line===1 && m>=I5_SOUTH ? federalGrades : shorelineGrades;
+  const profile = m<=lynnwoodGrades.at(-1)[0] ? lynnwoodGrades :
+    route.line===1 && m>=I5_SOUTH ? federalGrades : shorelineGrades;
   if (m>=profile[0][0] && m<=profile.at(-1)[0]) {
     let i = 1;
     while (m>profile[i][0]) i++;
     const [a,from] = profile[i-1], [b,to] = profile[i];
-    return 6.54*mix(from,to,ease((m-a)/(b-a)));
+    const t = (m-a)/(b-a);
+    return 6.54*mix(from,to,profile===lynnwoodGrades ? lynnwoodRamp(t) : ease(t));
   }
   const grades = m < 2200 ? northGrades : route.line === 1 ? southGrades : eastGrades;
   let up = 0, down = 0;
@@ -515,7 +529,8 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
         const a = MID+left, b = MID+right;
         quad(ground(s,a-from.edge,y-1.16),ground(s,a+from.edge,y-1.16),
           ground(t,b+to.edge,endY-1.16),ground(t,b-to.edge,endY-1.16),0x747b7f);
-        if (!underFreeway && !channel)
+        // A flat base would stick through the low end of a cell crossing street level.
+        if (!underFreeway && !channel && y>=STREET_Y && endY>=STREET_Y)
           quad(ground(s,a-from.edge,STREET_Y),ground(s,a+from.edge,STREET_Y),
             ground(t,b+to.edge,STREET_Y),ground(t,b-to.edge,STREET_Y),0x777a73);
       }

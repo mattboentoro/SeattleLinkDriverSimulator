@@ -258,11 +258,11 @@ export class Drive {
       this.served++;
       this.boarded += this.plan.board.length;
       this.riders = this.plan.stay.concat(this.plan.board);
-      this.points(10, 'Station served');
+      this.points(10, 'Station Served');
     } else {
       this.results[this.next] = 'missed';
       this.missed++;
-      this.points(-20, `Missed ${this.stop.name}`);
+      this.points(-20, 'Missed Station');
     }
     if (this.state === 'lost') return;
     if (this.lastStop) {
@@ -349,7 +349,7 @@ export class Drive {
       if (before < JOLT_LEVEL && this.brakeLevel >= JOLT_LEVEL && this.v > JOLT_SPEED && this.riders.length) {
         this.jolt = 1;
         this.jolts++;
-        this.points(-5, 'Hard braking · passengers jolted');
+        this.points(-5, 'Hard Braking · Passengers Jolted');
         if (this.state === 'lost') return;
       }
     } else if (power && !brake && !this.blocked) {
@@ -374,7 +374,7 @@ export class Drive {
     if (this.shower && this.s >= this.shower.at) this.shower.startTime ??= this.time;
     this.overspeed = this.overspeeding ? this.overspeed + dt : 0;
     if (this.overspeed >= 1.6) {
-      this.points(-4, `Speeding · ${this.limit} mph limit`);
+      this.points(-4, `Speeding · ${this.limit} MPH Limit`);
       this.overspeed = -2;
       if (this.state === 'lost') return;
     }

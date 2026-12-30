@@ -785,7 +785,9 @@ function roadTraffic(b, d, junctions, { move,intersection,cross }, eye) {
     if (!hwy || lane >= hwy.lanes) continue;
     const x = MID + hwy.offset + dir * (hwy.median + hwy.stretch*(1 + LANE * (lane + .5)));
     const heading = (dir < 0 ? PI : 0) - Math.atan(hwy.slope);
-    const grade = Math.atan2(dir*(freewayDrop(d.route,s-2)-freewayDrop(d.route,s+2)),4);
+    // Four track meters cover less pavement on the inside of the Lynnwood bend.
+    const rise = dir*(freewayDrop(d.route,s-2)-freewayDrop(d.route,s+2));
+    const grade = rise ? Math.atan2(rise,hwy.stretch*(4+x*Math.sin(yaw(s+2)-yaw(s-2)))) : 0;
     move(b, groundPoint(s,x,STREET_Y-freewayDrop(d.route,s)), yaw(s)+heading,
       i+lane*5, lane > 1 && i%7 === 0, grade, 32+i, 'freeway', eye);
   }
