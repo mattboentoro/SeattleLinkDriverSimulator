@@ -183,7 +183,7 @@ export class Drive {
   get platform() { return this.stopped && this.aligned; }
   get limit() { return !this.leg || this.s >= this.leg.slowAt ? 25 : this.leg.limit; }
   get mph() { return this.v * MPH; }
-  get speedText() { return this.stopped ? '0' : this.mph < 1 ? '<1' : String(Math.round(this.mph)); }
+  get speedText() { return this.stopped ? '0' : String(Math.max(1, Math.round(this.mph))); }
   get overspeeding() { return this.mph > this.limit + 1.5; }
   get junction() { return this.leg?.hazard === 'switch'; }
   get target() { return this.red ? this.leg.stopAt - this.s : this.distance; }

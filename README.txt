@@ -258,7 +258,9 @@ closed. While opening, open or closing, the amber warning shows the
 platform side. The large door symbol and the eight pairs on the train
 diagram move with the actual doors.
 The right screen shows mph under the arc, with the speed limit and
-traction beside it. The gauge turns red when the overspeed warning is active.
+traction beside it. Both the cab and HUD show 1 mph while creeping
+below 1 mph and 0 only at a full stop. The gauge turns red when the
+overspeed warning is active.
 Both screens stay live even with the controls hidden.
 
 Look down in Cab view for the printed Link service map between the

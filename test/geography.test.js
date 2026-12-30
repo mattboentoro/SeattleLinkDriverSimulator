@@ -1462,7 +1462,8 @@ test('the cab display follows speed, traction and changes of speed limit', async
   update(drive);
   assert.equal(map.version,version);
   drive.tick(.25,true);
-  assert.equal(read(),`<1 MPH LIMIT ${drive.limit} POWER`);
+  assert.ok(drive.mph > 0 && drive.mph < .5);
+  assert.equal(read(),`1 MPH LIMIT ${drive.limit} POWER`);
   assert.ok(power.rotation.z < idle);
   drive.v = 30 / MPH;
   drive.coast();
