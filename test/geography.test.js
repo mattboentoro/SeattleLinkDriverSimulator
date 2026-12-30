@@ -1685,8 +1685,10 @@ test('the cab sees the right-hand station names and the island information board
     const screens = root.getObjectsByProperty('name', 'Arrival monitor').filter(face => face.rotation.y === 0);
     const display = screens.find(face => local(face).z * dir > 24 && local(face).x * dir < .01);
     visible(display, 0);
-    arrivals(new Drive(route, route.stops.indexOf(stop)));
-    assert.deepEqual(display.material.map.image.labels.slice(-2), ['Now', '2 min']);
+    for (const training of [true, false]) {
+      arrivals(new Drive(route, route.stops.indexOf(stop), { training }));
+      assert.deepEqual(display.material.map.image.labels.slice(-2), ['Now', '2 min']);
+    }
     if (station === 'Marymoor Village' && reverse) {
       const approach = screens.find(face => local(face).z > 24);
       visible(approach, -70);

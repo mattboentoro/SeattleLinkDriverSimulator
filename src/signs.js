@@ -173,8 +173,8 @@ function arrivalBoard(stop, route, opposite) {
   let last, following;
   function update(d) {
     const seconds = d.platformArrival(index, opposite);
-    const first = !opposite && d.training && index === d.next ? 'Training' :
-      seconds === 0 ? 'Now' : seconds < 12 ? 'Arriving' : minutes(seconds);
+    const now = seconds === 0 || (!opposite && d.training && index === d.next);
+    const first = now ? 'Now' : seconds < 12 ? 'Arriving' : minutes(seconds);
     const second = minutes(seconds + HEADWAY);
     if (last === first && following === second) return;
     last = first;
