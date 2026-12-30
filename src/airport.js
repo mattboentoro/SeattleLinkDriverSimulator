@@ -823,12 +823,14 @@ function streetDetails(root, { at }, paths) {
   for (const z of [209,215,222,246,253,260,267,274]) {
     tree(b,-43,0,z,9.5+1.3*Math.sin(z),.63);
   }
-  for (const [x, z] of [[-24,401],[-24,354]]) {
-    b.box(x,.045,z,22,.12,34,0xb8b7af);
-    b.box(x+6,.19,z,3,.12,33,0xa47762);
-    for (const k of [-1,1]) {
-      tree(b,x+9,.15,z+k*11,5.25,rng());
-      b.box(x+9,.31,z+k*11,2.6,.37,6,0x646e43);
+  // The two Angle Lake plazas meet opposite curbs of S 200th.
+  for (const [start,end] of [[337,365],[379,418]]) {
+    const z = (start+end)/2, length = end-start;
+    b.box(-24,.045,z,22,.12,length,0xb8b7af);
+    b.box(-18,.19,z,3,.12,length-1,0xa47762);
+    for (const v of [start+5,end-5]) {
+      tree(b,-15,.15,v,5.25,rng());
+      b.box(-15,.31,v,2.6,.37,6,0x646e43);
     }
   }
   for (let z = -84; z < 465; z += 22) {

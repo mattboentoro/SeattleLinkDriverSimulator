@@ -1103,9 +1103,14 @@ export function stationSite(frame, route, stop, ground) {
       garage(45,1,19,32,2);
       building(-44,-4,21,39,6);
       for (const side of [-1,1]) {
-        boulevard(side*61.4,0,130);
-        plaza(side*30,0,3.41,127,paving);
-        for (let z=-58; z<61; z+=6) b.box(side*30,.079,z,.084,.025,3.6,0xeabe4d);
+        // Turn both frontages onto 80th Ave SE at the east end of the station.
+        boulevard(side*61.4,-18,94);
+        plaza(side*61.4,36,7.5,14,paving);
+        b.box(side*65.63,.084,36,1,.18,14,sidewalk);
+        b.box(side*63.75,.084,43.5,4.76,.18,1,sidewalk);
+        plaza(side*30,-17.5,3.41,92,paving);
+        b.box(side*30,.084,29,3.41,.18,1,sidewalk);
+        for (let z=-58; z<27; z+=6) b.box(side*30,.079,z,.084,.025,3.6,0xeabe4d);
         grove(side*44,52,19,11,9);
         grove(side*43,-53,18,11,9);
         for (const v of [-19,-10,0,10,19]) {

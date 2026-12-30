@@ -128,7 +128,7 @@ function sailboat(root, x, z, angle, height = WATER_Y) {
 
 export function lakeCrossing(parent, route, span, overpasses = []) {
   const root = group(parent), b = new Parts(root,concrete,true);
-  const start = Math.round(span.start/8)*8, end = Math.round(span.end/8)*8;
+  const start = span.deckStart ?? Math.round(span.start/8)*8, end = span.deckEnd ?? Math.round(span.end/8)*8;
   const track = route.geo.track, angle = track.yaw((start+end)/2);
   const dx = Math.cos(angle), dz = -Math.sin(angle);
   const channel = span===route.geo.eastChannel, level = channel ? EAST_CHANNEL.water : WATER_Y;

@@ -5,7 +5,7 @@ import { tree, shrub } from './vegetation.js';
 import { bridge, glazing, masonry, paintedSteel, stationGlass } from './surfaces.js';
 import { bench, columnHardware, downspout, stripLight } from './station-details.js';
 import { trailBridge, streetEntry } from './overpasses.js';
-import { starLakePassage } from './extension-stations.js';
+import { downtownStation, starLakePassage } from './extension-stations.js';
 import { northgateHall } from './northgate.js';
 import { pinehurstStation } from './pinehurst.js';
 import { mountBakerStation } from './mount-baker.js';
@@ -29,8 +29,8 @@ const platforms = {
   Othello: ['arc',silver,0x555961],
   'Rainier Beach': ['arc',0x72a4b0,0x384d5a],
   'Kent Des Moines': ['clerestory',0xe9edeb,0x3f686a,[-23,23]],
-  'Star Lake': ['clerestory',0xe9e4d4,0xb07143,[-24,26]],
-  'Federal Way Downtown': ['clerestory',0x739497,0x41515a,[-25,21]],
+  'Star Lake': ['starLake'],
+  'Federal Way Downtown': ['terminal'],
   'Judkins Park': ['gable',0x9dada9,0x596b53],
   'Mercer Island': ['wing',0xb4c8cf,0x954e41],
   'South Bellevue': ['fold',0x9fb748,0xbba249,[-20.5,21]],
@@ -39,7 +39,7 @@ const platforms = {
   'Overlake Village': ['blade',0x46565d,0xb6cb39],
   'Redmond Technology': ['skylight',white,silver],
   'Marymoor Village': ['wing',0x8d9b7d,0xbc683f],
-  'Downtown Redmond': ['fold',0x5d9dba,0xb36e47,[-21,24]]
+  'Downtown Redmond': ['terminal']
 };
 
 function roofSpans(stop, profile) {
@@ -73,26 +73,17 @@ function elevatedEntry(frame,b,h,stop,accent,ends,name,icon) {
       tree(path,k*9.28,.47,z,4.2+.02*Math.abs(z),.5+.009*z);
       shrub(path,k*9.28,.69,z,1.04,.56,1.96);
     }
-    if (stop.name === 'Downtown Redmond' || bellevue) {
-      for (let i = -6; i <= 6; i++) {
-        if (bellevue) {
-          const x = 5.93*k, z = i*6;
-          b.box(x,h-.47,z,.14,.89,5.99,0xb3a680);
-          path.box(x,h+.49,z,.13,1.03,5.98,i%3 ? 0xd97127 : 0xd5992f);
-          for (let j=-2; j<=2; j++) {
-            const v = z+j*1.2;
-            path.box(x+k*.079,h+.49,v,.047,1.04,.074,steel);
-            path.beam([x+k*.099,h,v-.47],[x+k*.099,h+1,v+.47],.07,.138,
-              (i+j)%3 ? 0xa84421 : 0x759226);
-          }
-          path.box(x,h+1.04,z,.18,.084,6,steel);
-        } else {
-          b.box(5.85*k,h-.54,i*6,.12,.85,5.91,0x994e37);
-          path.layer(stationGlass).box(5.82*k,h+1.54,i*6,.087,2.71,5.87,0x83adcc);
-          for (const y of [1.42,2.94]) path.box(5.82*k,h+y,i*6,.12,.09,6,steel);
-          path.box(5.82*k,h+1.47,i*6-2.93,.096,2.96,.11,white);
-        }
+    if (bellevue) for (let i = -6; i <= 6; i++) {
+      const x = 5.93*k, z = i*6;
+      b.box(x,h-.47,z,.14,.89,5.99,0xb3a680);
+      path.box(x,h+.49,z,.13,1.03,5.98,i%3 ? 0xd97127 : 0xd5992f);
+      for (let j=-2; j<=2; j++) {
+        const v = z+j*1.2;
+        path.box(x+k*.079,h+.49,v,.047,1.04,.074,steel);
+        path.beam([x+k*.099,h,v-.47],[x+k*.099,h+1,v+.47],.07,.138,
+          (i+j)%3 ? 0xa84421 : 0x759226);
       }
+      path.box(x,h+1.04,z,.18,.084,6,steel);
     }
   }
   path.finish();
@@ -225,7 +216,7 @@ function shelter(frame,h,x,stop,profile,fascia,start,end) {
       for (let j=0; j<4; j++) {
         const bay = v+step*j/4;
         b.box(screen,h+1.91,bay,.091,2.63,.083,post);
-        if (profile==='lattice' || stop.name==='Star Lake') {
+        if (profile==='lattice') {
           const tint = [0x67a4b0,0xe69e40,0xb25555,0x9ebd58][(i+j+side+1)%4];
           panes.box(screen-.044*side,h+2.32,bay+step/8,.017,1.52,step/4-.12,tint);
         }
@@ -313,18 +304,20 @@ export function stationArchitecture(frame,route,stop,name,icon) {
   const sides = stop.side === 1;
   const [profile,fascia,accent,ends] = platforms[stop.name];
   const freeway = stop.name === 'Judkins Park' || stop.name === 'Mercer Island';
-  if (profile==='pinehurst') pinehurstStation(frame,h,name,icon);
+  if (profile==='terminal') downtownStation(frame,b,h,stop,name,icon);
+  else if (profile==='pinehurst') pinehurstStation(frame,h,name,icon);
   else if (profile==='baker') mountBakerStation(frame,b,h,name,icon);
-  else if (stop.name==='Star Lake') starLakePassage(frame,h);
+  else if (profile==='starLake') starLakePassage(frame,h);
   else if (ends) elevatedEntry(frame,b,h,stop,accent,ends,name,icon);
   if (profile === 'glassHall') northgateHall(frame,h);
   for (const x of sides ? [-6.935,6.935] : [0]) {
     const dir = Math.sign(x), outside = x+dir*1.12;
     if (profile === 'skylight') technologyShelter(frame,h);
-    else if (profile !== 'baker' && profile !== 'glassHall' && profile !== 'pinehurst') {
+    else if (!['baker','glassHall','pinehurst','terminal','starLake'].includes(profile)) {
       for (const [a,c] of roofSpans(stop,profile)) shelter(frame,h,x,stop,profile,fascia,a,c);
     }
-    const seats = stop.ramp ? [10.7,26] : stop.name==='Judkins Park' ? [-11,11] :
+    const seats = profile==='terminal' ? [-19,-9,9,19] :
+      stop.ramp ? [10.7,26] : stop.name==='Judkins Park' ? [-11,11] :
       stop.name==='Mercer Island' ? [-9,6] : stop.code===42 ? [-6,6] :
       stop.code===43 || stop.name==='Mount Baker' || stop.name==='Star Lake' ? [-9,9] :
       stop.name==='Spring District' ? [-29,29] : [-26,-9,9,26];

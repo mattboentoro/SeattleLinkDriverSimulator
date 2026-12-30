@@ -1,7 +1,7 @@
 import { Parts, PI, faces } from './gfx.js';
 import { platformAt } from './geography.js';
 import { I5_SOUTH, MID, OUTLET_RADIUS, RAMP_TAPER, STAR_LAKE_EXIT, STREET_Y, expressway, freewayFrontage,
-  freewaySeam, northRamps, roadCenter, roadReservation, streetSeam } from './roads.js';
+  freewayDrop, freewaySeam, northRamps, roadCenter, roadReservation, streetSeam } from './roads.js';
 import { LANE, WALK } from './pavement.js';
 import { roadHalfWidth, roadNetwork, roadPath, streetLane } from './district-roads.js';
 import { ANGLE_LAKE, angleLakeEdge } from './airport-roads.js';
@@ -283,13 +283,17 @@ export function extensionRoads(route, crossings, bridges) {
     street('26th Ave S',9997,10216,[cross('S 259th Pl',-56),p(10038,-54),star(-66,-59),
       star(-67,-21),star(-66,19),cross('S 272nd St',-63)],2,8);
     street('S 270th St',10140,10160,[star(-67,-16),star(-51,-13),star(-33,-3),star(-16.45,-3)]);
-    // The freeway stop is on the southbound off-ramp, not a second
-    // parking aisle. Open from the shoulder before I-5 rises over 272nd.
-    const highway = expressway(route,at(STAR_LAKE_EXIT));
-    const exit = (u,h=0) => p(STAR_LAKE_EXIT,Math.abs(highway.offset)-highway.edge+.57-u*.21,h);
-    street('Star Lake freeway stop',STAR_LAKE_EXIT,10216,[exit(0),p(10118,20.1,.02),
-      star(19.5,-32),star(16.8,-11),star(16.5,7),star(16.5,27),star(15.7,42),
-      cross('S 272nd St',15.1,0)],1,0,{startEdge:exit});
+    // Peel off at the through-lane elevation. Only the bus ramp descends
+    // to the retained station entrance, not both I-5 carriageways.
+    const shoulder = (d,inset,h=0) => {
+      const m = STAR_LAKE_EXIT+d, highway = expressway(route,at(m));
+      return p(m,Math.abs(highway.offset)-highway.edge-inset,h-freewayDrop(route,at(m)));
+    };
+    const exit = (u,h=0) => shoulder(0,u*(LANE/2-.09)/roadHalfWidth(1)-1.2-LANE/2,h+.006);
+    street('Star Lake freeway stop',STAR_LAKE_EXIT,10216,[exit(0),shoulder(8,-1.82,.012),
+      shoulder(16,-.32,.016),shoulder(RAMP_TAPER,2.53,.021),p(10070,16.2,5.61),
+      p(10100,16.6,2.72),star(16.8,-32,.55),star(16.8,-18),star(16.5,7),
+      star(16.5,27),star(15.7,42),cross('S 272nd St',15.1,0)],1,0,{startEdge:exit,rampSide:-1});
     street('Military Rd neighborhood',10216,10322,[cross('S 272nd St',-63),cross('Military Rd S',-53),
       p(10280,-48),cross('S 288th St',-55)]);
     street('28th Ave S south',10322,10546,[cross('S 288th St',-55),p(10362,-45),p(10418,-47),
@@ -362,6 +366,7 @@ export function buildExtensionRoad(root,street) {
   const base = new Parts(root,bridge), apron = [], colors = [];
   let along = 0;
   road(name,points,lanes,{speed,marked:!!speed,samples:street.samples,frontage,divided,startEdge,endEdge,
+    opening:(a,c,k)=>rampSide && (k===rampSide || along<9),
     onSpan(a,c,w,raised) {
       if (rampSide) {
         const [x,,z] = a(0), [u,,v] = c(0);
@@ -378,6 +383,13 @@ export function buildExtensionRoad(root,street) {
         }
       }
       if (divided) base.beam(a(0,.44),c(0,.44),.49,.89,0xb8bcb8);
+      if (raised && rampSide) {
+        for (const u of [-w,w]) {
+          const p = a(u,-.92), q = c(u,-.92), y = STREET_Y-.18;
+          apron.push(...p,...q,q[0],y,q[2],...p,q[0],y,q[2],p[0],y,p[2]);
+          colors.push(0x909591,0x909591);
+        }
+      }
       if (raised) return;
       // Fill to the lower, mapped ground on the outside of the verge.
       for (const k of [-1,1]) {

@@ -1,10 +1,13 @@
-import { PI, Parts, glass, panel, print, stairs, unlit } from './gfx.js';
+import { DoubleSide, MeshLambertMaterial } from 'three';
+import { PI, Parts, glass, panel, print, stairs, texture, unlit } from './gfx.js';
 import { platformAt } from './geography.js';
 import { bridgeCover, stationCover, trackCoordinates } from './district-roads.js';
-import { expressway } from './roads.js';
+import { INNER, expressway, stationCrossings } from './roads.js';
 import { parkingRow, parkedBus } from './scenery.js';
 import { parkedExpress } from './vehicles.js';
-import { asphalt, bridge, glazing, masonry, railSteel } from './surfaces.js';
+import { asphalt, bridge, glazing, masonry, paintedSteel, railSteel, stationGlass } from './surfaces.js';
+import { columnHardware, downspout, stripLight } from './station-details.js';
+import { shrub } from './vegetation.js';
 import { asphalt as paving, paint } from './pavement.js';
 
 const steel = 0x465867, concrete = 0xb8bab3, silver = 0xcdd1cc;
@@ -207,16 +210,189 @@ export function transferGarage(frame,route,stop,rng) {
   b.finish();
 }
 
+// Share a single painted texture across the glass bays at each station.
+function artPanel(star) {
+  const map = texture(768,256,(c,w,h) => {
+    const colors = star ? ['#ffda52','#f39832','#e56030','#248493','#12537a'] :
+      ['#164755','#256975','#77b3a2','#a5bd68','#efae47','#ba6045','#46557f'];
+    const step = star ? 32 : 12;
+    c.fillStyle = '#213e43';
+    c.fillRect(0,0,w,h);
+    for (let x=0; x<w; x+=step) for (let y=0; y<h; y+=step) {
+      const wave = Math.sin(x*2*PI/w+y/90)+Math.cos(x*4*PI/w-y/103);
+      const index = Math.round((.5+.25*wave)*(colors.length-1));
+      c.fillStyle = colors[index];
+      c.fillRect(x,y,step-1,step-1);
+      if (!star) continue;
+      c.fillStyle = colors[(index+2)%colors.length];
+      for (let i=0;i<6;i++) {
+        const angle = i*PI/3+wave;
+        c.beginPath();
+        c.arc(x+16+8*Math.cos(angle),y+16+8*Math.sin(angle),3.5,0,2*PI);
+        c.fill();
+      }
+    }
+  });
+  return new MeshLambertMaterial({ map, side:DoubleSide, emissiveMap:map, emissive:0x777777,
+    transparent:star, opacity:star ? .82 : 1 });
+}
+
+// Both termini have two glazed entry halls under the island. Keep the
+// stair runs and lifts inside those halls, clear of the street between.
+export function downtownStation(frame,b,h,stop,name,icon) {
+  const federal = stop.name==='Federal Way Downtown', cross = stationCrossings[stop.name][0];
+  const roof = new Parts(stationCover(frame),paintedSteel,true);
+  const white = 0xecece5, charcoal = 0x324350, timber = 0xb57646;
+  const soffit = h-1.94, floor = h+.523;
+  const title = print(`${stop.name.toUpperCase()} STATION`,'#ffffff','#243137',1152,86);
+  const art = federal ? null : artPanel(false);
+  for (const k of [-1,1]) {
+    const front = cross+k*10, far = k*34, z = (front+far)/2, depth = Math.abs(far-front);
+    const hall = new Parts(stationCover(frame),masonry,true), windows = hall.layer(stationGlass);
+    // Cover the sidewalk up to the street, including its rounded 2 m seam.
+    b.box(0,.021,z,2*INNER,.14,depth+10,0xc9c5b8);
+    b.box(0,soffit-.25,z,11.93,.5,depth+.62,concrete);
+    for (const side of [-1,1]) {
+      const x = side*5.8;
+      for (const v of [front,far]) {
+        b.box(x*.89,soffit/2,v,.66,soffit,.89,concrete);
+        b.box(x*.89,soffit+.32,v,.78,.87,1.13,concrete);
+      }
+      windows.box(x,soffit/2,z,.055,soffit-.12,depth,0x8ab7c8);
+      const bays = Math.round(depth/1.47);
+      for (let i=0;i<=bays;i++) hall.box(x,soffit/2,front+k*i*depth/bays,.13,soffit,.096,silver);
+      for (const y of [.26,2.49,3.5,4.82,6.18]) hall.box(x,y,z,.16,.089,depth,silver);
+      hall.box(side*6.55,3.69,z,1.91,.24,depth+.49,charcoal);
+      stripLight(hall,side*6.89,3.53,z,depth);
+      panel(hall.parent,name,side*5.92,2.98,z,5.07,1,side*PI/2);
+      if (federal) {
+        for (let i=0;i<bays;i++) {
+          const v = front+k*(i+.5)*depth/bays;
+          hall.box(x-side*.16,5.63,v,.16,3.12,depth/bays-.13,
+            [0x406c8d,0x5aa4bf,0xa8c8cb,0xe2b766,0xb78e55][i%5],0,side*.43);
+        }
+      } else {
+        panel(hall.parent,art,side*5.91,5.61,front+k*4.48,8.76,3.09,side*PI/2);
+        b.box(side*8.94,.28,z,1.75,.46,depth-1,0x848a7c);
+        for (let v=2;v<depth-1;v+=2.15) shrub(b,side*8.94,.66,front+k*v,1.57,.97,2.07);
+      }
+      // Concrete edge beams are below the nameboards on both tracks.
+      b.box(side*5.86,h-.85,k*20,.22,1.56,40,0xc7c5b9);
+      hall.box(side*5.98,h-.17,k*20,.14,.19,40,silver);
+    }
+    // Flank the central lift, leaving its ground-floor doors accessible.
+    const start = front+k*1.64, rise = soffit-.5, head = start+k*rise*1.63;
+    for (const x of [-2.38,2.38]) {
+      stairs(hall,x,head,rise,1.94,-k,.1);
+      hall.beam([x,0,start],[x,rise,head],2.08,.31,steel);
+      for (const side of [-1,1]) {
+        const edge = x+side*1.05;
+        windows.beam([edge,.61,start],[edge,rise+.61,head],.09,.97,0x98c3d1);
+        hall.beam([edge,1.15,start],[edge,rise+1.15,head],.117,.12,charcoal);
+      }
+    }
+    const lift = k*26;
+    b.box(0,soffit/2,lift,2.43,soffit,3.74,0x777d7d);
+    hall.box(0,1.39,lift-k*1.91,1.96,2.72,.12,charcoal);
+    for (const side of [-1,1]) {
+      hall.box(side*.43,1.29,lift-k*1.98,.84,2.43,.055,silver);
+      hall.box(0,floor+1.4,lift+side*1.34,1.67,2.82,.13,steel);
+      hall.layer(glazing).box(0,floor+1.16,lift+side*1.412,1.39,2.28,.044,0x7098ab);
+      for (const dz of [-1.34,0,1.34]) hall.box(side*.82,floor+1.39,lift+dz,.11,2.82,.095,silver);
+      windows.box(side*.825,floor+1.56,lift,.06,2.49,2.63,0x96cbd8);
+    }
+    hall.box(0,floor+2.91,lift,1.94,.2,3.04,white);
+    const face = k>0 ? PI : 0;
+    hall.box(0,4.02,front-k*.94,13.54,.39,3.07,federal ? charcoal : timber);
+    hall.box(0,4.39,front-k*2.38,13.62,.95,.21,charcoal);
+    panel(hall.parent,title,0,4.39,front-k*2.494,12.43,.89,face);
+    windows.box(0,5.64,front,11.54,3.12,.075,0x92bdca);
+    for (let j=-4;j<=4;j++) hall.box(j*1.43,5.64,front,.08,3.12,.15,silver);
+    for (const side of [-1,1]) {
+      windows.box(side*4.61,1.94,front,2.27,3.71,.081,0x8ab8c4);
+      hall.box(side*3.46,1.97,front,.17,3.95,.24,silver);
+      panel(hall.parent,icon,side*4.42,2.8,front-k*.136,1.16,1.16,face);
+      hall.box(side*4.42,1.12,front-k*.37,.75,2.12,.56,steel);
+      hall.layer(unlit).box(side*4.42,1.45,front-k*.66,.58,.39,.036,0x90c8d9);
+      for (const x of [2.9,6.23,9.66]) b.cyl(side*x,.68,front-k*2.12,.095,1.2,steel);
+    }
+    hall.finish();
+  }
+
+  // The Federal Way clerestory stands above two lower metal eaves.
+  // Redmond has a low, continuous white brow and a strip of roof glass.
+  const top = h+(federal ? 5.89 : 4.98);
+  for (const k of [-1,1]) {
+    const x = k*(federal ? 1.55 : 1.37), width = federal ? 1.67 : 1.94;
+    roof.box(x,h+4.79,0,width,.21,74,white,0,0,k*(federal ? .037 : -.135));
+    roof.box(k*2.36,h+(federal ? 4.82 : 4.65),0,.15,.29,74.34,silver);
+    stripLight(roof,k*1.84,h+4.49,0,73.68);
+    if (federal) {
+      roof.layer(stationGlass).box(k*.81,h+5.28,0,.074,1.25,73.96,0x92bfd1);
+      roof.box(k*.54,top,0,1.09,.16,74.5,white);
+      for (let j=-30;j<=30;j++) roof.box(k*.82,h+5.28,j*1.22,.118,1.22,.079,silver);
+      for (let j=0;j<6;j++) roof.box(k*(.067+j*.132),top-.13,0,.121,.12,74,timber);
+    } else {
+      roof.layer(stationGlass).box(k*.24,top-.064,0,.48,.083,74,0x99c7d1);
+      for (let j=-18;j<=18;j++) roof.box(k*1.17,h+4.77,j*2,2.35,.16,.09,white,0,0,-k*.128);
+      for (const end of [-1,1]) for (let j=0;j<3;j++) {
+        const z = end*(11.8+2.07*j);
+        roof.box(k*.055,floor+.56,z,.09,1.07,2.04,0x346995);
+        roof.box(k*.072,floor+.56,z-.93,.095,1.09,.083,0xc65b36);
+      }
+    }
+  }
+  for (const z of [-32,-21,-13,-10,-6,-4,4,6,10,13,21,32]) {
+    roof.box(0,h+4.58,z,4.54,.19,.17,steel);
+    if (![6,13,21].includes(Math.abs(z))) continue;
+    for (const k of [-1,1]) {
+      const x = k*(federal ? .78 : .28);
+      roof.box(x,h+2.56,z,.149,4.12,.21,federal ? silver : charcoal);
+      roof.beam([x,h+3.86,z],[k*2.23,h+4.66,z],.108,.15,silver);
+      columnHardware(roof,x,floor,z,h+3.9);
+    }
+  }
+  roof.finish();
+}
+
+function starLakeCanopy(frame,h,k,pattern) {
+  const b = new Parts(stationCover(frame),paintedSteel,true), glass = b.layer(stationGlass);
+  const x = k*6.935, back = k*8.73;
+  b.box(x,h+4.77,0,4.67,.18,77,0xdadeda,0,0,-k*.063);
+  b.box(k*4.64,h+4.93,0,.16,.27,77.25,silver);
+  b.box(back,h+4.63,0,.33,.35,77.19,0xf1f1ed);
+  stripLight(b,k*5.42,h+4.58,0,76.86);
+  for (const z of [-10,-4,4,10]) b.box(x,h+4.57,z,3.46,.21,.16,silver);
+  for (const z of [-36,-30,-24,-18,-12,-6,0,6,12,18,24,30,36]) {
+    b.box(k*8.48,h+2.58,z,.17,4.12,.2,silver);
+    b.beam([k*8.5,h+4.49,z],[k*4.69,h+4.77,z],.17,.21,steel);
+    columnHardware(b,k*8.48,h+.523,z,h+4.33);
+  }
+  downspout(b,k*8.32,h+.523,-30,h+4.52);
+  for (let i=-6;i<6;i++) {
+    if (i===-6 || i===4 || i===5) continue;
+    const z = 6*i+3;
+    glass.box(back,h+2.54,z,.071,3.97,5.99,0x92bbcf);
+    if (i!==-3 && i!==1) panel(b.parent,pattern,back,h+2.56,z,5.99,3.46,k*PI/2);
+    for (const y of [.69,1.33,3.98,4.45]) b.box(back,h+y,z,.156,.087,6,silver);
+    for (const d of [-3,-1.5,0,1.5]) b.box(back,h+2.52,z+d,.177,4.07,.079,silver);
+  }
+  b.finish();
+}
+
 export function starLakePassage(frame,height) {
   const b = new Parts(frame,masonry,true), roof = new Parts(stationCover(frame),bridge,true);
+  const pattern = artPanel(true);
   // Retained embankment with a lit public passage through the south end.
   const lintel = height-2.03;
   for (const [a,c] of [[-41,15],[22,45]]) {
     const d = c-a, z = (a+c)/2;
     b.box(0,lintel/2,z,16.49,lintel,d,0x939792);
     for (const k of [-1,1]) {
-      for (let j=0; j<d; j+=2)
-        b.box(k*8.24,lintel/2,a+j+1,.18,lintel,1.95,j%4 ? 0xb5b6ae : 0xa9aba6);
+      for (let j=0; j<d; j+=2) {
+        const w = Math.min(2,d-j);
+        b.box(k*8.24,lintel/2,a+j+w/2,.18,lintel,w-.04,j%4 ? 0x9da5a5 : 0x959d9e);
+      }
       b.box(k*8.27,lintel-.25,z,.32,.54,d,silver);
     }
   }
@@ -224,10 +400,20 @@ export function starLakePassage(frame,height) {
   b.box(0,lintel-1.59,18.5,16.69,3.23,7.14,0x81898a);
   for (let i=-7; i<=7; i++) {
     b.layer(unlit).box(i,lintel-3.26,18.5,.144,.09,6.98,0xfff0c8);
-    for (const k of [-1,1]) b.box(i,2.02,18.5+k*3.4,.95,3.51,.12,
-      [0x3591a3,0x335885,0x74b4ac,0xdcab54][(i+7)%4]);
+    for (const k of [-1,1]) {
+      b.box(i,2.02,18.5+k*3.4,.99,3.51,.12,0x514943);
+      for (const y of [1.21,2.5])
+        b.layer(unlit).box(i,y,18.5+k*3.33,.47,.47,.048,(i+k)%3 ? 0xffc878 : 0xffe2ac,0,0,i*.46);
+    }
   }
   for (const k of [-1,1]) {
+    starLakeCanopy(frame,height,k,pattern);
+    b.box(k*8.36,height-1.56,2,.56,1.08,85.8,0x8d9899);
+    for (const [a,c] of [[-33,23.6],[28.4,34]]) {
+      b.box(k*8.91,height+.7,(a+c)/2,.17,.39,c-a,silver);
+      b.box(k*8.91,height+1.53,(a+c)/2,.11,.11,c-a,steel);
+      for (let z=a;z<c;z+=1.8) b.box(k*8.91,height+1.15,z,.073,.95,.079,steel);
+    }
     // North ramps wrap around the end of the retained platform. The
     // southern stairs land beside, rather than inside, the lift towers.
     const ramp = k*9.58;
@@ -239,13 +425,20 @@ export function starLakePassage(frame,height) {
         roof.box(ramp+u,height+.96-(height+.45)*j/20,-35+j*2.325,.075,1.04,.082,steel);
     }
     b.box(ramp,.026,13,2.25,.14,5.71,concrete);
-    const x = k*9.53;
-    roof.box(x,(height+3.49)/2,26,2.66,height+3.49,4.67,0x846443);
-    screen(roof,x+k*1.34,26,height+3.49,4.12,silver);
+    // Fit the stairs and lift inside the 12.2 m curb on the garage side.
+    const x = k*9.21;
+    roof.box(x,(height+4.48)/2,26,2.12,height+4.48,4.67,steel);
+    screen(roof,x+k*1.07,26,height+4.48,4.12,silver);
     roof.box(k*8.69,height+.27,26,3.23,.53,4.24,concrete);
-    roof.box(x,height+3.52,26,3.12,.28,5.26,silver);
-    stairs(roof,k*11.95,35,height+.43,1.77,-1,.09);
-    roof.box(k*10.1,height+.23,36,5.71,.59,2.39,concrete);
+    roof.box(k*9.85,height+4.62,28.88,4.56,.28,18.68,silver);
+    for (let i=0;i<=24;i++) {
+      const z = 19.84+i*.75;
+      roof.box(k*12.02,height+2.41,z,.32,4.42,.085,0xe0e3e4,0,k*.38);
+      if (i%8===0) roof.box(k*12.02,(height+.21)/2,z,.18,height+.21,.2,silver);
+    }
+    roof.box(k*11.98,height+.17,28.84,.38,.36,18.39,silver);
+    stairs(roof,k*11.19,36.25,height+.43,1.47,-1,.09);
+    roof.box(k*9.69,height+.23,37.21,4.81,.59,2.39,concrete);
     b.box(k*10.4,.031,18.5,3.53,.13,9.13,concrete);
     const sign = print(k>0 ? 'Freeway Station' : 'Buses & parking');
     panel(frame,sign,k*8.48,3.58,18.5,5.31,.91,k*PI/2);

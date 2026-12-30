@@ -26,8 +26,6 @@ const interurban = [[7876,-32,.012],[7876,-36,.045],[7880,-40,.082],[7890,-42],[
 const east = [
   [5322,'23rd Ave S',2,31,31],
   [5959,'77th Ave SE',2,32,32], [6031,'80th Ave SE',4,32,32],
-  [6069,'Island Crest Way',4,31,31], [6099,'Shorewood Dr',2,31,31,-9],
-  [6129,'N Mercer Way',2,32,32], [6157,'E Mercer Way',2,31,31],
   [6808,'112th Ave SE',4,24,24],
   [7813,'NE 12th St',4,24,24], [7888,'NE Spring Blvd',4,24,40],
   [7952,'120th Ave NE',4,24,40], [8068,'123rd Ave NE',2,24,40],
@@ -53,9 +51,6 @@ export function overheadRoads(route) {
       if (plaza) return Math.abs(along) < half+2+r && across > -right-5-r && across < left+5+r;
       if (through) return Math.abs(along) < half+2+r+Math.abs(bend) &&
         across > -right-run-7-r && across < left+run+7+r;
-      if (bend && Math.abs(across) > (across < 0 ? right : left)+run-r)
-        return Math.abs(across) < (across < 0 ? right : left)+run+25+r &&
-          Math.abs(along-Math.sign(across)*bend) < 28+r;
       const shoulder = Math.abs(along) < half+2+r+Math.abs(bend) && across > -right-run-7-r && across < left+run+7+r;
       return shoulder || Math.abs(along) < 21+r &&
         (Math.abs(across+right+run+6) < 5+r || Math.abs(across-left-run-6) < 5+r);
@@ -76,10 +71,6 @@ export function overheadRoads(route) {
         a > 32-r && a < 115+r && verge.some(occupied => occupied(u,v,r));
     }});
   } else {
-    // The north landing turns back onto the island. A generic straight
-    // cross street at the foot of E Mercer Way would extend over the lake.
-    const mercer = roads.find(o => o.name==='N Mercer Way');
-    mercer.join = roads.find(o => o.name==='E Mercer Way');
     const s = platformAt(route,9700), [x,,z] = route.geo.track.point(s,MID);
     const angle = route.geo.track.yaw(s)+(route.reverse ? 0 : PI);
     const c = Math.cos(angle), t = Math.sin(angle);
@@ -457,21 +448,15 @@ export function roadBridge(parent, route, crossing) {
   const cheeks = [];
   // Sample the actual road edges. Straight beams spanning an entire
   // approach leave daylight under the eased crest and across bends.
-  const busEntry = (x,k) => marker===974 && k<0 && x>17 && x<37;
-  road(name,points,lanes,{speed:10,opening:(a,c,k)=>busEntry((a.x+c.x)/2,k),onSpan(a,c,half,raised) {
+  // Leave the bus entrance and the turns onto 80th clear of raised curbs.
+  const opening = (x,k) => k<0 && (marker===974 && x>17 && x<37 || marker===6031 && Math.abs(x)>57.65);
+  road(name,points,lanes,{speed:10,opening:(a,c,k)=>opening((a.x+c.x)/2,k),onSpan(a,c,half,raised) {
     const x = (a(0)[0]+c(0)[0])/2;
     const ramp = x < -right || x > left;
     for (const k of [-1,1]) {
-      if (busEntry(x,k)) continue;
-      const trail = name === 'Shorewood Dr' && k > 0;
-      const u = k*(half+(trail ? 3.22 : .65));
-      b.beam(a(k*(half+.65),-.26),c(k*(half+.65),-.26),1.41,.78,concrete);
-      if (trail) {
-        const center = half+1.84;
-        b.beam(a(center,-.21),c(center,-.21),2.91,.69,concrete);
-        b.layer(railSteel).beam(a(center,.147),c(center,.147),2.75,.026,paving);
-        b.beam(a(center,.169),c(center,.169),.088,.018,0xdaba55);
-      }
+      if (opening(x,k)) continue;
+      const u = k*(half+.65);
+      b.beam(a(u,-.26),c(u,-.26),1.41,.78,concrete);
       if (ramp) {
         const [x,y,z] = a(u,-.57), [p,q,r] = c(u,-.57);
         cheeks.push(x,-.74,z, p,-.74,r, x,y,z, x,y,z, p,-.74,r, p,q,r);
@@ -489,36 +474,16 @@ export function roadBridge(parent, route, crossing) {
     const head = k < 0 ? -right : left, foot = head+k*run;
     b.box(foot+k*3,-.26,k*bend,6,.58,half*2,concrete);
     const corner = foot+6*k;
-    if (k>0 && crossing.join) {
-      const next = crossing.join, at = trackCoordinates(route,frame);
-      const x = next.left+next.run+6;
-      const landing = at(next.marker,-x,end), tip = at(next.marker,-x-8,end);
-      const dx = (tip[0]-landing[0])/8, dz = (tip[2]-landing[2])/8;
-      road('N Mercer Way bend',[[corner,end,0],[corner+8,end,2],tip,landing],2,{
-        startEdge:(u,h=0)=>[corner,end+h,u],
-        endEdge:(u,h=0)=>[landing[0]+dz*u,end+h,landing[2]-dx*u]
-      });
-    } else if (crossing.through) {
+    if (crossing.through) {
       for (let i=-half+1; i<half; i+=1.45)
         b.box(foot-.36*k,end+.12,k*bend+i,2.16,.022,.59,white);
-    } else if (bend) {
-      const turn = Math.sign(bend);
-      road(`${name} approach`,[[corner,.096,k*bend],[corner+7*k,.096,k*(bend+turn)],
-        [corner+12*k,.096,k*(bend+8*turn)],[corner+13*k,.096,k*(bend+24*turn)]],2,
-        { onSpan(a,c,w) { b.beam(a(0,-.51),c(0,-.51),w*2+.31,.97,concrete); } });
-      for (const side of [-1,1]) {
-        const z = k*bend+side*(half+4.71);
-        b.box(foot+2*k,-.32,z,8,1.06,3.55,0x6f8b50);
-        for (const i of [1,4]) shrub(b,foot+i*k,.58,z,2.85,1.02,1.74);
-        tree(b,foot+3*k,.17,z,7.3,.46);
-      }
     } else if (marker === 5959 || marker === 6031) {
       // The station district owns N Mercer Way and the SE 27th St
       // frontage, including the roundabout at the north end of 77th.
       b.layer(asphalt).box(corner-1.64*k,.03,0,5.7,.106,half*2+.63,roadColor);
       for (let i=-half+1; i<half; i+=1.17)
         b.box(foot+1.16*k,.157,i,1.91,.023,.54,white);
-    } else if (k<0 || name!=='E Mercer Way') {
+    } else {
       road(`${name} approach`,[[corner,.105,-20],[corner,.108,0],[corner,.105,20]],2);
       b.box(corner,-.35,0,7.66,.86,40,concrete);
       for (const side of [-1,1]) {
@@ -543,7 +508,7 @@ export function roadBridge(parent, route, crossing) {
   for (const k of [-1,1]) {
     const z = k*(half+.65);
     for (let x = 8-right; x < left; x+=23) {
-      if (busEntry(x,k)) continue;
+      if (opening(x,k)) continue;
       metal.cyl(x,deck+3.86,z,.082,7.62,steel);
       metal.beam([x,deck+7.61,z],[x,deck+8,z-k*1.69],.12,.11,steel);
       metal.box(x,deck+7.92,z-1.79*k,.39,.103,.86,white);
@@ -552,18 +517,6 @@ export function roadBridge(parent, route, crossing) {
   for (let i = -half+1; i < half; i+=2.33) {
     b.box((left-right)/2,deck-1.07,i,left+right,.34,.46,0x878e8c);
     metal.box((left-right)/2,deck-1.26,i,left+right,.087,.66,0x657476);
-  }
-  if (name === 'Shorewood Dr') {
-    // I-90 Trail follows the north edge of Shorewood Drive. Extend the
-    // verge into the wooded south bank, clear of the curving sidewalks.
-    for (const k of [-1,1]) for (let i=0; i<7; i++) {
-      const x = k*(34+i*3.72), z = k*(10+i%3*1.75);
-      tree(b,x,0,z,8+i%4*1.72,.34+i*.087);
-      shrub(b,x,.62,z-2.24*k,3.44,1.59,4.61);
-    }
-    const foot = left+run+6, y = end+.15;
-    walkway(root,[[foot-.31,y,-10.34],[foot+4,.11,-9.88],[foot+6,.11,1],[foot+6,.11,11]],2.72,true);
-    walkway(root,[[-foot+.31,y,21.68],[-foot-6,.11,21.96],[-foot-7,.11,30]],2.72,true);
   }
   if (entry) streetEntry(b,route.height(s)-STREET_Y,0,dir,marker === 974,0xb75d3a,deck,half+.42);
   const walls = faces(root,cheeks,Array(cheeks.length/9).fill(0x969a92));

@@ -68,10 +68,14 @@ leads to the paths through the natural area and North Seattle College.
 Kent and Federal Way
 From Angle Lake, follow I-5 over S 200th and under S 216th. At Kent Des
 Moines, follow S 236th across Pacific Highway S toward Highline College.
-South of Midway, the route runs beside woods and housing. Star Lake has
-two side platforms with ramps at one end and a lit passage from the garage
-to the freeway bus stop at the other. Look west of the Federal Way bus loop
-for Town Square Park and the performing arts center. The Commons is across
+South of Midway, the route runs beside woods and housing.
+I-5 stays above the cross streets through Star Lake and S 288th, then
+descends to pass under S 320th. Only the bus ramp drops to Star Lake's
+freeway stop. A lit passage connects the stop to the garage below the
+colored glass of the two side platforms. At Federal Way Downtown, look
+for the glazed entrances on either side of S 319th Place and the raised
+window strip above the island platform. Town Square Park and the
+performing arts center are west of the bus loop. The Commons is across
 S 320th Street.
 
 Redmond
@@ -84,7 +88,8 @@ with the east pair on opposite sides of the lift. Orbit cuts away the
 garage when it blocks the train. Follow the street around the end of the
 bays to NE 70th and 176th.
 At Downtown Redmond, 166th crosses under the station between Cleveland
-Street and Town Center.
+Street and Town Center. Look for the timber entrance canopies, colored
+glass and planted walkways on both sides of the crossing.
 
 Underground stations
 Use Cab or Passenger for the ceilings and Orbit for a cutaway. Look for
@@ -195,15 +200,17 @@ Choose Orbit (4), zoom out and drag right for the trusses and pedestrian
 bridges. Face west with the horizon in view to follow arriving and departing
 aircraft. Look beyond the spiral ramps of the garage for the raised C
 Concourse and the aerial walkway from the S gates to International Arrivals.
-Continue on the viaduct along 28th Avenue S to Angle Lake. On the northbound
+Continue on the viaduct along 28th Avenue S to Angle Lake. Above S 200th,
+colored discs hang between the two wave-shaped roofs. On the northbound
 trip, start at Angle Lake and look left for the airport.
 
 East Channel Bridge
 On the 2 Line from Redmond, leave South Bellevue for Mercer Island.
 Look right over westbound I-90 for Lake Washington and the green Exit 8
 sign for E Mercer Way. In Orbit (4), zoom out and lower the camera to
-see the two decks on their concrete piers. The floating bridge is on
-the other side of Mercer Island, toward Judkins Park.
+see the two decks on their concrete piers. The approach from the shore
+stays open to 80th Ave SE, the first overpass at the station. The floating
+bridge is on the other side of Mercer Island, toward Judkins Park.
 
 Bellevue
 Select South Bellevue on the 2 Line map to see Bellevue Way SE, the
@@ -587,7 +594,11 @@ https://www.openstreetmap.org/way/940481177
 https://www.openstreetmap.org/way/842065364
 https://www.openstreetmap.org/way/1144978782
 https://www.openstreetmap.org/way/1113187235
+https://www.openstreetmap.org/way/1288478580
+https://www.openstreetmap.org/way/1288478581
 https://www.openstreetmap.org/way/161639678
+https://www.openstreetmap.org/way/1510432383
+https://www.openstreetmap.org/way/1510432384
 https://www.openstreetmap.org/way/377367750
 https://www.openstreetmap.org/way/1141452288
 https://www.openstreetmap.org/way/1433102302
@@ -669,7 +680,7 @@ https://www.lumenfield.com/plan-your-visit/parking-transportation
 https://www.openstreetmap.org/#map=16/47.5925/-122.3318
 
 East Channel Bridge
-The 678 m rail span is modeled at 224 m in the shortened drive. The
+The 678 m rail span is modeled at 300 m in the shortened drive. The
 station positions and the bridge endpoints on the route map stay fixed.
 The decks, north-side trail, shorelines and docks use simplified
 OpenStreetMap geometry. Road grades and pier spacing are illustrative.
@@ -726,6 +737,7 @@ https://www.openstreetmap.org/way/23772636
 https://www.openstreetmap.org/way/23772637
 https://www.openstreetmap.org/way/734002404
 https://www.openstreetmap.org/way/869951038
+https://www.openstreetmap.org/way/436819522
 https://hewittseattle.com/project/tukwila-international-boulevard-station/
 https://hewittseattle.com/project/seatac-airport-station/
 https://www.portseattle.org/sea/parking/parking-information

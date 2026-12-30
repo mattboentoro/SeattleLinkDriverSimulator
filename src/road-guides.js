@@ -25,7 +25,7 @@ const south = [
   [9520,'N','150','24th Ave S',null,509],
   [9859,'N','149','Kent','Des Moines',516],
   [9912,'S','147','S 272nd St','Star Lake'],
-  [10082,'S','147','S 272nd St','Star Lake'],
+  [9970,'S','147','S 272nd St','Star Lake'],
   [10268,'N','147','S 272nd St','Star Lake'],
   [10458,'S','143','S 320th St','Federal Way']
 ];

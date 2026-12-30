@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh } from 'three';
 import { ease, faces, mix } from './gfx.js';
 import { water } from './water.js';
-import { terrainAt } from './routes.js';
+import { terrainAt, trackStep } from './routes.js';
 import { inAirport, inBellevue, inExtension, inSeattleDistrict, platformAt } from './geography.js';
 import { streetsFor } from './road-guides.js';
 import { CURB, LANE, WALK, asphalt, carriageway, gold, paint, sidewalk, street } from './pavement.js';
@@ -25,7 +25,7 @@ export const RAINIER_AVE = 5255;
 export const SOUTH_BELLEVUE = { center:6595, entries:[[31,-42],[39.25,-8],[29,54]], end:6700 };
 export const SPRING = { start:7856, end:8140 };
 export const SURREY_TURN = 6840, LAKE_BELLEVUE = 7774;
-export const STAR_LAKE_EXIT = 10110;
+export const STAR_LAKE_EXIT = 10020;
 export const roadCenter = side => MID + side * (INNER + WALK);
 export const OUTER = 82, RIM = 68;
 export const FRONTAGE_HALF = 74, OUTLET_RADIUS = 14;
@@ -65,9 +65,10 @@ const i5North = [[-600,-66],[12,-66,0],[72,-39,0],[198,-39,0],[244,-46,.09],
   [932,30],[1030,34],[1150,32,-.02],[1250,30,0],[1378,37,0],[1468,31,-.008],[1820,30,0],
   [1916,41,.1],[2008,48,0],[2076,40,0],[2130,41,.07],[2170,48,0]];
 export const I5_SOUTH = 9300;
-const i5South = [[I5_SOUTH,-52,.38],[9356,-37,0],[9576,-39,-.04],[9622,-49,-.53],[9650,-64,-.08],
-  [9748,-66,-.02],[9800,-47,.42],[9860,-32,0],[10080,-32,0],[10148,-40,0],[10252,-31,0],[10462,-32,0],
-  [10532,-42,0],[10560,-42,-.07],[10626,-65,0],[11250,-66,0]];
+const i5South = [[I5_SOUTH,-52,.38],[9356,-37,0],[9460,-38,-.03],[9560,-50,-.2],
+  [9652,-64,-.045],[9730,-61,.055],[9807,-48,.03],[9920,-34,0],
+  [10030,-34,0],[10110,-40,-.11],[10195,-43,0],[10280,-43,.022],[10370,-36,0],
+  [10430,-37,-.035],[10500,-43,-.14],[10579,-59,-.12],[10654,-65,0],[11250,-66,0]];
 const sr520 = [[8504,-66],[8540,-54],[8580,-32],[8650,-28],[8768,-32],[8920,-27],
   [9090,-28,0],[9152,-34,-.081],[9220,-38,0],[9296,-28,0],[9364,-34,0],[9432,-29,.043],
   [9654,-27,-.12],[9700,-42,0]];
@@ -92,17 +93,22 @@ export const northRamps = [
 export const RAMP_TAPER = 28;
 const shorelineGrades = [[1260,-1],[1375,1],[1402,1],[1508-RAMP_TAPER,0],[1548,0],
   [1680,1],[1727,1],[1818-RAMP_TAPER,0],[1834,0],[1906,-1]];
-const southGrades = [[7966,-1,8002],[9634,-1],[9997,-1],[10216,-1,10246],[10322,-1],[10694,1]];
+// One crest over the Kent and Star Lake underpasses, then a continuous
+// descent to S 320th. Separate ramps per street produced a trough between
+// Military Road and S 288th in the shortened alignment.
+const federalGrades = [[9410,0],[9622,-1],[10336,-1],[10680,1],[10708,1],[10920,0]];
+const southGrades = [[7966,-1,8002]];
 const eastGrades = [[8601,-1,8661],[8749,1],[9523,-1,9545]];
 export function freewayDrop(route,s) {
   const m = route.geo.outbound(s+24);
   // The level rail plinth sits above the road girders. Preserve the
   // sightline over the parapet even on the compressed crossing.
   if (m > 2170 && m < (route.line === 1 ? 7915 : 8550)) return 1.65*ease(route.geo.channelRamp(s));
-  if (m>=shorelineGrades[0][0] && m<=shorelineGrades.at(-1)[0]) {
+  const profile = route.line===1 && m>=I5_SOUTH ? federalGrades : shorelineGrades;
+  if (m>=profile[0][0] && m<=profile.at(-1)[0]) {
     let i = 1;
-    while (m>shorelineGrades[i][0]) i++;
-    const [a,from] = shorelineGrades[i-1], [b,to] = shorelineGrades[i];
+    while (m>profile[i][0]) i++;
+    const [a,from] = profile[i-1], [b,to] = profile[i];
     return 6.54*mix(from,to,ease((m-a)/(b-a)));
   }
   const grades = m < 2200 ? northGrades : route.line === 1 ? southGrades : eastGrades;
@@ -367,7 +373,8 @@ export function intersections(route) {
   }
   for (const crossing of roads) {
     const drop = freewayDrop(route,crossing.s);
-    if (Math.abs(drop)>6) {
+    // The Highline campus streets stop on the station side of I-5.
+    if (Math.abs(drop)>6 && crossing.name!=='S 236th St' && crossing.name!=='S 240th St') {
       crossing.frontage = freewayFrontage(expressway(route,crossing.s),drop);
       if (crossing.name==='Kent Des Moines Rd') crossing.frontage = route.reverse ? 87 : -87;
       const marker = route.geo.outbound(crossing.s+24);
@@ -459,7 +466,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       }
       continue;
     }
-    const sample = Math.floor(s / 8) * 8 + 4;
+    const step = trackStep(route,s), sample = Math.floor(s/step)*step+step/2;
     const { area, eastChannel } = terrainAt(route, sample);
     const lake = area === 'lake';
     const channel = riverAt(route, mid);
@@ -511,7 +518,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       }
     }
     const crossing = hwy && !hwy.split && Math.min(Math.abs(left)-from.edge,Math.abs(right)-to.edge) < INNER;
-    const underFreeway = cross?.under && freewayDrop(route,mid) < -6;
+    const underFreeway = cross?.under && cross.frontage!==undefined && freewayDrop(route,mid) < -6;
     if (hwy) {
       const y = STREET_Y-freewayDrop(route,s), endY = STREET_Y-freewayDrop(route,t);
       const stripe = (a,b,c,d,color) => quad(ground(s,MID+left+a,y),ground(s,MID+left+b,y),

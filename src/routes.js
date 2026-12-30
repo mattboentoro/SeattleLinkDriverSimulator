@@ -194,6 +194,14 @@ function elevationProfile(route) {
   };
 }
 
+// Only split a track cell that straddles a bridge joint. Road shading,
+// piers and the rail bed must change at the same cross-section.
+export function trackStep(route,s) {
+  const channel = route.geo.eastChannel;
+  const mid = Math.floor(s/8)*8+4;
+  return channel && (mid===channel.deckStart || mid===channel.deckEnd) ? 4 : 8;
+}
+
 export function terrainAt(route, s) {
   const station = route.stops.find(stop => s >= stop.s - 72 && s < stop.s + 22);
   const marker = route.geo.outbound(s + 24);

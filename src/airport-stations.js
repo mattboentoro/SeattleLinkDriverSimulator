@@ -5,7 +5,7 @@ import { stationFrame } from './airport-roads.js';
 import { bridge, glazing, paintedSteel, stationGlass } from './surfaces.js';
 import { bench, columnHardware, downspout, stripLight } from './station-details.js';
 
-const steel = 0x566972, white = 0xecf0ee, concrete = 0xb9b9af, dark = 0x253946;
+const steel = 0x566972, white = 0xecf0ee, concrete = 0xb9b9af, dark = 0x253946, silver = 0xb9c4c9;
 export const SEA_WALK = 6.72;
 
 function walkway(b, windows, x, z, endX, endZ) {
@@ -177,49 +177,88 @@ function tukwila(frame, b, windows, up, h, name) {
   }
 }
 
-function angleLake(frame, b, up, h, name) {
+function angleLake(frame,b,windows,up,h,name) {
   for (const k of [-1, 1]) {
     const z = 21 * k;
     b.box(0, h / 2 - .5, z, 6.42, h - .95, 6.68, 0x73665d);
-    b.layer(glazing).box(-3.27,h/2-.5,z,.18,h-.95,5.33,0x4b7685);
+    for (const side of [-1,1]) {
+      const x = side*3.32;
+      b.layer(glazing).box(x,h/2-.51,z,.18,h-1.03,5.87,0x4b7685);
+      for (let j=-2;j<=2;j++) b.box(x+side*.11,h/2-.5,z+j*1.41,.115,h-.99,.11,silver);
+      for (const y of [.26,2.56,3.59,5.49,7.39]) b.box(x+side*.12,y,z,.14,.095,5.96,steel);
+      b.box(side*4.72,3.74,z,3.03,.18,7.16,steel);
+      panel(frame,name,side*3.53,3.04,z,4.85,.91,side*PI/2);
+      b.box(side*3.51,1.36,z,.1,2.57,2.91,dark);
+      for (const leaf of [-1,1]) {
+        b.layer(glazing).box(side*3.58,1.34,z+leaf*.69,.05,2.39,1.28,0x658c9c);
+        b.box(side*3.64,1.26,z+leaf*.17,.066,.69,.065,silver);
+      }
+      windows.box(side*5.87,h+1.19,k*19.72,.06,2.41,39.25,0x97c2d5);
+      b.box(side*5.87,h+2.44,k*19.72,.15,.11,39.4,silver);
+      for (let j=0;j<=13;j++) b.box(side*5.87,h+1.14,k*(.12+j*3),.14,2.49,.087,steel);
+    }
     b.box(3.36,h-2.65,z,.22,2.47,5.81,white);
     for (const dz of [-2.24,2.24]) b.box(5.4,.29,z+dz,3.53,.42,.17,steel);
-    b.box(3.24, 1.91, z, .19, 3.42, 5.03, 0x385869);
-    b.box(4.37, 3.72, z, 2.86, .2, 6.98, steel);
-    for (const dx of [-2.54, 0, 2.54]) b.box(3.4, 1.89, z + dx, .17, 3.51, .14, white);
     for (const dx of [-3.08, 3.08]) b.box(3.32, h / 2 - .5, z + dx, .28, h - .95, .49, concrete);
-    panel(frame, name, 3.24, 4.68, z, 5.61, 1.25, PI / 2);
-    stairs(b, 1.4, 24.2 * k, h - 1.6, 2.34, k);
+    const rise = h-2.14;
+    for (const x of [-1.39,1.39]) {
+      stairs(b,x,24.2*k,rise,2.24,k,.11);
+      b.beam([x,rise-.1,24.2*k],[x,-.1,(24.2+rise*1.63)*k],2.42,.35,concrete);
+    }
     // Two separate wave canopies with an open bay over S 200th.
     for (const side of [-1,1]) {
       up.box(side*1.46,h+4.35,k*23,.26,.16,32,steel);
       stripLight(up,side*1.46,h+4.212,k*23,31.9);
     }
     for (const v of [10,24.6]) bench(b,0,h+.523,k*v);
-    for (let i = 0; i < 32; i++) {
-      const edge = (j, x) => [x, h + 5 + .36 * Math.sin(j * PI / 4), k * (7 + j)];
-      up.beam(edge(i, 0), edge(i + 1, 0), 4.51, .19, 0xd8e0e1);
-      for (const x of [-2.23, 2.23]) up.beam(edge(i, x), edge(i + 1, x), .13, .24, steel);
-      if (i % 8 === 6) {
-        up.box(0, h + 2.76, k * (7 + i), .25, 4.6, .25, steel);
-        columnHardware(up,0,h+.523,k*(7+i),h+3.6);
-        if (i===6) downspout(up,.2,h+.523,k*(7+i),h+4.6);
-        for (const x of [-1.91, 1.91]) up.beam([0, h + 3.6, k * (7 + i)], edge(i, x), .14, .12, white);
+    const edge = (j,x) => [x,h+5.01-.32*Math.cos(j*3*PI/16),k*(7+j)];
+    for (let i=0;i<32;i+=.5) {
+      up.beam(edge(i,0),edge(i+.5,0),4.53,.167,0xd8e0e1);
+      for (const x of [-2.23,2.23]) up.beam(edge(i,x),edge(i+.5,x),.14,.235,steel);
+      if (i%2===0) {
+        const y = edge(i,0)[1], v = k*(7+i);
+        up.box(0,y-.12,v,4.52,.128,.086,white);
+        for (const x of [-1.46,1.46]) up.box(x,(h+4.35+y)/2,v,.087,y-h-4.31,.083,steel);
       }
-      if (i > 0 && i <= 30) up.box(0, h + 5.57, k * (7.5 + i), 2.53, .085, .91, 0x34526d);
+      if (i%8===6) {
+        const v = k*(7+i);
+        up.box(0,h+2.6,v,.25,4.16,.25,steel);
+        columnHardware(up,0,h+.523,v,h+3.6);
+        if (i===6) downspout(up,.2,h+.523,v,h+4.6);
+        for (const x of [-1.91,1.91]) up.beam([0,h+3.6,v],edge(i,x),.14,.12,white);
+      }
     }
-    up.beam([0, h + .54, k * 8.56], [0, h + 6.06, k * 7.55], .29, .32, steel);
+    for (const x of [-1.04,1.04]) {
+      up.box(x,h+5.53,k*23,.081,.109,30.13,silver);
+      for (const i of [4,12,20,28]) {
+        const [u,y,v] = edge(i,x);
+        up.box(u,(h+5.53+y)/2,v,.08,h+5.53-y,.11,silver);
+      }
+    }
+    for (let i=0;i<30;i++) up.box(0,h+5.625,k*(8.5+i),2.53,.085,.953,0x34526d);
+    // Curved steel end frames carry the suspended discs above S 200th.
+    for (const side of [-1,1]) {
+      const arc = t => [side*(.57+t*.92),h+.54+t*5.68,k*(8.48-1.61*t-.82*Math.sin(PI*t))];
+      for (let j=0;j<8;j++) up.beam(arc(j/8),arc((j+1)/8),.14,.18,steel);
+    }
     for (const z of [10,33]) up.box(0,h+4.35,k*z,3,.11,.11,steel);
     up.box(0,h+4.35,k*4,2.53,.11,.11,steel);
-    for (const x of [-1.2,1.2]) up.cyl(x,h+4.97,k*4,.03,1.24,steel);
+    for (const x of [-1.2,1.2]) up.cyl(x,h+5.235,k*4,.03,1.77,steel);
+    up.box(0,h+6.16,k*6.9,3.16,.16,.16,steel);
   }
   const rng = random(118);
-  for (const x of [-1.2, 0, 1.2]) up.box(x, h + 5.59, 0, .035, .035, 15, steel);
-  for (const k of [-1, 1]) up.box(0, h + 5.59, k * 7.41, 2.9, .17, .18, steel);
-  for (let i = 0; i < 210; i++) {
-    const x = rng() * 2.52 - 1.26, z = rng() * 13.72 - 6.86;
-    up.ball(x, h + 5.39 - rng() * (1.11 - .014 * z * z), z, .092, .11, .081,
-      [0xf19766, 0xf0cd7f, 0xd7f2e7, 0x8db3cf][i % 4]);
+  const hues = [0xc32524,0xe85734,0xf39551,0xffdd98,0xfff0d9,0xf9f7f1];
+  for (let row=-3;row<=3;row++) {
+    const x = row*.4;
+    up.box(x,h+6.12,0,.042,.043,13.87,steel);
+    for (let i=-20;i<=20;i++) {
+      const z = i*.313+row*.043, count = Math.round(6-2.7*(z/6.5)**2-Math.abs(row)*.4+rng());
+      up.cyl(x,h+6.11-count*.156,z,.008,count*.312,steel);
+      for (let j=0;j<count;j++) {
+        const shade = Math.floor((1-j/count)*3.9+rng()*2);
+        up.cyl(x,h+5.93-j*.312,z,.118,.017,hues[shade],PI/2,rng()*PI);
+      }
+    }
   }
 }
 
@@ -229,7 +268,7 @@ export function airportPlatform(root, roof, route, stop, name) {
   const h = route.height(stop.s) - STREET_Y;
   if (stop.code === 63) tukwila(frame, b, windows, up, h, name);
   if (stop.code === 64) airportStation(frame, b, windows, up, h, name);
-  if (stop.code === 65) angleLake(frame, b, up, h, name);
+  if (stop.code === 65) angleLake(frame, b, windows, up, h, name);
   b.finish();
   up.finish();
   windows.finish();

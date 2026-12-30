@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { PI, groundPoint, group, keep, panel, random, texture, yaw } from './gfx.js';
-import { INNER, MID, RAMP_TAPER, STAR_LAKE_EXIT, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
+import { I5_SOUTH, INNER, MID, RAMP_TAPER, STAR_LAKE_EXIT, STREET_Y, WATER_Y, downtownFreeway, expressway, freewayDrop, freewayFrontage,
   frontage, northRamps, riverAt, roadCenter, trail520, trailHeight } from './roads.js';
 import { highwayFont, highwayGuides, routeShield } from './road-guides.js';
 import { roadSignal } from './road-signal.js';
@@ -247,9 +247,9 @@ export function guideLocations(route) {
   return placements;
 }
 
-export function highwayDetails(b, route, s, lake, guides, overhead) {
+export function highwayDetails(b, route, s, lake, guides, overhead, length = 8) {
   // Stop each barrier at the same two-meter boundary as its pavement.
-  for (let a = s; a < s + 8; a += 4) {
+  for (let a = s; a < s + length; a += 4) {
     const left = expressway(route,a+1), right = expressway(route,a+3);
     const hwy = left ?? right;
     if (!hwy) continue;
@@ -277,7 +277,7 @@ export function highwayDetails(b, route, s, lake, guides, overhead) {
       }
     }
     for (const side of [-1, 1]) {
-      if (route.line===1 && side*hwy.offset<0 && marker>=STAR_LAKE_EXIT-2 && marker<STAR_LAKE_EXIT+20) continue;
+      if (route.line===1 && side*hwy.offset<0 && marker>=STAR_LAKE_EXIT-2 && marker<STAR_LAKE_EXIT+RAMP_TAPER) continue;
       if (northRamps.some(([m,,k])=>marker>=m-RAMP_TAPER && marker<m+3 && side*hwy.offset*k>0)) continue;
       const edge = (first ?? hwy).edge-.19, next = (last ?? hwy).edge-.19;
       beam(side*edge,.12,.33,.68,concrete,side*next);
@@ -306,17 +306,18 @@ export function highwayDetails(b, route, s, lake, guides, overhead) {
       }
     }
   }
-  const at = route.geo.outbound(s), hwy = expressway(route,s+4);
-  if (!hwy || overhead || !lake && freewayDrop(route,s+4) || Math.abs(hwy.slope) > .16 || (at > 287 && at < 412) ||
+  const at = route.geo.outbound(s), mid = s+length/2, hwy = expressway(route,mid);
+  const drop = freewayDrop(route,mid);
+  const raised = route.line===1 && at>=I5_SOUTH && drop<0;
+  if (!hwy || overhead || !lake && !raised && drop || Math.abs(hwy.slope) > .16 || (at > 287 && at < 412) ||
     (hwy.number === 520 && Math.abs(at - 9146) < 14)) return;
-  if (s % 48 === 0 && !guides.some(g => Math.abs(g.s-s-4)<5)) {
+  if (s % 48 === 0 && !guides.some(g => Math.abs(g.s-mid)<5)) {
     for (const side of hwy.split ? [-1, 1] : [0]) {
       const x = MID + hwy.offset + side * (hwy.edge - .25);
-      const drop = freewayDrop(route,s+4);
-      b.cyl(...groundPoint(s + 4, x, 4.42-drop), .084, 9, steel);
+      b.cyl(...groundPoint(mid, x, 4.42-drop), .084, 9, steel);
       for (const k of side ? [-side] : [-1, 1]) {
-        b.rod(groundPoint(s + 4, x, 8.62-drop), groundPoint(s + 4, x + k * 2.46, 9.21-drop), .065, steel);
-        b.box(...groundPoint(s + 4, x + k * 2.57, 9.2-drop), 1.08, .131, .35, white, 0, yaw(s + 4));
+        b.rod(groundPoint(mid, x, 8.62-drop), groundPoint(mid, x + k * 2.46, 9.21-drop), .065, steel);
+        b.box(...groundPoint(mid, x + k * 2.57, 9.2-drop), 1.08, .131, .35, white, 0, yaw(mid));
       }
     }
   }
@@ -511,22 +512,24 @@ export function corridorDetails(b,route,s,terrain) {
   const marker = route.geo.outbound(s+28), sign = route.reverse ? -1 : 1;
   const pos = (d,u,h) => groundPoint(s+d,MID+sign*u,STREET_Y+h);
   const hwy = expressway(route,s+4);
-  if (hwy?.number === 5 && !freewayDrop(route,s+4) && Math.abs(hwy.slope) < .18 &&
+  const south = marker > 9350 && marker < 10530;
+  if (hwy?.number === 5 && (south || !freewayDrop(route,s+4)) && Math.abs(hwy.slope) < .18 &&
       !northRamps.some(([m,,side])=>side>0 && marker>m-58 && marker<m+6) &&
-      (marker > 585 && marker < 1117 || marker > 1209 && marker < 1865 || marker > 9350 && marker < 10530)) {
-    // The ribbed sound panels stand on the outside shoulder, behind the
-    // barrier. Follow the changing offset, not a straight track tangent.
+      (marker > 585 && marker < 1117 || marker > 1209 && marker < 1865 || south)) {
+    // On the elevated section seat the panels on the outside parapet,
+    // not on the verge several meters below it.
     const wall = b.layer(bridge), side = Math.sign(hwy.offset);
     const at = (d,h) => {
       const road = expressway(route,s+d) ?? hwy;
-      return groundPoint(s+d,MID+road.offset+side*(road.edge+1.13),STREET_Y+h);
+      const edge = road.edge+(south ? -.19 : 1.13);
+      return groundPoint(s+d,MID+road.offset+side*edge,STREET_Y+h-freewayDrop(route,s+d));
     };
     for (let i=0; i<8; i+=4) {
       wall.beam(at(i,1.54),at(i+4,1.54),.28,3.1,0xb5afa2);
       wall.beam(at(i,3.16),at(i+4,3.16),.44,.19,concrete);
       wall.box(...at(i,1.64),.4,3.29,.28,0x8e8d84,0,yaw(s+i));
       for (const y of [.74,1.51,2.28]) wall.beam(at(i,y),at(i+4,y),.31,.042,0x716f65);
-      if (s%24 === 0) shrub(b,...at(i+1.8,2.32),1.04,1.32,2.94);
+      if (!south && s%24 === 0) shrub(b,...at(i+1.8,2.32),1.04,1.32,2.94);
     }
   }
   const valley = route.line === 1 && marker > 6570 && marker < 7680;
@@ -663,8 +666,8 @@ export function localFeatures(b, route, start, end, guides, crossings) {
     const drop = freewayDrop(route,s);
     if (drop > 6) overInterstate(b,route,s,name,through,wide);
     if (name==='NE 145th St') continue;
-    if (drop < -6) underInterstate(b,route,s);
-    if (drop < -6 && !through && expressway(route,s).number !== 599) {
+    if (drop < -6 && turnout!==undefined) underInterstate(b,route,s);
+    if (drop < -6 && turnout!==undefined && !through && expressway(route,s).number !== 599) {
       // Continue the far end under the freeway to the local frontage,
       // except where the full Interurban Avenue is already modeled.
       const road = b.layer(asphalt), x = MID+turnout;

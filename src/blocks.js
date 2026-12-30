@@ -1,12 +1,12 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { basemap, inBellevue, inExtension, inSeattleDistrict } from './geography.js';
-import { BLOCK_Y, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, SOUTH_BELLEVUE, STREET_Y,
+import { BLOCK_Y, EAST_CHANNEL, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, SOUTH_BELLEVUE, STREET_Y,
   downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
   riverAt, riverBanks, roadCenter, roadReservation } from './roads.js';
 import { CURB, LANE, MOUTH, WALK, asphalt, gold, paint, sidewalk } from './pavement.js';
 import { terrainAt } from './routes.js';
 import { PI, Parts, dispose, faces, group, mix, random } from './gfx.js';
-import { woodland } from './vegetation.js';
+import { stone, woodland } from './vegetation.js';
 import { ultra } from './quality.js';
 import { distantCar } from './vehicles.js';
 import { glazing, masonry, siding, surfaceFinish } from './surfaces.js';
@@ -734,18 +734,37 @@ export function southBellevueBlocks(frame,route,stop,ground) {
     const dx = u-district.position.x, dz = v-district.position.z;
     return [east+(dx*c-dz*s)/across,south+(dx*s+dz*c)/along];
   };
-  const bank = [[-99,60],[-96,94],[-81,128],[-63,132],[-33,124],[-9,134],
-    [27,137],[60,120],[82,110],[103,105],[109,54]];
-  const land = [], colors = [];
+  // The outbound bend brings the I-90 Trail up against the southwest
+  // corner of the bank. Taper that corner away from the two bridge decks.
+  const corner = route.reverse ? [[-99,60],[-96,94]] : [[-99,68,65],[-96,94,60]];
+  const bank = [...corner,[-81,118],[-69,129],[-63,130],[-33,120],[-9,113],
+    [14,135],[27,133],[60,120],[82,110],[103,105],[109,54]];
+  const land = [], colors = [], shoreline = new Parts(frame), rng = random(1564);
+  const toe = EAST_CHANNEL.water-STREET_Y-.5;
+  const row = ([z,x,inner=44],t) => [mix(inner,x,t),.018,z];
+  const foot = ([z,,inner=44]) => [inner-4,toe,z-4];
+  const edge = ([z,x]) => [x+5,toe,z];
+  const strip = (a,b,u,v,tint) => {
+    land.push(...a,...b,...v,...a,...v,...u);
+    colors.push(tint,tint);
+  };
   for (let j=1; j<bank.length; j++) {
-    const [v,a] = bank[j-1], [w,b] = bank[j];
-    const row = (x,z,t) => t<=1 ? [mix(44,x,t),.018,z] : [x+5,-4.3,z];
-    for (let k=0; k<=5; k++) {
+    const a = bank[j-1], b = bank[j];
+    for (let k=0; k<5; k++) {
       const u = k/5, t = (k+1)/5;
-      land.push(...row(a,v,u),...row(b,w,u),...row(b,w,t),...row(a,v,u),...row(b,w,t),...row(a,v,t));
-      colors.push(0x77935b,0x77935b);
+      strip(row(a,u),row(b,u),row(a,t),row(b,t),0x77935b);
+    }
+    strip(row(a,1),row(b,1),edge(a),edge(b),0x9d947e);
+    if (j<=2) strip(foot(a),foot(b),row(a,0),row(b,0),0x9d947e);
+    const length = Math.hypot(b[1]-a[1],b[0]-a[0]);
+    for (let d=0;d<length;d+=1.5+rng()) {
+      const x = mix(a[1],b[1],d/length), z = mix(a[0],b[0],d/length);
+      stone(shoreline,x+4.72,toe+.91,z,.83+rng()*.86,rng());
+      if (rng()<.58) woodland(shoreline,x-.53,0,z,4+7*rng(),rng()<.69,rng());
     }
   }
+  shoreline.finish();
+  strip(foot(bank[0]),row(bank[0],0),edge(bank[0]),row(bank[0],1),0x9d947e);
   const slope = faces(frame,land,colors);
   ground?.drape(slope,null,null,project);
 

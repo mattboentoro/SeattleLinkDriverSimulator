@@ -400,7 +400,7 @@ const signCeilings = {
   Othello: 5.02, 'Rainier Beach': 5.02, 'Tukwila International Boulevard': 8.57,
   'SeaTac/Airport': 4.88, 'Angle Lake': 4.35, 'Judkins Park': 4.36,
   'South Bellevue': 4.66, 'East Main': 4.32, 'Bellevue Downtown': 4.94,
-  Wilburton: 4.86, 'Redmond Technology': 4.36, 'Downtown Redmond': 4.66
+  Wilburton: 4.86, 'Redmond Technology': 4.36
 };
 
 export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
@@ -439,7 +439,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
     const elevated = stop.level === 'Elevated';
     // Use the inner half of the curb in front of glass mullions. At grade,
     // keep the feet on the verge between the track and the Marymoor sidewalk.
-    const glass = airport || stop.name === 'Northgate' || stop.name === 'Downtown Redmond';
+    const glass = airport || stop.name === 'Northgate' || stop.name === 'Angle Lake';
     const inset = glass ? .06 : 0;
     const reach = elevated ? GUIDEWAY.width / 2 - GUIDEWAY.railInset :
       (marymoor ? 2.45 : 3.58) - MID;

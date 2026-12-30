@@ -215,11 +215,11 @@ export function geography(line, stops, reverse) {
       fit(a,b,from,st.s);
       continue;
     }
-    // Keep both station anchors. Give the 678 m OSM span 28 playable
-    // eight-meter sections instead of shrinking it with the island streets.
+    // Fit the 678 m OSM span separately. The climb to South Bellevue
+    // needs more room than the shallow cut at Mercer Island.
     channelIndex = spans.findIndex(([u,v,kind]) => kind==='lake' && u>=a && v<=b);
     const [west,east] = spans[channelIndex], dir = reverse ? -1 : 1;
-    const island = from + dir*200, enatai = island + dir*224;
+    const island = from + dir*105, enatai = island + dir*300;
     fit(a,west,from,island);
     fit(west,east,island,enatai);
     fit(east,b,enatai,st.s);
@@ -237,12 +237,16 @@ export function geography(line, stops, reverse) {
     points: points.slice(a, b + 1)
   }));
   const eastChannel = sections[channelIndex];
-  // Ease the roadway profile and Orbit clearance in from the same
-  // eight-meter abutments the renderer uses for the bridge.
+  // The island joint falls halfway through an eight-meter track span.
+  // Align both approaches to the same four-meter grid on the return run.
+  if (eastChannel) {
+    eastChannel.deckStart = Math.round(eastChannel.start/4)*4;
+    eastChannel.deckEnd = Math.round(eastChannel.end/4)*4;
+  }
   function channelRamp(s) {
     if (!eastChannel) return 0;
-    const start = Math.round(eastChannel.start/8)*8, end = Math.round(eastChannel.end/8)*8;
-    return Math.max(0,Math.min(1,(s-start)/48,(end-s)/48));
+    const inset = Math.min(s-eastChannel.deckStart,eastChannel.deckEnd-s);
+    return Math.max(0,Math.min(1,inset/64));
   }
   function segment(s) {
     let a = 0, b = points.length - 1;
