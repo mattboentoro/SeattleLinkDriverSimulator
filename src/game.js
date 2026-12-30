@@ -3,7 +3,7 @@ import { View } from './view.js';
 import { highwayFont } from './road-guides.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import stationBlocks from './station-blocks.json' with { type: 'json' };
-import rainierUrl from './rainier.svg';
+import mountainsUrl from './mountains.webp';
 import aerialUrl from './seattle-metro.webp';
 import skyUrl from './noon.hdr';
 import detailUrl from './surface-detail.webp';
@@ -33,8 +33,8 @@ async function loadFont(font) {
 async function loadGame() {
   const status = document.getElementById('loading-status');
   status.textContent = 'Preparing trains and scenery…';
-  const [rainier, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track] = await Promise.all([
-    image(rainierUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
+  const [mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track] = await Promise.all([
+    image(mountainsUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
     image(plateUrl), image(busUrl), image(carUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl)
   ]);
   if (document.readyState !== 'complete') {
@@ -42,7 +42,7 @@ async function loadGame() {
   }
   // Rotating the screen during the download can invalidate the active font faces.
   await Promise.all([loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
-  initialize(View, { rainier, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, stationBlocks,
+  initialize(View, { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, stationBlocks,
     marks: { link, agency, nose } });
 }
 

@@ -6,7 +6,7 @@ Only then does the loading screen appear while the game downloads, prepares
 its assets and draws the first frame. For offline play, download
 Link-Driver.html from How to play and open it in a browser with WebGL 2.
 The self-contained file includes its own 3D menu. Voice announcements
-use the browser's speech support; captions are built in.
+use the browser's speech support without pop-up captions.
 
 Choose a line, then select either terminal under Start from. Route map
 also lets you begin at an intermediate station. On smaller screens, scroll
@@ -290,13 +290,13 @@ recovery still work, but there are no points, passengers or missed-stop
 penalties. Training ends at the far terminal. Turn the switch off on the
 line selection screen to return to passenger service.
 
-On desktop, press H in either mode to hide or show the controls, captions
-and door camera. Hover at the top edge with a mouse or trackpad to reveal
+On desktop, press H in either mode to hide or show the controls and
+door camera. Hover at the top edge with a mouse or trackpad to reveal
 Hide controls or Show controls. Driving, camera, map and pause keys still
 work. Training also accepts H in browser device emulation.
-In passenger service, the score tile changes color when you gain or lose
-points. With controls hidden, a 2.5-second notification instead shows
-your new score, how many points you gained or lost, and why.
+In passenger service, a 2.5-second notification shows how many points you
+gained or lost and why. With controls hidden, it also shows the star and
+your new score. Otherwise the total stays in the score tile.
 
 In Cab view, the left screen shows a green check when all doors are
 closed. While opening, open or closing, the amber warning shows the
@@ -378,15 +378,22 @@ To verify the production site in Google Search Console, use the HTML file
 method. The public build publishes googlec02203834a8b2794.html at the site
 root. Keep it deployed after verification.
 
-Mount Rainier
-The title and driving views share the hand-drawn src\rainier.svg. Its
-silhouette follows the northwest face from the USGS 3DEP 1 arc-second
-n47w122 elevation tile (August 2025). To recreate the reference relief
-only, install numpy, rasterio, scipy and pillow in a separate Python
-environment, download the tile below and run
-python tools\render_rainier.py USGS_1_n47w122.tif. This writes
-dist\rainier-reference.webp, not the illustration used by the game.
-https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n47w122/USGS_1_n47w122.tif
+Mount Rainier and the Cascades
+The title and driving views use src\mountains.webp, rendered from public
+USGS 3DEP elevations. The northwest face of Mount Rainier uses the 1/3
+arc-second grid. Three east-facing layers and the wooded ridges below
+Rainier use 1 arc-second grids. Rainier's bearing and size follow the
+train's map position. The nearer hills move faster than the distant peaks.
+Snow, forest cover and the exaggerated relief are illustrative. Cloud
+shadows move with the simulation clock and stop when paused.
+
+To regenerate the atlas, install numpy, rasterio, scipy and pillow in a
+separate Python environment and run python tools\render_mountains.py
+with internet access. Alternatively, pass the directory containing
+USGS_13_n47w122.tif and the USGS_1_*.tif tiles for n47w122, n48w122,
+n49w122, n47w123 and n48w123. Building and playing use the included
+atlas and do not download any terrain or photographs.
+https://www.usgs.gov/3d-elevation-program
 
 Photography and daylight
 The map and ground use an offline mosaic of public-domain USDA FPAC-BC
@@ -712,13 +719,9 @@ separate Metro employee garage and fenced walkway flank Stadium station.
 The First Avenue storefronts, hotel, event center, bus bases and industrial
 buildings use generalized OpenStreetMap footprints and estimated heights.
 The playable alignment has wider tracks and tighter curves than the map,
-so some setbacks and ramp lengths differ. Google satellite and Street View
-were references only; no Google imagery is bundled or fetched. Mount Rainier
-follows its bearing from the route, with its height above the horizon
-scaled by distance. During a drive, separate layers of Cascade peaks and
-wooded foothills follow the eastern horizon. The crests are illustrative,
-with exaggerated relief and approximate geographic anchors including
-Three Fingers, Mount Index, Mount Si and Tiger Mountain.
+so some setbacks and ramp lengths differ. Google Images, satellite and
+Street View were references only; the game does not include or request
+Google imagery.
 https://www.mlb.com/mariners/ballpark/tours/faqs
 https://www.lumenfield.com/plan-your-visit/parking-transportation
 https://www.lumenfield.com/venue-info-news/lumen-field-new-signage-project-complete

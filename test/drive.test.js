@@ -298,7 +298,7 @@ test('both directions must stop at the Chinatown switch for three continuous sec
     assert.ok(d.s > signal);
     assert.equal(d.next, index + 1);
     assert.deepEqual([d.served, d.missed, d.score, d.onboard, d.crashes], [1, 0, 110, 16, 0]);
-    assert.equal(d.events.filter(e => e.type === 'clear').length, 1);
+    assert.deepEqual(d.events.filter(e => e.type === 'clear').map(e => e.text), [`${line} Line clear`]);
     assert.equal(route.legs.filter(l=>l.hazard==='switch').length,1);
   }
 });

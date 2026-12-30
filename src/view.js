@@ -54,11 +54,15 @@ export class View {
     carAtlas.needsUpdate = true;
     this.panorama = assets.panorama;
     this.marks = assets.marks;
-    this.sky = sky(this.scene, assets);
+    this.relief = new T.Texture(assets.mountains);
+    this.relief.colorSpace = T.SRGBColorSpace;
+    this.relief.anisotropy = 4;
+    this.relief.needsUpdate = true;
+    this.rainier = landmarks.find(p => p.kind === 'mountain').xy;
+    this.sky = sky(this.scene, this.panorama, this.relief, this.rainier);
     this.probe = skyLight(this.panorama);
     this.mountain = this.sky.getObjectByName('rainier');
     this.ranges = this.sky.getObjectByName('cascades');
-    this.rainier = landmarks.find(p => p.kind === 'mountain').xy;
     this.sun = new T.DirectionalLight(0xffecd1);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.setScalar(innerWidth < 800 ? 1024 : 2048);
@@ -86,6 +90,7 @@ export class View {
     this.sun.shadow.dispose();
     this.occlusion.dispose();
     this.aerial.dispose();
+    this.relief.dispose();
     detail.dispose();
     cover.dispose();
     trackScans.dispose();
@@ -225,7 +230,7 @@ export class View {
     this.ranges.visible = true;
     this.ranges.position.set(-east, 0, -south).multiplyScalar(this.ranges.scale.x);
     this.mountain.rotation.y = Math.atan2(mx, mz);
-    const scale = 43000 / Math.hypot(mx, mz);
+    const scale = 49000 / Math.hypot(mx, mz);
     this.mountain.scale.set(scale * .83, scale, 1);
     this.train.showCab(this.mode === 0 ? d : null);
     this.train.move(s, d.slide, d.stop.side);

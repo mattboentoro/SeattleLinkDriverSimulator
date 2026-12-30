@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { PI, TAU, Parts, faces, group, keep, mix, panel, random, texture } from './gfx.js';
-import { project } from './geography.js';
-import { skyDome } from './daylight.js';
+import { mountainLight, skyDome } from './daylight.js';
 import { masonry as concrete, ballast, glazing, railSteel, siding, surfaceFinish } from './surfaces.js';
 import { vehicle } from './vehicles.js';
 import { lake } from './water.js';
@@ -11,77 +10,29 @@ export { fir, tree } from './vegetation.js';
 export { depotBus as parkedBus } from './vehicles.js';
 const shade = new T.Color();
 
-// Small, north-aligned relief inside the sky dome. The two ridges move by
-// the same geographic offset as the observer, not by the compressed track.
-function cascades(parent) {
-  const range = group(parent), rng = random(981);
-  range.name = 'cascades';
-  range.scale.set(.007, .007 * .67, .007);
-  function ridge(points, snow) {
-    const vertices = [], colors = [], edge = [];
-    for (let i = 1; i < points.length; i++) {
-      const [ax, az] = project(...points[i - 1]), [bx, bz] = project(...points[i]);
-      const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / (snow ? 820 : 1350));
-      for (let j = 0; j < steps; j++) {
-        const t = j / steps;
-        const h = mix(points[i - 1][2], points[i][2], t) * (1 - (j ? rng() * (snow ? .17 : .066) : 0));
-        edge.push([mix(ax, bx, t), h * (snow ? 3.94 : 2.52), mix(az, bz, t)]);
-      }
-    }
-    const [x, z] = project(...points.at(-1));
-    edge.push([x, 0, z]);
-    const haze = 0xc6dfef, foothill = snow ? 0x9cbfd6 : 0x80adbd;
-    // Share each snow line and sloping spur between adjacent facets.
-    const profile = edge.map(([x,h,z], i) => {
-      const ice = Math.min(h, 4930 + rng()*1190 + 465*Math.cos(i*.41));
-      const toe = z - h*(.18+.12*Math.sin(i*.58));
-      return [[x,h,z], [x,ice,z-(h-ice)*.17], [x,h*(.29+rng()*.23),toe], [x,-1700,toe]];
-    });
-    for (let i = 1; i < profile.length; i++) {
-      const [a,left,u,base] = profile[i-1], [b,right,v,end] = profile[i];
-      const sunny = b[1] < a[1];
-      const tint = snow ? (sunny ? 0x96bbd6 : 0x7199bb) : (sunny ? 0x709dad : 0x588496);
-      const ice = sunny ? 0xfffcf2 : 0xcde3f2;
-      if (snow && (a[1] > left[1] || b[1] > right[1])) {
-        const t = .24+rng()*.37;
-        const mid = left.map((p,j) => mix(p,right[j],t));
-        mid[1] = mix(mid[1], mix(a[1],b[1],t), .61);
-        vertices.push(...a, ...b, ...mid, ...a, ...mid, ...left, ...b, ...right, ...mid, ...left, ...mid, ...right);
-        colors.push(ice, [ice, 0xb0cfe4, ice], [ice, ice, 0x9ebfd9], tint);
-      }
-      vertices.push(...left, ...right, ...u, ...right, ...v, ...u, ...u, ...v, ...base, ...v, ...end, ...base);
-      colors.push([tint, tint, foothill], [tint, foothill, foothill], [foothill, foothill, haze], [foothill, haze, haze]);
-    }
-    const m = faces(range, vertices, colors, true);
-    m.material.depthWrite = false;
-    m.renderOrder = snow ? -9 : -8;
-  }
-  // Stylized crests from Three Fingers past Index and Snoqualmie Pass.
-  ridge([[48.38,-121.85,0],[48.17,-121.688,2090],[48.1,-121.56,1450],[47.94,-121.47,2140],
-    [47.86,-121.43,1420],[47.774,-121.58,1826],[47.73,-121.39,1360],[47.67,-121.26,2400],
-    [47.585,-121.24,1670],[47.56,-121.17,2330],[47.51,-121.31,1570],[47.46,-121.41,1914],
-    [47.411,-121.42,1260],[47.33,-121.45,1880],[47.22,-121.48,1120],[47.12,-121.47,1660],
-    [46.98,-121.56,0]], true);
-  // Closer wooded foothills, including Pilchuck, Mount Si and Tiger.
-  ridge([[48.18,-121.91,0],[48.058,-121.798,1629],[47.92,-121.81,610],[47.83,-121.77,920],
-    [47.71,-121.76,462],[47.64,-121.77,850],[47.59,-121.77,655],[47.508,-121.74,1242],
-    [47.48,-121.86,370],[47.49,-121.95,915],[47.417,-121.928,548],[47.362,-121.889,726],
-    [47.24,-121.81,421],[47.1,-121.78,0]], false);
-}
-
-export function sky(parent, { rainier, panorama }) {
+export function sky(parent, panorama, relief, summit) {
   const object = group(parent);
   object.add(skyDome(panorama));
-  cascades(object);
-  // Face the camera from the south. Rotation and distance scaling apply
-  // to this one illustration, not to the sky or the world around the player.
+  // The first two 256 px rows of render_mountains.py's atlas are Rainier.
   const mountain = group(object);
   mountain.name = 'rainier';
-  const map = new T.Texture(rainier);
-  map.colorSpace = T.SRGBColorSpace;
-  map.needsUpdate = true;
-  const material = new T.MeshBasicMaterial({ map, fog: false, transparent: true, depthWrite: false });
-  panel(mountain, material, 0, 121, 850, 1080, 242, PI).renderOrder = -9;
+  const rock = mountainLight(relief, 0, summit, 26400, 4620);
+  panel(mountain, rock, 0, 123.5, 850, 1730, 247, PI).renderOrder = -9;
+
+  // Keep each projected 3DEP strip at its own map distance for parallax.
+  // Only the relief is exaggerated, never the track or camera.
+  const range = group(object);
+  range.name = 'cascades';
+  range.scale.setScalar(.007);
+  function ridge(row, x, z, width, height, scale) {
+    const material = mountainLight(relief, row, [x, z], width, height);
+    const h = height * scale;
+    panel(range, material, x, h / 2, z, width, h, Math.atan2(x, z) + PI).renderOrder = row - 10;
+  }
+  ridge(2, 68000, 0, 224000, 3080, 3.35);
+  ridge(3, 44000, 0, 160000, 2430, 1.96);
+  ridge(4, 31000, 0, 124000, 1930, 1.36);
+  ridge(5, 27000, 53580, 104000, 2200, 1.62);
   return object;
 }
 

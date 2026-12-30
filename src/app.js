@@ -17,7 +17,7 @@ const recenter = el('recenter'), scoreToast = el('score-toast');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const held = { power: new Set(), brake: new Set() };
 let route = makeRoute(1), origin = 0, serviceOrigin = 0, drive, view, map;
-let page, backToPause, animation, lastFrame, toastUntil, scoreUntil, captionUntil;
+let page, backToPause, animation, lastFrame, toastUntil, scoreUntil;
 const playing = () => drive?.state === 'driving' && !panel.open;
 // Training also accepts a hardware keyboard in touch emulation.
 const canHideHud = () => playing() && (drive.training || desktop.matches);
@@ -201,12 +201,12 @@ function refreshMode() {
 function showHud(visible) {
   closeViews();
   hud.hidden = !visible;
-  // A hidden HUD cannot expose a child on hover. Keep one cab button
-  // and dock it at the bottom edge until the guidance panel returns.
-  if (visible) el('guide').before(recenter);
-  else hudToggle.after(recenter);
+  // Dock both overlays outside the hidden HUD without restarting the score timer.
+  if (visible) {
+    el('guide').before(recenter);
+    el('notices').prepend(scoreToast);
+  } else hudToggle.after(recenter, scoreToast);
   recenter.hidden = true;
-  scoreToast.hidden = true;
   hudToggle.setAttribute('aria-expanded', visible);
   text(hudToggle.querySelector('span'), visible ? 'Hide controls' : 'Show controls');
 }
@@ -240,7 +240,7 @@ function start() {
   drive = new Drive(route, origin, { training: el('training').checked });
   el('run-line').style.background = route.color;
   text(el('run-line'), route.line);
-  toastUntil = scoreUntil = captionUntil = 0;
+  toastUntil = scoreUntil = 0;
   clearInputs();
   view.start(route);
   camera(0, false);
@@ -278,10 +278,7 @@ function frame(now) {
     if (event.type === 'points') {
       showScoreChange(event);
     } else if (['next', 'arrive'].includes(event.type)) {
-      const message = `${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`;
-      sound.announce(message);
-      captionUntil = drive.time + 3.2;
-      text(el('caption'), message);
+      sound.announce(`${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`);
     } else if (event.type === 'warning' || event.type === 'clear') toast(event.text);
   }
   drive.events.length = 0;
@@ -339,7 +336,6 @@ function draw() {
     el('points').parentElement.classList.remove('gain', 'loss');
   }
   el('toast').hidden = d.time >= toastUntil;
-  el('caption').hidden = d.time >= captionUntil;
 }
 
 function showScoreChange({ change, text: reason }) {
@@ -347,7 +343,6 @@ function showScoreChange({ change, text: reason }) {
   scoreUntil = drive.time + 2.5;
   tile.classList.toggle('gain', gain);
   tile.classList.toggle('loss', !gain);
-  if (!hud.hidden) return;
   scoreToast.dataset.tone = gain ? 'plus' : 'minus';
   text(el('toast-total'), drive.score);
   text(el('toast-change'), `${gain ? '+' : '−'}${Math.abs(change)}  ${reason}`);

@@ -323,7 +323,7 @@ export class Drive {
         this.red = false;
         if (this.trainingSwitch) this.recovery = 0;
         this.clearTime = this.time;
-        this.emit('clear', this.junction ? `${this.route.line} Line clear · ${this.stop.name}` : 'Signal clear');
+        this.emit('clear', this.junction ? `${this.route.line} Line clear` : 'Signal clear');
       }
     } else {
       this.holdTime = 0;

@@ -56,6 +56,59 @@ export function skyDome(map) {
   return dome;
 }
 
+export function mountainLight(atlas, row, center, width, height) {
+  return new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: {
+      atlas: { value: atlas }, panorama: skyTexture, sun: { value: sunDirection },
+      time: outdoorTime, rain: rainfall,
+      band: { value: new T.Vector2(1 - row / 6, row === 0 ? 2 / 6 : 1 / 6) },
+      origin: { value: new T.Vector2(...center) }, extent: { value: new T.Vector2(width, height) }
+    },
+    vertexShader: `
+      uniform vec2 band, origin, extent;
+      varying vec2 sampleAt;
+      varying vec3 terrain, sight;
+      void main() {
+        sampleAt = vec2(uv.x, band.x - (1. - uv.y) * band.y);
+        vec2 right = normalize(vec2(-origin.y, origin.x));
+        vec2 p = origin + right * (uv.x - .5) * extent.x;
+        terrain = vec3(p.x, uv.y * extent.y, p.y);
+        sight = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        // Even the nearest forest strip belongs behind every piece of scenery.
+        gl_Position.z = gl_Position.w;
+      }`,
+    fragmentShader: `
+      uniform sampler2D atlas, panorama;
+      uniform vec3 sun;
+      uniform float time, rain;
+      varying vec2 sampleAt;
+      varying vec3 terrain, sight;
+      void main() {
+        vec4 ridge = texture2D(atlas, sampleAt);
+        if (ridge.a < .005) discard;
+        // Integrate cloud cover toward the sun at three heights above the
+        // terrain. The HDR sky is bluer in clear air than in white cloud.
+        float cover = 0.;
+        for (int i = 0; i < 3; i++) {
+          float layer = 4800. + float(i) * 480.;
+          vec2 p = terrain.xz + sun.xz / sun.y * (layer - terrain.y) + vec2(7.2, -2.1) * time;
+          vec2 uv = vec2(p.x / 24300. + p.y / 61700., .72 + .14 * sin(p.y / 1870. + p.x / 4300.));
+          vec3 sky = textureLod(panorama, uv, 2.).rgb;
+          cover += smoothstep(.4, .8, sky.r / max(.01, sky.b));
+        }
+        vec3 light = exp(-cover * vec3(.135, .108, .08));
+        float snow = smoothstep(.48, .92, ridge.g);
+        float valley = 1. - smoothstep(.002, .054, normalize(sight).y);
+        float haze = .02 + .085 * smoothstep(90., 640., length(sight)) + .54 * valley;
+        vec3 color = mix(ridge.rgb * light * (1. + .26 * snow), vec3(.51,.635,.75), mix(haze, .79, rain));
+        gl_FragColor = vec4(color, ridge.a);
+        #include <colorspace_fragment>
+      }`
+  });
+}
+
 export function rainStreaks(segments) {
   const rng = random(217), points = new Float32Array(4608 * 6);
   for (let i = 0; i < points.length; i += 6) {
