@@ -90,17 +90,27 @@ function planShower(route, origin) {
   return { ...stretch, startTime: null, duration: 16 + Math.random() * 12 };
 }
 
+// Keep at most one stop between stations. Pick the site once per run,
+// without moving any physical crossings or changing another drive's signals.
+function planLeg(leg) {
+  if (!leg.crossings && leg.hazard !== 'work') return leg;
+  // Half of the draw leaves the leg clear. Split the other half evenly
+  // among the eligible streets, keeping the usual signal and stop offsets.
+  const draw = Math.random() * 2;
+  if (draw >= 1) return { ...leg, hazard: undefined };
+  if (leg.hazard === 'work') return leg;
+  const obstacle = leg.crossings[Math.floor(draw * leg.crossings.length)];
+  const shift = obstacle - leg.obstacle;
+  return { ...leg, hazard: 'traffic', obstacle, signal: leg.signal + shift, stopAt: leg.stopAt + shift };
+}
+
 export class Drive {
   constructor(route, origin = 0, { training = false } = {}) {
     this.route = route;
     this.training = training;
     this.origin = this.next = origin;
     this.opposingStops = opposingTimetable(route);
-    // The route owns the physical crossings. Only this run's red signals
-    // and obstacles vary, including when replaying the same route.
-    this.legs = route.legs.map(leg =>
-      (leg.hazard === 'work' || leg.hazard === 'traffic') && Math.random() >= .5 ?
-        { ...leg, hazard: undefined } : leg);
+    this.legs = route.legs.map(planLeg);
     this.results = route.stops.map((_, i) => i < origin ? 'before' : 'next');
     this.state = 'driving';
     this.derailed = false;
@@ -193,9 +203,11 @@ export class Drive {
   get junction() { return this.leg?.hazard === 'switch'; }
   get target() { return this.red ? this.leg.stopAt - this.s : this.distance; }
   get waitingAtSignal() {
-    // A wider ordinary signal zone would include the departure platform
-    // on the short Judkins Park approach and clear the switch too early.
-    return this.red && this.stopped && this.target <= (this.junction ? 15 : 55);
+    // Short approaches at Chinatown, Columbian and Cloverdale must not
+    // count a platform dwell as the signal stop.
+    if (!this.red || !this.stopped) return false;
+    const short = this.leg.stopAt - this.leg.start <= 55 + ZONE;
+    return this.target <= (this.junction || short ? 15 : 55);
   }
   get blocked() { return this.doors !== 'closed' || (!this.training && this.platform) || this.recovery > 0; }
   get traction() {

@@ -8,7 +8,7 @@ import { metroBus } from './metro-bus.js';
 import { deliveryTruck, expressCoach } from './service-vehicles.js';
 import { incidentTruck, streetCar } from './street-cars.js';
 import { roadCar, roadCars } from './road-cars.js';
-import { crossingHeight } from './roads.js';
+import { MID, crossingHeight } from './roads.js';
 import { detail } from './surfaces.js';
 
 export const plateAtlas = keep(new T.Texture());
@@ -316,10 +316,11 @@ export function trafficFleet() {
       crossings.delete(-s);
       return;
     }
-    // Negative keys reserve a separate slot per signal. All track conflicts
-    // are in King County. Center short vehicles over both running rails.
+    // The nose points away from the opposing track. Keep even the rear
+    // overhang of the longest coach on the player's side of the median.
     const slot = arrival(-s,0,true), { model } = slot;
-    const x = (model===metro || model===decker ? 1.5 : 0) + 3*time*time;
+    if (!model.boundingBox) model.computeBoundingBox();
+    const x = Math.max(0, model.boundingBox.max.z + MID + .25) + 3*time*time;
     // The bus's tandem rear wheels share a bogie. Pitch each body about
     // its own wheelbase on the ramps off the raised rail crossing.
     const [front,back,tag=back] = model.userData.axles, rear = (back+tag)/2;

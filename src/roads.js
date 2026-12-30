@@ -2,10 +2,12 @@ import { BufferGeometry, Color, Float32BufferAttribute, Mesh } from 'three';
 import { ease, faces, mix } from './gfx.js';
 import { water } from './water.js';
 import { terrainAt, trackStep } from './routes.js';
-import { inAirport, inBellevue, inExtension, inSeattleDistrict, platformAt } from './geography.js';
+import { crossingCenter, inAirport, inBellevue, inExtension, inSeattleDistrict, platformAt,
+  stationCrossingAt, stationCrossings } from './geography.js';
 import { streetsFor } from './road-guides.js';
 import { CURB, LANE, WALK, asphalt, carriageway, gold, paint, sidewalk, street } from './pavement.js';
 export { LANE } from './pavement.js';
+export { stationCrossingAt, stationCrossings };
 
 export const OTHER = -6.9;
 export const STREET_Y = -.21;
@@ -318,31 +320,6 @@ export function frontage(route, s, side, hwy = expressway(route, s)) {
   return 'street';
 }
 
-// Along-platform offsets measured in the outbound frame. Keep the same
-// access road between the two station entries on the return trip.
-export const stationCrossings = {
-  'Lynnwood City Center': [9, '46th Ave W'],
-  'Mountlake Terrace': [6, '236th St SW'],
-  'Shoreline South/148th': [63, 'NE 145th St'],
-  Pinehurst: [44, 'NE 130th St'],
-  Northgate: [-16, 'NE 103rd St'],
-  SODO: [54, 'S Lander St'],
-  'Mount Baker': [46, 'S Winthrop St'],
-  'Columbia City': [-54, 'S Alaska St'],
-  Othello: [54, 'S Othello St'],
-  'Rainier Beach': [-54, 'S Henderson St'],
-  'Kent Des Moines': [0, 'S 236th St'],
-  'Star Lake': [56, 'S 272nd St'],
-  'Federal Way Downtown': [-4, 'S 319th Pl'],
-  BelRed: [56, '132nd Ave NE'],
-  'Downtown Redmond': [0, '166th Ave NE']
-};
-
-export function stationCrossingAt(route,stop) {
-  const [offset] = stationCrossings[stop.name];
-  return 2*Math.round((stop.s-24+(route.reverse ? -offset : offset))/2);
-}
-
 export function intersections(route) {
   const roads = [], streets = streetsFor(route.line);
   // Never move a gameplay conflict to make room for a street.
@@ -350,7 +327,7 @@ export function intersections(route) {
     if (leg.hazard !== 'traffic') continue;
     const mid = route.geo.outbound((leg.start+leg.end)/2);
     const [,name] = streets.reduce((a,b) => Math.abs(a[0]-mid) < Math.abs(b[0]-mid) ? a : b);
-    roads.push({s:2*Math.round(leg.obstacle/2),under:false,name});
+    roads.push({s:crossingCenter(leg.obstacle),under:false,name});
   }
   for (const stop of route.stops) {
     const crossing = stationCrossings[stop.name];
@@ -358,13 +335,13 @@ export function intersections(route) {
     const [,name] = crossing, s = stationCrossingAt(route,stop);
     roads.push({ s, under: stop.level === 'Elevated', name, station:true, wide:stop.code===43 || stop.code===44 });
   }
-  if (route.line===1) roads.push({s:2*Math.round(platformAt(route,10694)/2),under:true,name:'S 320th St'});
+  if (route.line===1) roads.push({s:crossingCenter(platformAt(route,10694)),under:true,name:'S 320th St'});
   const special = route.line === 1 ? [[5184]] : [[freewayCrossing(route)]];
   for (const [anchor,name,other,street = anchor] of [...special,...streets]) {
     if (street === null || name && roads.some(j => j.name === name)) continue;
     const at = name ? platformAt(route,street) : route.geo.outbound(anchor);
     const under = route.height(at) > 6;
-    const s = under && !name ? Math.floor(at / 24) * 24 + 12 : 2 * Math.round(at / 2);
+    const s = under && !name ? Math.floor(at / 24) * 24 + 12 : crossingCenter(at);
     if (roads.some(j => Math.abs(j.s - s) < 28) || riverAt(route, s)) continue;
     const t = terrainAt(route, s);
     if (t.area === 'tunnel' || t.overpass || expressway(route, s)?.split) continue;

@@ -109,13 +109,19 @@ Between stations, look for the joints in the round tunnel rings, lighted
 walkways and cable trays. The I-90 and Bellevue tunnels have flatter roofs.
 
 Trackside signals and buses
-Each new run gives each scripted work stop and road blockage an independent
-50% chance of a red signal. The roads stay in place even when
-there is no obstruction. The Chinatown switch is always active.
-For a close view, start the northbound 1 Line at SODO and approach
-S Holgate Street. Each blocked crossing picks a car, delivery truck, Metro coach
-or Sound Transit double-decker at random and keeps it until it clears
-the rails. Passing traffic at intersections also changes with each new
+Each eligible stretch between stations has a 50% chance of a work stop
+or blocked crossing on each run. If several crossings share a stretch,
+only one is picked, at random. The Chinatown switch is always active.
+
+On the 1 Line, watch for S Holgate St, S Dakota St or S Columbian Way,
+S Orcas St or S Graham St, and S Rose St or S Cloverdale St.
+On the 2 Line, 127th Ave NE can be blocked in either direction. Toward
+Redmond, 130th Ave NE is an alternative. Toward Lynnwood, look for
+NE Spring Blvd or 132nd Ave NE on the approach to BelRed.
+
+Each blockage picks a car, delivery truck, Metro coach or Sound Transit
+double-decker at random. It stops across your track only and pulls away
+from the opposite track. Passing traffic at intersections changes with each new
 arrival. Articulated buses stay out of intersections. Look for the
 numbered signal beside the track. Red at the top means stop; green at
 the bottom means proceed.

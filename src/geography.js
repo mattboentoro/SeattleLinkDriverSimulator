@@ -11,6 +11,33 @@ export const project = (lat, lon) => [(lon + 122.32) * 75140, (47.6 - lat) * 111
 // District roads and structures are centered on the platforms, not on the
 // operator's stopping mark 24 m beyond each midpoint in either direction.
 export const platformAt = (route, marker) => route.geo.outbound(marker) - 24;
+
+// The simulation and road mesh use the same two-meter cross sections,
+// including station streets whose offsets reverse with the journey.
+export const crossingCenter = s => 2 * Math.round(s / 2);
+export const stationCrossings = {
+  'Lynnwood City Center': [9, '46th Ave W'],
+  'Mountlake Terrace': [6, '236th St SW'],
+  'Shoreline South/148th': [63, 'NE 145th St'],
+  Pinehurst: [44, 'NE 130th St'],
+  Northgate: [-16, 'NE 103rd St'],
+  SODO: [54, 'S Lander St'],
+  'Mount Baker': [46, 'S Winthrop St'],
+  'Columbia City': [-54, 'S Alaska St'],
+  Othello: [54, 'S Othello St'],
+  'Rainier Beach': [-54, 'S Henderson St'],
+  'Kent Des Moines': [0, 'S 236th St'],
+  'Star Lake': [56, 'S 272nd St'],
+  'Federal Way Downtown': [-4, 'S 319th Pl'],
+  BelRed: [56, '132nd Ave NE'],
+  'Downtown Redmond': [0, '166th Ave NE']
+};
+
+export function stationCrossingAt(route, stop) {
+  const [offset] = stationCrossings[stop.name];
+  return crossingCenter(stop.s - 24 + (route.reverse ? -offset : offset));
+}
+
 export const inExtension = (route, marker) => marker <= 2250 || marker >= (route.line === 1 ? 9200 : 9100);
 export const inSeattleDistrict = (route, marker) => route.line===1 &&
   (marker>=5150 && marker<=5800 || marker>=6700 && marker<8080);

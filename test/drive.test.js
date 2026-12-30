@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Drive, MPH, ZONE } from '../src/drive.js';
+import { Drive, MPH, SIGNAL_HOLD, ZONE } from '../src/drive.js';
 import { makeRoute, terrainAt } from '../src/routes.js';
 
 function run(d, seconds, power = false, brake = false) {
@@ -225,6 +225,23 @@ test('the same route can have blocked or clear work sites and crossings on diffe
     run(clear,1);
     assert.ok(clear.s > blocked.leg.obstacle && !clear.crashes);
     assert.equal(route.legs[index].hazard,hazard);
+  }
+});
+
+test('northbound crossings near departures require a separate stop after serving the platform', t => {
+  t.mock.method(Math, 'random', () => .375);
+  const route = makeRoute(1, true);
+  for (const name of ['Columbia City', 'Rainier Beach']) {
+    const d = new Drive(route, route.stops.findIndex(stop => stop.name === name));
+    d.s += ZONE;
+    serve(d);
+    run(d, SIGNAL_HOLD + 1);
+    assert.ok(d.red && !d.waitingAtSignal && d.holdTime === 0, name);
+    d.s = d.leg.stopAt;
+    run(d, SIGNAL_HOLD - .25);
+    assert.ok(d.red && d.waitingAtSignal);
+    run(d, .25);
+    assert.ok(!d.red && d.target === d.distance && !d.crashes);
   }
 });
 

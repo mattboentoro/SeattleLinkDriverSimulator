@@ -888,7 +888,37 @@ test('S Lander and BelRed have one set of stripes on each road approach, not a s
   }
 });
 
-test('only crossing vehicles block the tracks and all clear the rails on green', t => {
+function crossingNames(line, reverse) {
+  if (line === 1) return ['S Holgate St', 'S Dakota St', 'S Columbian Way', 'S Orcas St',
+    'S Graham St', 'S Rose St', 'S Cloverdale St'];
+  return reverse ? ['127th Ave NE', 'NE Spring Blvd', '132nd Ave NE'] : ['127th Ave NE', '130th Ave NE'];
+}
+
+test('each run can pick either mapped crossing on a leg or leave the entire leg clear', t => {
+  let roll;
+  t.mock.method(Math,'random',()=>roll);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), roads = intersections(route), seen = new Set();
+    for (const value of [.125,.375,.75]) {
+      roll = value;
+      const d = new Drive(route,0,{training: value===.375});
+      const blocked = d.legs.filter(leg=>leg.hazard==='traffic');
+      if (value===.75) assert.equal(blocked.length,0);
+      else assert.equal(blocked.length,line===1 ? 4 : reverse ? 2 : 1);
+      for (const leg of blocked) {
+        const road = roads.find(j=>j.s===leg.obstacle);
+        assert.ok(road && !road.under,`No level crossing at ${leg.obstacle}`);
+        assert.ok(leg.start+25 < leg.stopAt && leg.stopAt < leg.signal && leg.signal < road.s-6);
+        assert.ok(road.s+6 < leg.slowAt,`Speed sign in ${road.name}`);
+        seen.add(road.name);
+      }
+    }
+    assert.deepEqual(seen,new Set(crossingNames(line,reverse)));
+    assert.deepEqual(intersections(route),roads,'Random events must not move the road grid');
+  }
+});
+
+test('crossing vehicles stay on the player side of the median and clear the rails on green', t => {
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
   const wheels = new Vector3(), matrix = new Matrix4();
   let roll = 0;
@@ -896,12 +926,11 @@ test('only crossing vehicles block the tracks and all clear the rails on green',
   for (const line of [1, 2]) for (const reverse of [false, true]) {
     const route = makeRoute(line, reverse), track = route.geo.track;
     setTrack(route);
-    const pavement = new Group(), seen = new Set();
-    const s = route.legs.find(l => l.hazard === 'traffic').obstacle;
-    const start = Math.floor(s/2)*2 - 6;
-    roadSurface(pavement, route, start, start + 14, intersections(route));
-    const local = new Matrix4().makeRotationY(track.yaw(s)).setPosition(...track.point(s)).invert();
-    for (let i=0; i<16; i++) {
+    const pavement = new Group(), seen = new Set(), roads = intersections(route);
+    const sites = crossingNames(line,reverse).map(name=>roads.find(j=>j.name===name).s);
+    for (const s of sites) roadSurface(pavement,route,s-6,s+6,roads);
+    for (const s of sites) for (let i=0; i<16; i++) {
+      const local = new Matrix4().makeRotationY(track.yaw(s)).setPosition(...track.point(s)).invert();
       const root = new Group(), traffic = new Parts(root,undefined,true,1), { cross } = trafficFleet();
       let identity;
       for (const time of [0,1.2,1.7,2.2]) {
@@ -933,7 +962,7 @@ test('only crossing vehicles block the tracks and all clear the rails on green',
           assert.ok(Math.abs(contacts.max.z-contacts.min.z-7.2)<.02,'XE40 wheelbase');
         geometry.computeBoundingBox();
         const bounds = geometry.boundingBox.clone().applyMatrix4(matrix.premultiply(local));
-        assert.ok(bounds.min.x>OTHER+1.5,'Rear bumper fouls the opposing track');
+        assert.ok(bounds.min.x>MID,`${geometry.name} reaches the opposing half of the crossing at ${s}`);
         if (!time) assert.ok(bounds.min.x< -1.5 && bounds.max.x>1.5);
         if (time>=1.7) assert.ok(bounds.min.x>1.7,'Rear bumper still fouls the train');
       }

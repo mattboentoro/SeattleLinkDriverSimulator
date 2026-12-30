@@ -1,4 +1,5 @@
-import { airportAt, geography, inBellevue, platformAt } from './geography.js';
+import { airportAt, crossingCenter, geography, inBellevue, platformAt, stationCrossingAt } from './geography.js';
+import { streetsFor } from './road-guides.js';
 
 // Station name, published two-digit stop code, scenery, platform level,
 // door side and inbound game leg. Codes 59 and 62 are skipped on the 1 Line.
@@ -55,6 +56,25 @@ export const lines = {
   2: { color: '#1377d4', bright: '#53bcff', short: 'Redmond', stops: [...trunk, ...east] }
 };
 
+// The original traffic legs anchor their roads. All other sites use the
+// mapped street centers, including 132nd at the far end of BelRed.
+function crossingSites(route) {
+  const names = route.line === 1 ? ['S Columbian Way', 'S Orcas St', 'S Graham St', 'S Cloverdale St'] :
+    route.reverse ? ['NE Spring Blvd'] : ['130th Ave NE'];
+  const sites = streetsFor(route.line).filter(([, name]) => names.includes(name))
+    .map(([anchor, , , street = anchor]) => crossingCenter(platformAt(route, street)));
+  if (route.line === 2 && route.reverse)
+    sites.push(stationCrossingAt(route, route.stops.find(stop => stop.name === 'BelRed')));
+  for (const leg of route.legs) {
+    const choices = sites.filter(s => s > leg.start && s < leg.end);
+    if (leg.hazard === 'traffic') choices.unshift(crossingCenter(leg.obstacle));
+    if (!choices.length) continue;
+    leg.crossings = choices;
+    // Keep the 25 mph board and the speed change beyond the far curb.
+    leg.slowAt = Math.max(leg.slowAt, Math.max(...choices) + 7);
+  }
+}
+
 export function makeRoute(line, reverse = false) {
   const data = lines[line];
   const stops = [], legs = [];
@@ -97,6 +117,7 @@ export function makeRoute(line, reverse = false) {
     geo: geography(line, stops, reverse, junction), color: data.color, bright: data.bright,
     destination: stops.at(-1).name, sign: reverse ? 'Lynnwood' : data.short
   };
+  crossingSites(route);
   route.height = elevationProfile(route);
   return route;
 }
