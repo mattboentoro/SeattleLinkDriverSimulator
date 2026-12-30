@@ -113,7 +113,6 @@ export class Drive {
     this.legs = route.legs.map(planLeg);
     this.results = route.stops.map((_, i) => i < origin ? 'before' : 'next');
     this.state = 'driving';
-    this.derailed = false;
     this.s = route.stops[origin].s;
     this.shower = planShower(route, this.s);
     this.v = this.accel = this.time = this.jolt = this.shake = 0;
@@ -201,6 +200,7 @@ export class Drive {
   get speedText() { return this.stopped ? '0' : String(Math.max(1, Math.round(this.mph))); }
   get overspeeding() { return this.mph > this.limit + 1.5; }
   get junction() { return this.leg?.hazard === 'switch'; }
+  get trainingSwitch() { return this.training && this.junction; }
   get target() { return this.red ? this.leg.stopAt - this.s : this.distance; }
   get waitingAtSignal() {
     // Short approaches at Chinatown, Columbian and Cloverdale must not
@@ -311,23 +311,17 @@ export class Drive {
       this.coast();
       this.jolt = this.shake = 1;
       this.crashes++;
-      if (this.junction && !this.training) {
-        this.s = this.leg.signal;
-        this.derailed = true;
-        this.state = 'lost';
-        return;
-      }
       this.s = this.leg.stopAt;
       this.holdTime = 0;
-      this.recovery = this.junction ? SIGNAL_HOLD : 3.5;
-      if (this.junction) this.emit('warning', 'Derailment · reset at junction');
+      this.recovery = this.trainingSwitch ? SIGNAL_HOLD : 3.5;
+      if (this.trainingSwitch) this.emit('warning', 'Derailment · reset at junction');
       else this.points(-50, 'Collision');
     }
     if (this.waitingAtSignal) {
       this.holdTime += dt;
       if (this.holdTime >= SIGNAL_HOLD - 1e-9) {
         this.red = false;
-        if (this.junction) this.recovery = 0;
+        if (this.trainingSwitch) this.recovery = 0;
         this.clearTime = this.time;
         this.emit('clear', this.junction ? `${this.route.line} Line clear · ${this.stop.name}` : 'Signal clear');
       }
@@ -396,8 +390,7 @@ export class Drive {
   }
 
   guidance() {
-    if (this.derailed) return ['Train derailed', 'danger'];
-    if (this.recovery && !this.junction) return ['Collision · resetting train', 'danger'];
+    if (this.recovery && !this.trainingSwitch) return ['Collision · resetting train', 'danger'];
     if (this.doors === 'opening') return ['Doors opening', 'safe'];
     if (this.doors === 'boarding') return [`${this.plan.leave.length} off · ${this.plan.board.length} on`, 'safe'];
     if (this.doors === 'ready') return ['All clear · close doors', 'safe'];

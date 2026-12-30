@@ -119,6 +119,53 @@ export function westlakePlaque() {
   return new T.MeshBasicMaterial({ map, alphaTest: .5 });
 }
 
+export function chinatownPlaque(name) {
+  return board(c => {
+    c.scale(2, 2);
+    const enamel = c.createLinearGradient(0, 0, 0, 132);
+    enamel.addColorStop(0, '#103a3e');
+    enamel.addColorStop(.09, '#20585a');
+    enamel.addColorStop(1, '#1b4a50');
+    c.fillStyle = enamel;
+    c.fillRect(0, 0, 960, 132);
+
+    // Silver dragon on a blue enamel roundel, to the left on both platforms.
+    c.save();
+    c.translate(66, 66);
+    for (const [r, color] of [[49, '#0e242a'], [45, '#8a9999'], [43, '#152141'], [40, '#eee9d3'], [38, '#162f74']]) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(0, 0, r, 0, TAU);
+      c.fill();
+    }
+    c.fillStyle = c.strokeStyle = '#f6f2df';
+    c.fill(new Path2D(`M-34 -8L-28 -8L-25 -12L-19 -12L-12 -17L-14 -12L-8 -12L-14 -7L-9 -5L-15 -4
+      Q-9 11 -2 1L-5 -3L0 -2L-2 -7L3 -6L1 -11L7 -10L6 -15L11 -13L14 -18L17 -15
+      C31 -17 37 -1 27 6Q20 12 28 17Q16 16 23 4C33 -9 15 -17 8 -3Q-3 23 -18 5L-22 11L-21 2
+      L-28 6L-24 -2L-30 1L-33 -2L-26 -4L-32 -4Z`));
+    c.lineCap = c.lineJoin = 'round';
+    c.lineWidth = 2;
+    c.stroke(new Path2D(`M-23 -11L-26 -17L-22 -16M-26 -17L-26 -20M-20 -10L-18 -18L-13 -22M-18 -18L-19 -22
+      M-15 5L-12 13L-21 14M-19 14L-22 18M-19 14L-23 11M3 2L13 6L8 16M10 13L5 16M10 13L12 18
+      M6 -7L-2 -13L-1 -19M-2 -15L-6 -19M-30 -6Q-34 -7 -35 -2`));
+    c.fillStyle = '#162f74';
+    c.fill(new Path2D('M-26 -9L-20 -10L-23 -7ZM-17 0Q-8 16 1 3Q-8 19 -17 0'));
+    c.restore();
+
+    const gold = c.createLinearGradient(0, 38, 0, 95);
+    gold.addColorStop(0, '#ffedb9');
+    gold.addColorStop(.5, '#f1c980');
+    gold.addColorStop(1, '#d7a459');
+    c.font = 'bold 72px "Palatino Linotype", Georgia, "Times New Roman", serif';
+    c.lineJoin = 'round';
+    c.lineWidth = 3;
+    c.strokeStyle = '#10282b';
+    c.strokeText(name, 536, 73, 790);
+    c.fillStyle = gold;
+    c.fillText(name, 534, 70, 790);
+  }, 1920, 264);
+}
+
 export function nameBoard(stop) {
   const name = stop.name.replace('Tukwila International Boulevard', "Tukwila Int'l Blvd")
     .replace('International District/Chinatown', "Int'l District / Chinatown").replace('SeaTac/Airport', 'SeaTac / Airport');
@@ -397,6 +444,7 @@ function edgeName(root, base, name, s, post, floor, bracket, backed = false) {
 // Underside at the hanging rails, measured above the running rail.
 const signCeilings = {
   Northgate: 8.2, Pinehurst: 4.57, 'Columbia City': 5.02,
+  'International District/Chinatown': 6.64,
   Othello: 5.02, 'Rainier Beach': 5.02, 'Tukwila International Boulevard': 8.57,
   'SeaTac/Airport': 4.88, 'Angle Lake': 4.35, 'Judkins Park': 4.36,
   'South Bellevue': 4.66, 'East Main': 4.32, 'Bellevue Downtown': 4.94,
@@ -493,8 +541,8 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
         }
       }
     };
-    // Hang Redmond Technology's main screen beyond the foot of the ramp.
-    if (!marymoor) hang(stop.ramp ? clearHalf(16) : -28, true);
+    // Keep Chinatown's center plaque clear on approach and the Technology screen beyond the ramp.
+    if (!marymoor) hang(stop.ramp ? clearHalf(16) : stop.code === 53 ? -32 : -28, true);
     const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 :
       stop.name === 'Stadium' || stop.name === 'SODO' ? 8.5 : 10;
     const arrows = stop.ramp ? [7, 26].map(clearHalf) : stop.underground ? [-37, -13] : [-24 - bay, -24 + bay];

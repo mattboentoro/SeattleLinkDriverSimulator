@@ -245,10 +245,11 @@ test('northbound crossings near departures require a separate stop after serving
   }
 });
 
-test('red block causes one 50-point crash then recovers, or ends the run at zero', t => {
+test('work and switch overruns cost 50 points once and end the run only at zero', t => {
   t.mock.method(Math, 'random', () => .1);
-  for (const score of [100, 40]) {
-    const d = new Drive(makeRoute(1), 1);
+  const route = makeRoute(1);
+  for (const origin of [1, route.legs.indexOf(route.junction)]) for (const score of [100, 40]) {
+    const d = new Drive(route, origin);
     serve(d);
     d.score = score;
     d.s = d.leg.obstacle - 3;
@@ -302,33 +303,30 @@ test('both directions must stop at the Chinatown switch for three continuous sec
   }
 });
 
-test('entering the switch on red ends service with points left but resets training at the marker', () => {
+test('running the switch on red resets at the marker on both lines and only penalizes passenger service', () => {
   for (const line of [1, 2]) for (const reverse of [false,true]) for (const training of [false, true]) {
     const r = makeRoute(line,reverse);
-    const d = new Drive(r, r.stops.findIndex(st => st.code === (reverse ? 54 : 53)), { training });
+    const d = new Drive(r, r.legs.indexOf(r.junction), { training });
     if (training) run(d, .1, true);
     else serve(d);
     d.s = d.leg.signal - .05;
     d.v = 12;
     d.tick(1 / 60, false, false);
+    assert.equal(d.state, 'driving');
+    assert.equal(d.s, r.junction.stopAt);
+    assert.ok(d.stopped && d.red && d.blocked);
+    assert.equal(d.score, training ? null : 60);
+    if (!training) assert.match(d.guidance()[0], /Collision/);
+    run(d, SIGNAL_HOLD - .25, true);
+    assert.ok(d.red && d.stopped);
+    run(d, .25);
+    assert.equal(d.red, false);
+    assert.equal(d.blocked, !training);
+    run(d, 6, true);
+    assert.ok(d.s > r.junction.signal);
     assert.equal(d.crashes, 1);
-    assert.ok(d.stopped && d.red && !d.won);
-    if (training) {
-      assert.equal(d.s, d.leg.stopAt);
-      assert.equal(d.state, 'driving');
-      run(d, 3.5);
-      assert.equal(d.red, false);
-      run(d, 6, true);
-      assert.ok(d.s > d.leg.signal);
-      assert.equal(d.score, null);
-    } else {
-      assert.equal(d.state, 'lost');
-      assert.ok(d.derailed);
-      assert.equal(d.score, 110);
-      run(d, 6, true);
-      assert.equal(d.s, d.leg.signal);
-      assert.ok(d.red);
-    }
+    assert.equal(d.score, training ? null : 60);
+    assert.equal(d.onboard, training ? 0 : 16);
   }
 });
 

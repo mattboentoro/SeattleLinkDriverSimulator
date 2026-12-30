@@ -1,9 +1,9 @@
 import { CylinderGeometry } from 'three';
-import { PI, Parts, group, keep, lit, panel, stairs, unlit } from './gfx.js';
+import { PI, Parts, faces, group, keep, lit, panel, stairs, unlit } from './gfx.js';
 import { bridgeCover, stationCover, stationFrame } from './district-roads.js';
 import { glazing, masonry, paintedSteel, stationGlass, stationTile } from './surfaces.js';
 import { bench, columnHardware, downspout, stripLight } from './station-details.js';
-import { westlakePlaque } from './signs.js';
+import { chinatownPlaque, westlakePlaque } from './signs.js';
 import { STREET_Y } from './roads.js';
 import { CHINATOWN_LID, terrainAt } from './routes.js';
 import { shrub } from './vegetation.js';
@@ -12,6 +12,7 @@ import { Buildings } from './scenery.js';
 const ivory = 0xeee8d9, steel = 0x374651, silver = 0xbfc8cb, lamp = 0xfff7dd;
 const jade = 0x20645f, bronze = 0x674333;
 const floor = .523, walk = 6.8;
+const sidePlatforms = [-6.935,6.935];
 
 // Rail-relative clear height, wall finish and trim. The original bus tunnel
 // stations have side platforms; the newer mined stations have an island.
@@ -42,6 +43,7 @@ function wallBays(b,k,stop,height,accent,name) {
   const lights = b.layer(unlit), tiles = b.layer(stationTile);
   const slab = (x,y,z,w,h,d,tint) => b.box(k*x,y,z,w,h,d,tint);
   slab(9.27,.44,0,.24,1.02,84,steel);
+  if (stop.code===53) return chinatownWall(b,k);
   for (let i=-5; i<5; i++) {
     const z = 8*i+4;
     slab(9.16,height/2,z-4,.38,height,.34,0x847e75);
@@ -117,26 +119,6 @@ function wallBays(b,k,stop,height,accent,name) {
       slab(8.95,4.02,z-4,.76,.41,1.19,ivory);
       slab(8.4,4.32,z,1.82,.31,8,ivory);
       lights.box(k*7.64,4.14,z,.19,.07,7.82,lamp);
-    } else if (stop.code === 53) {
-      slab(9.12,3.55,z-4,.71,7.1,.86,0x929391);
-      if (k<0) {
-        // The west wall faces the railway yard. Glazed blocks and
-        // green gates alternate between the heavy concrete piers.
-        const gate = Math.abs(z)===20 || Math.abs(z)===36;
-        b.layer(glazing).box(-9.17,3.41,z,.22,5.84,7.35,gate ? 0x517676 : 0x90b6bf);
-        for (let j=-6; j<=6; j++) slab(9.02,3.41,z+j*.55,.11,5.85,gate ? .068 : .033,gate ? jade : silver);
-        for (let j=0; j<=10; j++) slab(9.02,.68+.54*j,z,.113,.039,7.35,gate ? jade : silver);
-        for (const y of [.68,3.78,6.26]) slab(8.94,y,z,.24,.16,7.32,jade);
-      } else {
-        tiles.box(k*9.08,2.97,z,.16,4.81,6.97,ivory);
-        for (let j=-1; j<=1; j++) {
-          const v = z+j*1.66;
-          b.box(8.95,2.71+j*.34,v,.14,1.57,1.31,j ? 0xd9cebb : 0xac433b,.51+j*.23);
-          b.box(8.85,2.53+j*.34,v,.11,.68,1.64,j ? 0x8c5751 : 0x56686b,-.37);
-        }
-      }
-      slab(8.92,5.72,z,.49,.36,7.37,0x919491);
-      lights.box(k*8.67,5.49,z,.17,.093,5.67,lamp);
     }
     // Roosevelt's relief dips across the two northern sign bays.
     const behindArt = stop.code===46 && z<0;
@@ -149,12 +131,96 @@ function wallBays(b,k,stop,height,accent,name) {
   }
 }
 
+// The nine east-wall bays progress from open sheets at the ends to a
+// pair of folded figures in the middle. Batch the facets into one mesh.
+function paperChase(parent) {
+  const vertices = [], colors = [];
+  const fold = (a,b,c,color) => {
+    vertices.push(...a,...b,...c);
+    colors.push(color);
+  };
+  for (const end of [-1,1]) for (let i=0; i<=4; i++) {
+    const ink = end<0 ? 0xc2263f : 0x223551, shade = end<0 ? 0x792336 : 0x444358;
+    const size = i ? 1 : .68, z = i ? i*8 : 1.46;
+    const p = (u,h,d=.03) => [9-d,3.26+h*size,end*(z+u*size)];
+    const ridge = p(-.14,-.18,.46);
+    if (i>=3) {
+      const top = p(2,2), right = p(1.54,.5,.2), base = p(2,-2), left = p(-2,-2);
+      const corner = i===4 ? p(-2,2) : p(.25,.72,.24);
+      fold(top,corner,right,ivory);
+      fold(right,corner,ridge,0xd6cbb1);
+      fold(corner,left,ridge,0xfff8e1);
+      fold(left,base,ridge,0xc5bbac);
+      fold(base,right,ridge,ivory);
+      fold(top,right,base,0xe2dcc8);
+      fold(top,p(1.79,.86,.23),p(1.05,1.86,.17),ink);
+      fold(left,p(-.38,-1.73,.19),p(-1.48,-1.03,.2),ink);
+    } else {
+      const tip = p(1.95,i===2 ? 2 : .58), crown = p(.66,1.32,.26);
+      const wing = p(-1.56,i===2 ? .55 : 1.97), tail = p(-1.95,-1.22,.09);
+      const foot = p(i===2 ? 1.68 : .62,-1.93), chest = p(.96,.19,.53);
+      fold(wing,p(-.76,-.72,.18),ridge,0xe6dbbe);
+      fold(wing,ridge,p(-.32,.42,.31),ink);
+      fold(tail,p(-.65,.04,.37),ridge,shade);
+      fold(tail,ridge,p(-1.55,-1.59,.12),ivory);
+      fold(foot,tail,ridge,0xc5bca8);
+      fold(foot,ridge,chest,0xfff7dc);
+      fold(chest,ridge,crown,shade);
+      fold(crown,ridge,p(-.54,.91,.16),ivory);
+      fold(tip,crown,chest,ink);
+      fold(tip,chest,p(1.61,-.2,.17),ivory);
+    }
+  }
+  faces(parent,vertices,colors).castShadow = true;
+}
+
+function chinatownWall(b,k) {
+  if (k>0) paperChase(b.parent);
+  for (let i=-4; i<=4; i++) {
+    const z = i*8;
+    if (k<0) {
+      // The west wall faces the railway yard through glazed blocks and green gates.
+      const gate = Math.abs(i)>=3;
+      b.layer(glazing).box(-9.17,3.41,z,.22,5.84,7.35,gate ? 0x517676 : 0x90b6bf);
+      for (let j=-6; j<=6; j++) b.box(-9.02,3.41,z+j*.55,.11,5.85,gate ? .068 : .033,gate ? jade : silver);
+      for (let j=0; j<=10; j++) b.box(-9.02,.68+.54*j,z,.113,.039,7.35,gate ? jade : silver);
+      for (const y of [.68,3.78,6.26]) b.box(-8.94,y,z,.24,.16,7.32,jade);
+    } else {
+      b.layer(stationTile).box(9.08,3.02,z,.16,5,7.18,0xfff9ec);
+      for (const v of [-3.51,3.51]) b.box(8.97,3.28,z+v,.06,4.48,.083,jade);
+      for (const h of [1.08,5.47]) b.box(8.97,h,z,.06,.09,7.08,jade);
+    }
+    b.box(k*8.98,6.06,z,.56,1.12,7.14,0xa6a49a);
+    b.layer(unlit).box(k*8.72,5.48,z,.18,.061,5.67,lamp);
+  }
+}
+
 // The Jackson and Weller street pavilions flank two open wells. The
 // plaza roofs the trains between them; the boarding edges stay covered
 // alongside the wells. Orbit cuts only the portion in the sight line.
-function chinatownPlaza(frame,b,height,name) {
+function chinatownPlaza(frame,b,height,pavilionName) {
   const jadeBlue = 0x1b5054, red = 0xb74636, stone = 0xb1b0a6;
-  const grade = STREET_Y-frame.position.y;
+  const grade = STREET_Y-frame.position.y, beamBottom = height-1.03;
+  const plaque = chinatownPlaque(frame.name);
+  const pier = (part,k,z) => {
+    part.box(k*9.14,3.64,z,.8,6.44,.92,stone);
+    for (let j=1; j<=6; j++) part.box(k*8.74,j*.91,z,.023,.032,.92,0x5f615d);
+    part.box(k*8.57,5.29,z,.43,.28,.64,0x323536,0,0,k*.32);
+  };
+  // One sign per platform, hung across the seam between the two half-lids.
+  for (const x of sidePlatforms) {
+    const metal = new Parts(stationCover(frame),paintedSteel,true);
+    const k = Math.sign(x), y = 3.32, top = y+.4, mount = height-.76;
+    metal.box(x,mount-.04,0,.16,.08,1.51,jadeBlue);
+    metal.box(x,y,0,.15,.8,4.94,jadeBlue);
+    for (const side of [-1,1]) {
+      metal.cyl(x,(mount+top)/2,side*.58,.022,mount-top,jade);
+      metal.box(x,y+side*.365,0,.204,.07,4.94,jade);
+      metal.box(x,y,side*2.435,.204,.66,.07,jade);
+    }
+    panel(metal.parent,plaque,x-k*.081,y,0,4.8,.66,-k*PI/2).name = 'Chinatown nameboard';
+    metal.finish();
+  }
   // Brick storefronts across 5th Avenue S, and the narrower Union
   // Station frontage between the platform and the King Street tracks.
   for (const [x,z,w,d,floors,office] of [[-17,-21,9,34,3,false],[-17,16,9,31,10,true],
@@ -178,7 +244,11 @@ function chinatownPlaza(frame,b,height,name) {
     for (let j=0; j<5; j++) {
       const z = end*(j*3+1.52);
       lid.box(0,height+.035,z,19.68,.069,2.96,j%2 ? 0xb08676 : 0xbd9280);
-      for (const k of [-1,1]) lid.box(k*6.81,height-.89,z,4.73,.28,.45,0x848987);
+      lid.box(0,beamBottom+.14,z,18.45,.28,.45,0x848987);
+      for (const k of [-1,1]) {
+        lid.cyl(k*6.52,beamBottom-.21,z,.164,.43,jadeBlue);
+        lid.layer(unlit).cyl(k*6.52,beamBottom-.43,z,.148,.024,lamp);
+      }
     }
     for (let i=-6; i<=6; i++) lid.box(i*1.44,height+.079,edge/2,.078,.029,CHINATOWN_LID,0xd6c3ab);
     lid.box(0,6.75,edge,19.68,.98,.69,stone);
@@ -187,9 +257,7 @@ function chinatownPlaza(frame,b,height,name) {
     for (let i=-8; i<=8; i++) lid.box(i*.65,8.26,edge-.35*end,.054,.72,.061,jadeBlue);
     for (let i=-3; i<=3; i++) shrub(lid,i*1.39,7.97,edge-1.11*end,1.49,.79,1.25);
     for (const k of [-1,1]) {
-      const x = 7.39*k;
-      lid.layer(unlit).box(x,6.47,edge/2,.24,.092,CHINATOWN_LID-.42,lamp);
-      for (const z of [end*1.16,end*13.84]) lid.box(k*9.26,3.64,z,.93,6.49,.94,stone);
+      for (const v of [4,12]) pier(lid,k,end*v);
       lid.box(9.73*k,7.94,edge*.69,.32,1.14,9.31,stone);
       lid.box(9.73*k,8.61,edge*.69,.26,.13,9.31,jade);
       lid.box(k*10.69,(height+grade)/2,end*2.77,1.92,height-grade,5.54,stone);
@@ -211,7 +279,7 @@ function chinatownPlaza(frame,b,height,name) {
       canopy.box(x,height-.37,end*18,4.92,.74,6.05,stone);
       canopy.box(k*5.41,height-.37,end*28,.92,.74,14,stone);
       canopy.box(k*8.99,height-.37,end*28,1.72,.74,14,stone);
-      for (const v of [17,25,33]) canopy.box(k*9.21,3.64,end*v,.77,6.44,.73,stone);
+      for (const v of [20,28,36]) pier(canopy,k,end*v);
       canopy.box(x,height+3.77,z,5.61,.27,25.34,0x334758);
       canopy.box(x,height+3.93,z,4.54,.093,24.61,0xb9c2bb);
       for (const side of [-1,1]) {
@@ -230,7 +298,7 @@ function chinatownPlaza(frame,b,height,name) {
       downspout(canopy,x+2.47*k,height,31*end,height+3.72);
       stripLight(canopy,x-1.87*k,height+3.26,z,24.6);
       canopy.box(x,9.71,15.12*end,4.48,.98,.13,jadeBlue);
-      panel(shelter,name,x,9.71,15*end,4.39,.88,end>0 ? PI : 0);
+      panel(shelter,pavilionName,x,9.71,15*end,4.39,.88,end>0 ? PI : 0);
       canopy.finish();
     }
     const cross = new Parts(bridgeCover(frame),masonry,true);
@@ -492,19 +560,20 @@ export function undergroundStation(parent,route,stop,name) {
     }
     wall.finish();
   }
-  for (const x of stop.side>0 ? [-6.935,6.935] : [0]) {
+  for (const x of stop.side>0 ? sidePlatforms : [0]) {
     const dir = Math.sign(x);
     if (stop.code!==56) for (const z of [-18,-6,6,18]) bench(b,x+dir*1.16,floor,z);
     if (stop.code===50 || stop.code===52) for (let i=-13; i<=13; i++) {
       b.box(x,.532,i*2.92,1.91,.014,1.91,accent,0,PI/4);
       b.box(x,.541,i*2.92,1.55,.011,1.55,ivory,0,PI/4);
     }
+    if (stop.code===53) continue; // The signs and downlights hang directly from the plaza.
     for (const k of [-1,1]) {
       const u = x+k*1.04;
       // Service spines carry continuous lighting, speakers and wayfinding.
       for (const end of [-1,1]) {
         const tint = stop.code===47 ? (end<0 ? 0xe97935 : 0x2576a8) :
-          stop.code===48 ? accent : stop.code===50 ? bronze : stop.code===53 ? jade : steel;
+          stop.code===48 ? accent : stop.code===50 ? bronze : steel;
         top.box(u,4.54,11.25*end,.23,.22,22.5,tint);
       }
       stripLight(top,u,4.36,0,44.93);
@@ -512,7 +581,7 @@ export function undergroundStation(parent,route,stop,name) {
         top.box(u,4.53,z,.34,.29,.39,steel);
         top.cyl(u,4.375,z,.145,.05,0x18242a);
       }
-      const hang = stop.code===53 ? 6.64 : stop.code===56 ? 6 : stop.code===52 ? 7.42 : height;
+      const hang = stop.code===56 ? 6 : stop.code===52 ? 7.42 : height;
       for (const z of [-22,-11,0,11,22]) top.cyl(u,(hang+4.54)/2,z,.036,hang-4.54,silver);
     }
   }

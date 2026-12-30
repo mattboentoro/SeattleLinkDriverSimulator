@@ -121,8 +121,7 @@ function showResults() {
     return;
   }
   let note = trip;
-  if (drive.derailed) note = 'Derailment at Chinatown junction. You passed the red signal before the switch was set.';
-  else if (drive.state === 'lost') note = 'Your safety score reached zero.';
+  if (drive.state === 'lost') note = 'Your safety score reached zero.';
   else if (!drive.won) note = `You missed the final stop at ${route.destination}.`;
   text(el('end-note'), note);
   text(el('final'), drive.score);

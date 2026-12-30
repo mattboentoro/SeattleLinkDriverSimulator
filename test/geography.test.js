@@ -1454,7 +1454,8 @@ test('bored and cut tunnels enclose both tracks across streamed joins without fo
   }
 });
 
-test('Chinatown roofs both platforms and admits daylight between the stair pavilions', () => {
+test('Chinatown roofs both platforms and admits daylight between the stair pavilions', t => {
+  signCanvas(t);
   const ray = new Raycaster(new Vector3(),new Vector3(0,1,0),0,6);
   for (const line of [1,2]) for (const reverse of [false,true]) {
     const route = makeRoute(line,reverse), stop = route.stops.find(st=>st.code===53);
@@ -1492,6 +1493,42 @@ function platformSigns(root, route, stop) {
   canopy.finish();
   return { ...signs, roof };
 }
+
+function assertCabView(root, route, stop, face, delta) {
+  assert.ok(face, `No ${stop.name} sign at ${delta}`);
+  const ray = new Raycaster();
+  const eye = new Vector3(...route.geo.track.point(stop.s + delta - 1.759, 0, route.height(stop.s) + 2.071));
+  for (const u of [-.43, 0, .43]) for (const v of [-.25, .25]) {
+    const target = face.localToWorld(new Vector3(u, v, 0));
+    ray.far = eye.distanceTo(target) + .01;
+    ray.set(eye, target.sub(eye).normalize());
+    assert.ok(ray.intersectObject(root)[0]?.object === face, `${stop.name} obstructed at ${delta}`);
+  }
+}
+
+test('Chinatown has one inward-facing name at the center of each platform in both directions', t => {
+  signCanvas(t);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), stop = route.stops.find(st=>st.code===53);
+    const root = new Group(), { name } = platformSigns(root,route,stop);
+    undergroundStation(root,route,stop,name);
+    root.updateMatrixWorld(true);
+    const boards = root.getObjectsByProperty('name','Chinatown nameboard');
+    assert.equal(boards.length,2);
+    assert.equal(root.getObjectsByProperty('name','Station wall name').length,0);
+    for (const x of [3.485, OTHER-3.485]) {
+      const middle = new Vector3(...route.geo.track.point(stop.s-24,x));
+      const board = boards.find(face => {
+        const pos = face.getWorldPosition(new Vector3());
+        // Allow for the face being inset into the track side of the frame.
+        return Math.hypot(pos.x-middle.x,pos.z-middle.z)<.1;
+      });
+      assert.ok(board?.material.map.image.labels.includes(stop.name));
+      if (x>0) for (const delta of [-35,-28]) assertCabView(root,route,stop,board,delta);
+    }
+    dispose(root);
+  }
+});
 
 test('the wide windshield and both window sills frame the same centered cab view', async t => {
   signCanvas(t);
@@ -1724,7 +1761,8 @@ test('platforms retain their live monitors except for the center display at Mary
       const { name, arrivals } = platformSigns(root, route, stop);
       const local = o => frame.worldToLocal(o.getWorldPosition(new Vector3()));
       const marymoor = stop.name === 'Marymoor Village';
-      const at = marymoor ? -32 : stop.ramp ? 16 : reverse ? 4 : -4;
+      const offset = stop.code === 53 ? 8 : 4;
+      const at = marymoor ? -32 : stop.ramp ? 16 : reverse ? offset : -offset;
       const displays = root.getObjectsByProperty('name', 'Arrival monitor');
       const screens = displays.filter(o => Math.abs(local(o).z - at) < .25);
       assert.equal(screens.length, stop.side > 0 || stop.name === 'Beacon Hill' ? 4 : 2, stop.name);
@@ -1779,7 +1817,6 @@ test('platforms retain their live monitors except for the center display at Mary
 
 test('the cab sees the right-hand station names and the island information boards in both directions', t => {
   signCanvas(t);
-  const ray = new Raycaster();
   const cases = [[1, 'Federal Way Downtown'], [1, 'SeaTac/Airport'], [1, 'Stadium'], [1, 'SODO'],
     [1, 'Angle Lake'], [2, 'Lynnwood City Center'], [2, 'Mountlake Terrace'], [2, 'Redmond Technology'],
     [2, 'Judkins Park'], [2, 'Wilburton'], [2, 'Marymoor Village'], [2, 'Downtown Redmond']];
@@ -1798,16 +1835,7 @@ test('the cab sees the right-hand station names and the island information board
     }
     root.updateMatrixWorld(true);
     const local = o => frame.worldToLocal(o.getWorldPosition(new Vector3()));
-    const visible = (face, delta) => {
-      assert.ok(face, `No ${station} sign at ${delta}`);
-      const eye = new Vector3(...route.geo.track.point(stop.s + delta - 1.759, 0, route.height(stop.s) + 2.071));
-      for (const u of [-.43, 0, .43]) for (const v of [-.25, .25]) {
-        const target = face.localToWorld(new Vector3(u, v, 0));
-        ray.far = eye.distanceTo(target) + .01;
-        ray.set(eye, target.sub(eye).normalize());
-        assert.ok(ray.intersectObject(root)[0]?.object === face, `${station} obstructed at ${delta}`);
-      }
-    };
+    const visible = (face, delta) => assertCabView(root, route, stop, face, delta);
     const dir = reverse ? -1 : 1;
     const screens = root.getObjectsByProperty('name', 'Arrival monitor').filter(face => face.rotation.y === 0);
     const display = screens.find(face => local(face).z * dir > 24 && local(face).x * dir < .01);

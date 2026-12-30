@@ -99,11 +99,13 @@ blue walls at University of Washington and the high trusses at Capitol Hill.
 Approaching Westlake from Capitol Hill, look up between the stairs for the
 terracotta clock. It advances with the simulation and stops when paused.
 On each platform wall, a brown Westlake plaque with a crown marks the
-center. The other signs use the same blue style as the rest of the line.
+center. Westlake's other signs use the same blue style as the rest of the line.
 Symphony has a coffered ceiling and Pioneer Square a ribbed vault.
 At International District/Chinatown, look up for the plaza roof, daylight
-openings and green-framed stair pavilions. The glass-block wall faces
-the red-tiled platform on the Union Station side.
+openings and green-framed stair pavilions. One teal sign with gold lettering
+and a blue dragon medallion hangs at the center of each platform. Across from the
+glass-block wall, nine panels inspired by Sonya Ishii's Paper Chase
+line the northbound platform.
 On the 1 Line the twin Beacon Hill caverns share three cross-passages.
 Between stations, look for the joints in the round tunnel rings, lighted
 walkways and cable trays. The I-90 and Bellevue tunnels have flatter roofs.
@@ -175,9 +177,9 @@ is after International District/Chinatown, on the way to Stadium (1 Line)
 or Judkins Park (2 Line). Toward Lynnwood, stop before the tracks merge
 on the approach to Chinatown. Aim for the yellow marker before the red
 signal. Keep the doors closed and stay stopped for three seconds. Wait
-for green before applying power. This is not a passenger stop. Passing
-the red light derails the train and ends passenger service immediately,
-regardless of score. In training the train resets at the marker instead.
+for green before applying power. This is not a passenger stop. Running
+the red light counts as a collision: you lose 50 points and restart at
+the marker if you have points left. Training resets you without a penalty.
 
 Stadium district
 For a view of both parks from the cab, choose the 2 Line, set Start from to
@@ -334,8 +336,8 @@ With the controls hidden, hover at bottom center to reveal Recenter.
 
 Passenger service starts at 100. Complete each exchange and close the doors
 for +10. Watch for lower limits, leave time to coast, and stop before red
-signals. Ordinary collisions cost 50. Zero points or a derailment ends the
-run. Serve the final station with points left to win. The Game won screen
+signals. Collisions cost 50 points. Your run ends if your score reaches
+zero. Serve the final station with points left to win. The Game won screen
 shows your score, stations served, passengers boarded, trip time (minutes
 and seconds), missed stops, passenger jolts and crashes. Skipping the final
 station is not a win.
@@ -675,6 +677,7 @@ https://www.zombiezodiac.com/rob/ped/clock/westlake.htm
 https://www.openstreetmap.org/way/1554892765
 https://www.openstreetmap.org/way/235385502
 https://www.subwaynut.com/pnw/seattle_transit_tunnel/international_district_chinatown/index.php
+https://historylink.tours/stop/international-district-chinatown-station-oragami-art/
 https://www.mottmac.com/en-gb/projects/beacon-hill-station-and-tunnels/
 https://www.soundtransit.org/blog/platform/literal-glow-were-upgrading-lighting-systems-some-our-busiest-light-rail-stations
 
