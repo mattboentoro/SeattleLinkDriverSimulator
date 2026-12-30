@@ -289,11 +289,13 @@ recovery still work, but there are no points, passengers or missed-stop
 penalties. Training ends at the far terminal. Turn the switch off on the
 line selection screen to return to passenger service.
 
-In training, press H to hide or show the controls, captions and door
-camera. This also works in browser device emulation when the game has
-keyboard focus. With a mouse or trackpad, hover at the top edge to
-reveal Hide controls or Show controls. Driving, camera, map and pause
-keys still work with the controls hidden.
+On desktop, press H in either mode to hide or show the controls, captions
+and door camera. Hover at the top edge with a mouse or trackpad to reveal
+Hide controls or Show controls. Driving, camera, map and pause keys still
+work. Training also accepts H in browser device emulation.
+In passenger service, the score tile changes color when you gain or lose
+points. With controls hidden, a 2.5-second notification instead shows
+your new score, how many points you gained or lost, and why.
 
 In Cab view, the left screen shows a green check when all doors are
 closed. While opening, open or closing, the amber warning shows the
@@ -319,6 +321,7 @@ Controls
   Space       Hold to build power, release to coast (also W / Up)
   Backspace   Hold to increase braking, release to coast (also S / Down)
   C / 1-4     Cycle or select cab, chase, passenger, orbit
+  H           Hide or show the controls (desktop)
   M / Esc     Map / pause
 From Pause, choose Resume driving to continue or Main menu to end the
 current run and return to line selection.

@@ -97,6 +97,7 @@ async function play(mobile) {
     [...document.fonts].some(face => face.family.includes(name) && face.status === 'loaded'))));
   assert.ok(!await page.isChecked('#training'));
   const origin = page.locator('#training-origin'), visibility = page.locator('#hud-toggle');
+  const scoreToast = page.locator('#score-toast');
   assert.ok(await origin.isHidden());
   await screenshot('home');
   if (mobile) await click('[data-line="2"]');
@@ -140,8 +141,16 @@ async function play(mobile) {
   await click('#start');
   assert.equal(await get('#station'), station);
   await page.mouse.move(viewport.width / 2, 3);
-  await page.keyboard.press('h');
-  assert.ok(await visibility.isHidden() && await page.isVisible('#hud'));
+  if (mobile) {
+    await page.keyboard.press('h');
+    assert.ok(await visibility.isHidden() && await page.isVisible('#hud'));
+  } else {
+    await visibility.click();
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    assert.ok(await page.isHidden('#hud') && await visibility.isHidden() && await scoreToast.isHidden());
+    await page.keyboard.press('h');
+    assert.ok(await page.isVisible('#hud'));
+  }
   await screenshot('platform');
   await click('#door');
   await page.waitForFunction(() => Number(document.querySelector('#onboard').textContent) > 3);
@@ -153,8 +162,24 @@ async function play(mobile) {
   await page.waitForFunction(() => document.querySelector('#door').textContent.includes('Close'));
   assert.equal(await get('#onboard'), '16');
   await screenshot('riders');
-  await click('#door');
+  if (mobile) await click('#door');
+  else {
+    await page.keyboard.press('h');
+    await page.keyboard.press('d');
+  }
   await page.waitForFunction(() => document.querySelector('#points').textContent === '110');
+  if (mobile) {
+    assert.ok(await scoreToast.isHidden() && await page.isHidden('#toast'));
+  } else {
+    assert.ok(await page.isHidden('#hud') && await scoreToast.isVisible());
+    assert.match(await scoreToast.innerText(), /110\s*\+10\s+Station served/);
+    await page.keyboard.press('4');
+    assert.ok(await scoreToast.isVisible() && await page.isHidden('#toast'));
+    await screenshot('score-gain');
+    await scoreToast.waitFor({state:'hidden'});
+    assert.ok(await page.isHidden('#hud'));
+    await page.keyboard.press('h');
+  }
   assert.deepEqual(await page.locator('#views button').allTextContents(), ['Cab1', 'Chase2', 'Passenger3', 'Orbit4']);
   for (const [code, name] of [['2', 'Chase'], ['4', 'Orbit'], ['5', 'Orbit'], ['c', 'Cab']]) {
     await page.keyboard.press(code);
@@ -230,7 +255,14 @@ async function play(mobile) {
   await pedal('brake', true);
   await page.waitForSelector('#brake-btn.risk');
   await screenshot('braking');
+  if (!mobile) await page.keyboard.press('h');
   await page.waitForFunction(() => document.querySelector('#points').textContent === '105');
+  if (!mobile) {
+    assert.ok(await scoreToast.isVisible() && await page.isHidden('#points'));
+    assert.match(await scoreToast.innerText(), /105\s*−5\s+Hard braking · passengers jolted/);
+    await page.keyboard.press('h');
+  }
+  assert.ok(await page.isVisible('#points') && await scoreToast.isHidden() && await page.isHidden('#toast'));
   await screenshot('jolt');
   await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
   await pedal('brake', false);

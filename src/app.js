@@ -12,13 +12,15 @@ const text = (node, value) => {
 };
 const canvas = el('scene'), panel = el('panel'), sound = new Sound();
 const trainingOrigin = el('training-origin'), hud = el('hud'), hudToggle = el('hud-toggle');
-const recenter = el('recenter');
+const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
+const recenter = el('recenter'), scoreToast = el('score-toast');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const held = { power: new Set(), brake: new Set() };
 let route = makeRoute(1), origin = 0, serviceOrigin = 0, drive, view, map;
-let page, backToPause, animation, lastFrame, toastUntil, captionUntil;
+let page, backToPause, animation, lastFrame, toastUntil, scoreUntil, captionUntil;
 const playing = () => drive?.state === 'driving' && !panel.open;
-const canHideHud = () => playing() && drive.training;
+// Training also accepts a hardware keyboard in touch emulation.
+const canHideHud = () => playing() && (drive.training || desktop.matches);
 
 function selectRoute(line, reverse = route.reverse) {
   route = makeRoute(line, reverse);
@@ -137,6 +139,7 @@ function showResults() {
 function showPage(name) {
   cancelAnimationFrame(animation);
   clearInputs();
+  scoreToast.hidden = true;
   closeViews();
   sound.setPaused(true);
   backToPause = name === 'help' && page === 'pause';
@@ -203,6 +206,7 @@ function showHud(visible) {
   if (visible) el('guide').before(recenter);
   else hudToggle.after(recenter);
   recenter.hidden = true;
+  scoreToast.hidden = true;
   hudToggle.setAttribute('aria-expanded', visible);
   text(hudToggle.querySelector('span'), visible ? 'Hide controls' : 'Show controls');
 }
@@ -236,7 +240,7 @@ function start() {
   drive = new Drive(route, origin, { training: el('training').checked });
   el('run-line').style.background = route.color;
   text(el('run-line'), route.line);
-  toastUntil = captionUntil = 0;
+  toastUntil = scoreUntil = captionUntil = 0;
   clearInputs();
   view.start(route);
   camera(0, false);
@@ -272,7 +276,7 @@ function frame(now) {
   for (const event of drive.events) {
     sound.event(event);
     if (event.type === 'points') {
-      toast(`${event.change > 0 ? '+' : '−'}${Math.abs(event.change)}  ${event.text}`, event.change > 0 ? 'plus' : 'minus');
+      showScoreChange(event);
     } else if (['next', 'arrive'].includes(event.type)) {
       const message = `${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`;
       sound.announce(message);
@@ -330,19 +334,29 @@ function draw() {
   showEffort(brake, d.brakeLevel);
   brake.classList.toggle('risk', d.joltRisk || (d.brakeLevel >= JOLT_LEVEL && d.jolt > 0));
   el('flash').style.opacity = d.shake;
+  if (d.time >= scoreUntil) {
+    scoreToast.hidden = true;
+    el('points').parentElement.classList.remove('gain', 'loss');
+  }
   el('toast').hidden = d.time >= toastUntil;
-  if (el('toast').hidden) el('points').parentElement.classList.remove('gain', 'loss');
   el('caption').hidden = d.time >= captionUntil;
 }
 
-function toast(message, tone = '') {
-  const box = el('toast');
-  box.dataset.tone = tone;
-  text(box, message);
-  const tile = el('points').parentElement;
-  tile.classList.toggle('gain', tone === 'plus');
-  tile.classList.toggle('loss', tone === 'minus');
-  toastUntil = drive.time + (tone ? 2.5 : 2.15);
+function showScoreChange({ change, text: reason }) {
+  const gain = change > 0, tile = el('points').parentElement;
+  scoreUntil = drive.time + 2.5;
+  tile.classList.toggle('gain', gain);
+  tile.classList.toggle('loss', !gain);
+  if (!hud.hidden) return;
+  scoreToast.dataset.tone = gain ? 'plus' : 'minus';
+  text(el('toast-total'), drive.score);
+  text(el('toast-change'), `${gain ? '+' : '−'}${Math.abs(change)}  ${reason}`);
+  scoreToast.hidden = false;
+}
+
+function toast(message) {
+  text(el('toast'), message);
+  toastUntil = drive.time + 2.15;
 }
 
 function closeViews() {
@@ -446,6 +460,12 @@ function wireControls() {
   hudToggle.onclick = () => {
     if (canHideHud()) showHud(hud.hidden);
   };
+  desktop.addEventListener('change', () => {
+    if (!desktop.matches && drive && !drive.training) {
+      hideEdgeControls();
+      if (hud.hidden) showHud(true);
+    }
+  });
   // Observe the edges without putting invisible hit targets over camera gestures.
   document.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || e.buttons || !canHideHud()) return hideEdgeControls();
