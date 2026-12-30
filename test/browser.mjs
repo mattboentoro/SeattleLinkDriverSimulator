@@ -273,7 +273,14 @@ async function play(mobile) {
   await click('#map-done');
   await click('#pause-btn');
   assert.doesNotMatch(await get('#pause-note'), /points/i);
-  await click('#pause-panel [data-home]');
+  if (mobile) await page.setViewportSize({ width: 568, height: 320 });
+  const mainMenu = page.getByRole('button', { name: 'Main menu', exact: true });
+  assert.ok(await page.locator('#pause-panel').evaluate(p =>
+    p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth));
+  if (mobile) await mainMenu.tap();
+  else await mainMenu.click();
+  assert.ok(await page.isVisible('#home') && await page.isHidden('#hud') && await page.isHidden('#panel'));
+  if (mobile) await page.setViewportSize(viewport);
   await click('#training');
   assert.ok(await origin.isHidden());
   await click('#start');

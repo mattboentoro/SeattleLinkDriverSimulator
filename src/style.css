@@ -294,7 +294,6 @@ dialog[data-page="map"] { width:min(1050px,calc(100% - 32px)); height:min(856px,
 #stop-list .missed { color:var(--red); }
 #stop-list small { margin-left:auto; flex:none; font-size:11px; font-weight:640; }
 #map-done { min-height:45px; align-self:flex-end; width:min(38%,365px); }
-#pause-panel .link { padding:8px; color:#c3d0de; }
 .settings>* { flex:1; white-space:nowrap; }
 .final-score { display:flex; align-items:center; justify-content:center; gap:10px; }
 .final-score svg { width:34px; height:34px; }
@@ -484,7 +483,9 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
 }
 @media(max-height:520px) and (orientation:landscape) {
   dialog[data-page="map"] { width:calc(100% - 16px); height:calc(100dvh - 12px); max-height:none; }
+  dialog[data-page="pause"] .panel-header,
   dialog[data-page="map"] .panel-header { padding:7px 13px; }
+  #pause-panel { padding:0 13px 13px; gap:10px; }
   dialog[data-page="map"] .panel-header h2 { font-size:19px; }
   #map-panel { padding:0 13px 10px; gap:6px; }
   #map-done { display:none; }

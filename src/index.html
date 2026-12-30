@@ -20,6 +20,7 @@
     <symbol id="mute" viewBox="0 0 24 24"><path d="M11 4 5.8 9H2v6h3.8l5.2 5zM16 9l6 6m0-6-6 6"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8.5 6v12m7-12v12"/></symbol>
+    <symbol id="house" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/></symbol>
     <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 5 1.8c-.95 1-2.3 1.2-2.3 2.5M12 17v-.2"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.5c0-1.7 1.45-2.5 2.86-1.68l12.1 7.49c1.37.84 1.37 2.54 0 3.38l-12.1 7.49C6.45 22 5 21.2 5 19.5Z"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-6-6 6 6-6 6"/></symbol>
@@ -203,12 +204,14 @@
     <section id="pause-panel" class="panel-body" hidden>
       <p id="pause-note"></p>
       <button class="primary" id="resume"><svg><use href="#play"/></svg>Resume driving</button>
-      <button class="secondary" data-help><svg><use href="#help"/></svg>How to play</button>
+      <div class="settings">
+        <button class="secondary" data-help><svg><use href="#help"/></svg>How to play</button>
+        <button class="secondary" data-home title="End this run and return to the main menu"><svg><use href="#house"/></svg>Main menu</button>
+      </div>
       <div class="settings">
         <button class="secondary" data-audio><svg><use href="#sound"/></svg><span>Sound on</span></button>
         <button class="secondary" data-full><svg><use href="#expand"/></svg>Full screen</button>
       </div>
-      <button class="link" data-home>End run and select line</button>
     </section>
     <section id="end-panel" class="panel-body" hidden>
       <p id="end-note"></p>

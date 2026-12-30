@@ -301,6 +301,9 @@ Controls
   Backspace   Hold to increase braking, release to coast (also S / Down)
   C / 1-4     Cycle or select cab, chase, passenger, orbit
   M / Esc     Map / pause
+From Pause, choose Resume driving to continue or Main menu to end the
+current run and return to line selection.
+
 Touch pedals build force in the same way. With both pedals released, the
 train loses 1 mph per second down to 15 mph. At or below 15 mph it holds
 its speed. Use the brake to slow further or stop. Braking takes priority
