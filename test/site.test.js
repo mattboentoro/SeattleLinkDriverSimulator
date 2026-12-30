@@ -12,6 +12,7 @@ test('only production advertises the public home page, even when a preview reuse
   const site = name => join(output,'site',name);
   const read = name => readFile(site(name),'utf8');
   const origin = 'https://simulator.example';
+  const verificationFile = 'googlec02203834a8b2794.html';
   const build = (context,override='') => promisify(execFile)(process.execPath,['build.mjs',output],{
     env: { ...process.env, URL:origin, CONTEXT:context, PUBLIC_SITE_URL:override }
   });
@@ -32,6 +33,7 @@ test('only production advertises the public home page, even when a preview reuse
   assert.ok((await stat(site('link-driver-poster.png'))).size>0);
   assert.ok((await read('robots.txt')).includes(`Sitemap: ${origin}/sitemap.xml`));
   assert.ok((await read('sitemap.xml')).includes(`<loc>${data.url}</loc>`));
+  assert.equal(await read(verificationFile),`google-site-verification: ${verificationFile}`);
   const game = await read('Link-Driver.html');
   assert.ok(game.includes('<meta name="robots" content="noindex">'));
   assert.ok(game.includes('<canvas id="scene"') && game.includes('data:image/webp;base64'));
@@ -42,4 +44,5 @@ test('only production advertises the public home page, even when a preview reuse
   assert.doesNotMatch(preview,/simulator\.example|rel="canonical"/);
   assert.doesNotMatch(await read('robots.txt'),/Sitemap:/);
   await assert.rejects(stat(site('sitemap.xml')),{code:'ENOENT'});
+  await assert.rejects(stat(site(verificationFile)),{code:'ENOENT'});
 });
