@@ -73,6 +73,15 @@ export function displayGlass(shader) {
     vec3 eye = normalize(panelEye), ray = normalize(panelRay);
     float fresnel = pow(1. - saturate(eye.z), 3.);
     vec3 sky = min(skyAt(ray), vec3(1.7)) * daylight * smoothstep(-.32, .19, ray.y);
+    #ifdef CAB_LCD
+    // The operator's glass reflects the windshield, not the station canopy.
+    float band = uv.x - .23*uv.y + .28*eye.x - .55;
+    vec2 thumb = (uv - vec2(.79,.23)) * aspect;
+    float print = (.5 + .5*cos(320.*length(thumb))) * exp(-90.*dot(thumb,thumb));
+    vec3 reflection = sky * (.014 + .06 * fresnel + .057 * exp(-84.*band*band))
+      + vec3(.007 * print * daylight);
+    lcd *= 1. - .23 * fresnel;
+    #else
     float d = uv.x - .24 * uv.y - .34 + .36 * eye.x;
     float glint = 1. - smoothstep(0., .009 + fwidth(d), abs(d));
     float band = smoothstep(-.008, .01, d) * (1. - smoothstep(.012, .16, d));
@@ -87,6 +96,7 @@ export function displayGlass(shader) {
     float canopy = smoothstep(0., .34, above);
     reflection += (lights + vec3(.018, .011, .006) * wood) * canopy;
     lcd *= 1. - .12 * canopy * (1. - wood) - .14 * fresnel;
+    #endif
 
     // Water marks stay on the glass, unlike the reflections behind them.
     vec2 cells = px / 21.;

@@ -3,7 +3,7 @@ import { PI, TAU, group, panel, place, point, random, texture, yaw } from './gfx
 import { HEADWAY } from './drive.js';
 import { paintedSteel } from './surfaces.js';
 import { displayCase, displayGlass } from './transit-display.js';
-import { platformDestinations } from './routes.js';
+import { lines, platformDestinations } from './routes.js';
 import { GUIDEWAY, MID } from './roads.js';
 
 const ink = '#101f30', white = '#fafdff';
@@ -215,6 +215,119 @@ function airplane(c, x, y, size) {
   c.stroke();
   c.fill(new Path2D('M-5 -30 Q0 -44 5 -30 L6 -7 38 9 38 16 6 7 5 26 14 33 14 37 0 34 -14 37 -14 33 -5 26 -6 7 -38 16 -38 9 -6 -7Z'));
   c.restore();
+}
+
+// The printed strip is always north-to-south, regardless of the run.
+// After Chinatown the green line continues right and the blue turns back
+// above it, so matching stop numbers on different branches stay distinct.
+export function linkServiceMap() {
+  return texture(2688, 752, (c, w, h) => {
+    const paper = '#fff8e8', text = '#172534';
+    const south = lines[1].stops, east = lines[2].stops;
+    const split = south.findIndex(([name], i) => name !== east[i]?.[0]);
+    const lower = 537, upper = 247, first = 104, step = 88, separation = 33;
+    const southX = i => first + step * (i < split ? i : i + 1);
+    const eastX = i => southX(split) - step * (i - split);
+    c.fillStyle = paper;
+    c.fillRect(0, 0, w, h);
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+
+    function route(n, points) {
+      c.beginPath();
+      c.moveTo(...points[0]);
+      for (const p of points.slice(1)) c.lineTo(...p);
+      c.lineWidth = 31;
+      c.strokeStyle = paper;
+      c.stroke();
+      c.lineWidth = 22;
+      c.strokeStyle = colors[n];
+      c.stroke();
+      c.font = `bold 41px ${sans}`;
+      for (const [x, y] of [points[0], points.at(-1)]) lineBadge(c, n, x, y, 30);
+    }
+    function marker(x, y, code, services) {
+      c.beginPath();
+      c.roundRect(x-24, y-24, 48, 48+separation*services.length, 24);
+      c.fillStyle = paper;
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = text;
+      c.stroke();
+      c.font = `bold 28px ${sans}`;
+      for (const [j, n] of services.entries()) lineBadge(c, n, x, y+separation*j, 16);
+      c.fillStyle = text;
+      c.font = `bold 31px ${sans}`;
+      c.fillText(code, x, y+separation*services.length, 41);
+    }
+    function station([name, code], x, y, services) {
+      marker(x, y, code, services);
+      c.save();
+      c.translate(x-7, y-36);
+      c.rotate(-PI/4);
+      c.textAlign = 'left';
+      const label = name.replace('International District/', "Int'l District /\n").replace('University of ', 'University of\n')
+        .replace('International Boulevard', "Int'l Blvd").replace('SeaTac/Airport', 'SeaTac / Airport');
+      const rows = label.split('\n');
+      c.font = `650 ${rows.length === 1 ? 35 : 28}px ${sans}`;
+      rows.forEach((row, j) => c.fillText(row, 0, 27*j-13*(rows.length-1), 245));
+      c.restore();
+    }
+    const junction = southX(split-1)+50, blue = lower+separation;
+    const bend = junction+blue-upper-48;
+    route(1, [[42,lower-48],[42,lower],[southX(south.length-1)+76,lower]]);
+    route(2, [[42,blue+48],[42,blue],[junction,blue],[bend,upper+48],
+      [bend-48,upper],[eastX(east.length-1)-70,upper]]);
+    south.forEach((stop,i) => station(stop, southX(i), lower, i<split ? [1,2] : [1]));
+    for (let i=split; i<east.length; i++) station(east[i], eastX(i), upper, [2]);
+
+    function icon(x, y, symbol) {
+      c.beginPath(); c.arc(x,y,21,0,TAU);
+      c.fillStyle = text;
+      c.fill();
+      c.fillStyle = white;
+      c.font = `bold 30px ${sans}`;
+      c.textAlign = 'center';
+      if (symbol === 'airport') airplane(c,x,y,41);
+      else c.fillText(symbol,x,y);
+    }
+    icon(southX(south.findIndex(([name]) => name === 'SeaTac/Airport')),634,'airport');
+    icon(southX(split-1),659,'N');
+    icon(southX(split-1),708,'S');
+    c.font = `600 29px ${sans}`;
+    c.fillStyle = text;
+    c.fillText('Downtown Seattle',southX(split-3),676);
+    c.strokeStyle = '#939699';
+    c.lineWidth = 2;
+    for (const x of [southX(split-4)-step/2,junction]) c.fillRect(x,634,2,90);
+    c.strokeRect(1742,38,897,192);
+    marker(1796,99,50,[1,2]);
+    c.textAlign = 'left';
+    c.font = `600 29px ${sans}`;
+    c.fillText('Station',1840,88);
+    c.fillText('Line(s)',1840,128);
+    c.fillText('Stop',1840,167);
+    for (const n of [1,2]) {
+      c.font = `bold 34px ${sans}`;
+      lineBadge(c,n,2014,n*58+46,22);
+      c.fillStyle = text;
+      c.textAlign = 'left';
+      c.font = `600 30px ${sans}`;
+      c.fillText(lines[n].short,2050,n*58+46);
+    }
+    for (const [i,symbol] of ['N','S','airport'].entries()) {
+      const y = 83+i*50;
+      icon(2332,y,symbol);
+      c.fillStyle = text;
+      c.font = `600 29px ${sans}`;
+      c.textAlign = 'left';
+      c.fillText(i===2 ? 'Airport' : `Sounder ${symbol} Line`,2370,y);
+    }
+    c.font = `bold 49px ${sans}`;
+    c.fillText('Link',46,73);
+    c.font = `600 32px ${sans}`;
+    c.fillText('Service map',47,118);
+  });
 }
 
 function directionBoard(stop, north, arrowSide) {

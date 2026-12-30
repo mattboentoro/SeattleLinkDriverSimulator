@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { PI, ease } from './gfx.js';
+import { PI, ease, roundedOutline } from './gfx.js';
 import { OTHER } from './roads.js';
 
 export const HALF = 12.6;
@@ -45,16 +45,33 @@ const profile = (u, v) => {
     -.221 + rake(v) + .35*edge**4 + .18*Math.max(0,(v-.82)/.18)**2];
 };
 
-// The inner face of the cab glass, the part of the nose art left clear.
+// The inner glazing and its layered seal share one tapered opening. The
+// exterior livery still follows the more sharply raked fiberglass nose.
+const windowWidth = 1.214, windowHeight = .5;
+function taper(g) {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - .068 * p.getY(i)));
+  g.computeVertexNormals();
+  return g;
+}
+
+export function windowTrim(inner, outer, depth) {
+  const outline = d => roundedOutline(windowWidth + d, windowHeight + d, .028 + d);
+  const section = outline(outer);
+  section.holes.push(new T.Path(outline(inner).getPoints(6).reverse()));
+  return taper(new T.ExtrudeGeometry(section, {
+    depth, bevelSize: .0015, bevelThickness: .002, bevelSegments: 2, curveSegments: 6
+  }).translate(0, 0, -depth));
+}
+
 export function windscreen() {
-  const glass = new T.PlaneGeometry(1, 1, 24, 12);
+  const glass = new T.PlaneGeometry(2 * windowWidth + .014, 2 * windowHeight + .014, 32, 12);
   const { position, uv } = glass.attributes;
   for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = profile(-.8 + 1.6 * uv.getX(i), .34 + .45 * uv.getY(i));
-    position.setXYZ(i, x, y, z + .014);
+    const x = 2 * uv.getX(i) - 1, y = 2 * uv.getY(i) - 1;
+    position.setZ(i, -.012 - .062 * (1-x*x) * (1-y*y));
   }
-  glass.computeVertexNormals();
-  return glass;
+  return taper(glass);
 }
 
 export function cabPanels() {

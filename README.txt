@@ -253,10 +253,21 @@ keyboard focus. With a mouse or trackpad, hover at the top edge to
 reveal Hide controls or Show controls. Driving, camera, map and pause
 keys still work with the controls hidden.
 
-In Cab view, Speed Status sits beside Train Status on the desk and stays
-live even with the controls hidden. The amber pointer and the number
-under the arc show mph. The speed limit and traction appear on the right.
-The gauge turns red when the overspeed warning is active.
+In Cab view, Train Status shows four pairs of doors on each car. The
+mint leaves indicate closed doors. They turn amber and slide apart as
+the platform doors open, then turn mint again once fully closed.
+Speed Status shows mph under the arc, with the speed limit and traction
+on the right. The gauge turns red when the overspeed warning is active.
+Both screens stay live even with the controls hidden.
+
+Look down in Cab view for the printed Link service map between the
+screens and the indicator lamps. The stacked numbers identify the lines
+and stop code. Both lines share the lower strip from Lynnwood through
+International District/Chinatown. The green 1 Line continues right to
+Federal Way; the blue 2 Line turns back along the top to Redmond.
+Three recessed analog gauges form a single column between the red
+controller and the map. From top to bottom, their needles follow
+braking, power and speed. The controller moves with power and braking.
 
 Controls
   D           Open or close doors at a stopped, aligned platform
@@ -346,8 +357,10 @@ The main camera uses a floating-point color buffer on compatible hardware.
 Lake Washington reflects the surroundings; smaller water surfaces reflect
 the sky. Wind and ripples follow the simulation clock, including pause.
 
-The cab windscreen carries wiper arcs, road film and sun glare, and dust
-drifts through the light over the operator's desk.
+The panoramic cab glass carries wiper arcs, rain, sun glare and faint
+reflections of the live instruments. Both side windows share the same
+sill profile. The operator's desk uses the noon sky for highlights and a
+one-time ambient occlusion pass around the screens and controls.
 
 The panorama and four detail channels in src\surface-detail.webp are
 from Poly Haven (CC0). The 2x2 atlas in src\ground-cover.webp combines

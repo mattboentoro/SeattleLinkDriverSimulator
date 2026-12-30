@@ -4,8 +4,7 @@ import { reflective } from './daylight.js';
 import { PassengerInfo, passengerCabin } from './interior.js';
 import { HALF, cabPanels, doorCenters, opposingTrack, sidePanel } from './carbody.js';
 import { makeRoute } from './routes.js';
-import { cabDetail, speedDashboard } from './cab-detail.js';
-import { wornMetal } from './surfaces.js';
+import { cabDetail } from './cab-detail.js';
 
 const CAR = 25.85, COUPLER = .68;
 const carDoors = [...doorCenters, ...doorCenters.map(z => CAR - z).reverse()];
@@ -243,27 +242,11 @@ function skin(parent, material, sign, dir = 0) {
   parent.add(shell);
 }
 
-function cab(parent, b, lights) {
-  const shell = group(parent);
-  shell.name = 'cab';
-  const deck = new Parts(shell, wornMetal);
+function cabPartition(b) {
   b.box(0, 1.62, 2.33, 2.64, 2.22, .09, 0xd0dcde);
   b.box(0, 1.67, 2.39, .84, 2.15, .045, 0x516474);
   b.box(0, 1.97, 2.422, .66, .93, .025, 0x132a39);
   b.box(.31, 1.33, 2.455, .045, .22, .065, silver);
-  deck.box(0, .97, .71, 2.61, .85, 1.17, 0x1c262f);
-  deck.box(0, 1.35, .69, 2.56, .15, 1.16, 0x2b3843);
-  deck.box(0, 1.43, .94, 2.5, .07, .75, 0x1b2a37, .23);
-  deck.box(0, 1.51, .42, 2.56, .105, .19, 0x101a26);
-  deck.box(0, 2.91, .38, 2.6, .34, .47, 0x1d2830);
-  deck.box(0, 2.745, .49, 2.58, .04, .22, 0x0a1820);
-  for (const side of [-1, 1]) {
-    deck.beam([1.18 * side, 1.29, .18], [1.12 * side, 3.02, .52], .15, .14, 0x283238);
-  }
-  deck.rod([-.44, 1.28, .18], [.83, 1.61, .23], .014, rubber);
-  deck.rod([.1, 1.44, .22], [1.05, 1.68, .25], .018, rubber);
-  deck.finish();
-  cabDetail(shell, lights);
 }
 
 function equipment(b) {
@@ -296,7 +279,7 @@ function buildHalf(route, info, marks) {
   const b = new Parts(body, lit, true), lights = new Parts(body, unlit);
   nose(body, route, marks);
   equipment(b);
-  cab(body, b, lights);
+  cabPartition(b);
   passengerCabin(body, route, info);
   b.box(0, .36, 6.56, 2.68, .27, 12.09, 0x57616d);
   b.box(0, .51, 6.48, 2.68, .06, 12.22, 0x657584);
@@ -412,8 +395,6 @@ export class Train {
         const body = !unit && !rear ? template : template.clone();
         pivot.add(body);
         body.position.z = -HALF / 2;
-        const dashboard = body.getObjectByName('cab');
-        dashboard.visible = false;
         const leaves = [];
         for (const side of [-1, 1]) {
           const physical = rear ? -side : side;
@@ -424,10 +405,7 @@ export class Train {
             leaves.push({ obj: body.getObjectByName(`leaf${side}:${dir}`), dir, side: physical });
           }
         }
-        if (!unit && !rear) {
-          this.cab = body;
-          this.dashboard = dashboard;
-        }
+        if (!unit && !rear) this.cab = body;
         const cabin = body.getObjectByName('Passenger cabin');
         this.segments.push({ pivot, rear, leaves, cabin, offset: base + (rear ? CAR - HALF / 2 : HALF / 2) });
       }
@@ -436,10 +414,15 @@ export class Train {
   }
 
   showCab(drive) {
-    this.dashboard.visible = !!drive;
-    if (!drive) return;
-    this.updateSpeed ??= speedDashboard(this.dashboard);
-    this.updateSpeed(drive);
+    // Build the operator's controls after cloning the car halves. Neither
+    // the rear cabs nor the opposing trains need the live instruments.
+    if (drive && !this.dashboard) {
+      this.dashboard = group(this.cab);
+      this.dashboard.name = 'cab';
+      this.updateCab = cabDetail(this.dashboard);
+    }
+    if (this.dashboard) this.dashboard.visible = !!drive;
+    if (drive) this.updateCab(drive);
   }
 
   straighten() {
