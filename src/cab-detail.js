@@ -5,7 +5,7 @@ import { windscreen } from './carbody.js';
 import { cabConsole, cabSurround } from './cab-console.js';
 import { displayGlass } from './transit-display.js';
 
-const mint = '#93f6e6', cyan = '#c9f5ff', amber = '#ffda84';
+const green = '#38aa68', amber = '#f57b14', cyan = '#daf8ff';
 
 function instrument() {
   const map = texture(864, 456, c => {
@@ -20,106 +20,152 @@ function instrument() {
   return lcd;
 }
 
-function statusScreen(c, phase, gap) {
-  const doors = phase === 'CLOSED' ? mint : amber;
-  c.fillStyle = '#06192b';
-  c.fillRect(7, 7, 274, 138);
-  c.font = 'bold 15px Arial';
-  c.fillStyle = cyan;
-  c.fillText('TRAIN STATUS', 19, 29);
-  c.lineWidth = 3;
-  c.strokeStyle = mint;
-  // Four double doors per car on the platform side. As the leaves slide
-  // apart, their outer edges disappear into the door pockets.
-  const leaf = 9 - gap / 2;
-  for (const x of [18, 150]) {
-    c.strokeRect(x, 43, 120, 48);
+function statusScreen(c, phase, slide, side) {
+  const closed = phase === 'CLOSED';
+  const color = closed ? green : amber, background = closed ? '#09291d' : '#251607';
+  c.fillStyle = background;
+  c.fillRect(5, 5, 278, 142);
+  c.lineJoin = c.lineCap = 'round';
+
+  const title = `DOORS ${phase}`;
+  c.font = 'bold 25px Arial';
+  c.textAlign = 'left';
+  const titleWidth = Math.min(212, c.measureText(title).width);
+  c.save();
+  c.translate(140 - titleWidth / 2, 28);
+  c.fillStyle = color;
+  c.fillText(title, 20, 9, titleWidth);
+  if (closed) {
+    c.beginPath();
+    c.arc(0, 0, 12, 0, Math.PI * 2);
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = background;
+    c.stroke(new Path2D('M-6 0L-2 4L6 -5'));
+  } else {
+    c.fill(new Path2D('M-13 10L0 -12L13 10Z'));
+    c.fillStyle = background;
+    c.fill(new Path2D('M-1.6 -5H1.6L1 3H-1Z M-1.4 5H1.4V8H-1.4Z'));
+  }
+  c.restore();
+
+  function pair(x, y, width, height, gap) {
+    for (const left of [x - gap - width, x + gap]) {
+      c.fillStyle = color;
+      c.fillRect(left, y, width, height);
+      c.fillStyle = background;
+      c.beginPath();
+      c.roundRect(left + width*.16, y + height*.1, width*.68, height*.43, width*.1);
+      c.fill();
+    }
+  }
+
+  // Mirror the side cue, not its lettering. Center the closed doors and
+  // omit the platform side once the interlock is set.
+  const x = 144 + side*47, gap = 1.5 + slide*7;
+  pair(x, 56, 21, 44, gap);
+  c.fillStyle = color;
+  for (const y of [50, 103]) c.fillRect(x - 23 - gap, y, 46 + 2*gap, 3);
+  if (!closed) {
+    c.strokeStyle = color;
+    c.lineWidth = 3.5;
+    for (const k of [-1, 1]) {
+      c.save();
+      c.translate(x + k*(32 + gap), 78);
+      c.scale(phase === 'CLOSING' ? -k : k, 1);
+      c.stroke(new Path2D('M-3 -7L4 0L-3 7'));
+      c.restore();
+    }
+    c.save();
+    c.translate(144 - side*17, 78);
+    c.scale(side, 1);
+    c.stroke(new Path2D('M-9 0H8M1 -6L8 0L1 6'));
+    c.restore();
+    c.font = 'bold 17px Arial';
+    c.textAlign = side < 0 ? 'left' : 'right';
+    c.fillText(side < 0 ? 'LEFT SIDE' : 'RIGHT SIDE', 144 - side*34, 84, 91);
+  }
+
+  // The strip below the large symbol shows four moving door pairs per car.
+  c.lineWidth = 1.5;
+  c.strokeStyle = c.fillStyle = closed ? '#346a50' : '#81573a';
+  c.stroke(new Path2D('M15 136V130L21 119Q22 117 25 117H141V136Z M147 136V117H263Q266 117 267 119L273 130V136Z M141 132H147 M14 140H274'));
+  c.fill(new Path2D('M23 121H27V127H20Z M261 121H265L268 127H261Z'));
+  for (const start of [37, 161]) {
     for (let i = 0; i < 4; i++) {
-      const mid = x + 18 + 28*i;
-      for (const left of [mid - gap - leaf, mid + gap]) {
-        c.fillStyle = doors;
-        c.fillRect(left, 52, leaf, 30);
-        c.fillStyle = '#06192b';
-        c.fillRect(left + 1.5, 56, leaf - 3, 10);
+      const mid = start + 30*i;
+      pair(mid, 120, 5.5 - 2*slide, 14, .7 + slide*3.4);
+      if (i < 3) {
+        c.fillStyle = c.strokeStyle;
+        c.fillRect(mid + 10, 121, 10, 5);
       }
     }
   }
-  c.fillStyle = mint;
-  c.fillRect(18, 111, 11, 11);
-  c.fillStyle = cyan;
-  c.font = 'bold 16px Arial';
-  c.fillText('HVAC  OK', 36, 123);
-  c.fillStyle = doors;
-  c.fillText(`DOORS ${phase}`, 138, 123, 132);
 }
 
 function speedScreen(c, { mph, speedText, limit, traction, overspeeding }) {
   const tint = overspeeding ? '#ff7864' : cyan;
-  c.fillStyle = '#06192b';
-  c.fillRect(7, 7, 274, 138);
-  c.lineWidth = 1;
-  c.strokeStyle = '#509cac';
+  c.fillStyle = '#031224';
+  c.fillRect(5, 5, 278, 142);
+  c.lineWidth = 1.5;
+  c.strokeStyle = '#568fa9';
   c.beginPath();
-  c.roundRect(10, 10, 268, 132, 6);
+  c.roundRect(9, 9, 270, 134, 6);
   c.stroke();
-  c.fillStyle = '#155267';
-  c.fill(new Path2D('M10 10H172L155 28H10Z'));
-  c.fillStyle = '#56b2c4';
-  c.fill(new Path2D('M14 127h3v9h9v2H14Z M274 25h-3v-9h-9v-2h12Z'));
-  c.fillStyle = cyan;
-  c.font = 'bold 15px Arial';
-  c.textAlign = 'left';
-  c.fillText('SPEED STATUS', 20, 24);
+  c.fillStyle = '#8adbff';
+  c.fill(new Path2D('M15 126h3v10h10v3H15Z M273 26h-3V16h-10v-3h13Z'));
 
   // 0 to 60 mph sweeps three quarters of a turn around the readout.
+  const x = 90, y = 84;
   const angle = speed => Math.PI * (.75 + speed / 40);
   function arc(radius, width, color, value) {
     c.beginPath();
-    c.arc(91, 93, radius, angle(0), angle(value));
+    c.arc(x, y, radius, angle(0), angle(value));
     c.lineWidth = width;
     c.strokeStyle = color;
     c.stroke();
   }
   function tick(speed, r, length, width, color) {
-    const a = angle(speed), x = Math.cos(a), y = Math.sin(a);
+    const a = angle(speed), dx = Math.cos(a), dy = Math.sin(a);
     c.beginPath();
-    c.moveTo(91 + r*x, 93 + r*y);
-    c.lineTo(91 + (r + length)*x, 93 + (r + length)*y);
+    c.moveTo(x + r*dx, y + r*dy);
+    c.lineTo(x + (r + length)*dx, y + (r + length)*dy);
     c.lineWidth = width;
     c.strokeStyle = color;
     c.stroke();
   }
-  arc(57, 8, '#103f59', 60);
-  arc(53, 1, '#568eab', 60);
-  arc(62, 1.5, '#77d6fa', 60);
-  arc(57, 5, overspeeding ? tint : '#4ed8ed', mph);
-  for (let i = 0; i <= 60; i += 2.5) tick(i, 51, i % 5 ? -3 : -7, 1.5, '#99cce5');
-  tick(mph, 39, 17, 3.5, amber);
+  arc(60, 10, '#103f59', 60);
+  arc(55, 1, '#568eab', 60);
+  arc(65, 2, '#77d6fa', 60);
+  arc(60, 5, overspeeding ? tint : '#4ed8ed', mph);
+  for (let i = 0; i <= 60; i += 2.5) tick(i, 54, i % 5 ? -4 : -8, 1.5, '#99cce5');
+  tick(mph, 46, 15, 4, '#ffcc93');
   c.textAlign = 'center';
   c.fillStyle = tint;
-  c.font = 'bold 56px Arial';
+  c.font = 'bold 64px Arial';
   c.shadowColor = '#5fdcff77';
   c.shadowBlur = 12;
-  c.fillText(speedText, 91, 105, 74);
+  c.fillText(speedText, x, 99, 75);
   c.shadowBlur = 0;
-  c.font = 'bold 16px Arial';
-  c.fillText('MPH', 91, 125);
+  c.font = 'bold 18px Arial';
+  c.fillText('MPH', x, 121);
 
-  c.fillStyle = '#103948';
+  c.fillStyle = '#0d394b';
   c.beginPath();
-  c.roundRect(185, 35, 76, 66, 4);
+  c.roundRect(183, 29, 82, 68, 5);
   c.fill();
-  c.strokeStyle = overspeeding ? tint : '#6bbcc5';
-  c.lineWidth = 1.3;
+  c.strokeStyle = overspeeding ? tint : '#8cd6ed';
+  c.lineWidth = 2;
   c.stroke();
-  c.fillRect(185, 109, 76, 22);
+  c.fillRect(183, 104, 82, 24);
   c.fillStyle = tint;
-  c.fillText('LIMIT', 223, 54);
-  c.font = 'bold 44px Arial';
-  c.fillText(String(limit), 223, 93);
-  c.fillStyle = traction === 'Brake' ? amber : mint;
   c.font = 'bold 16px Arial';
-  c.fillText(traction.toUpperCase(), 223, 126, 68);
+  c.fillText('LIMIT', 224, 48);
+  c.font = 'bold 47px Arial';
+  c.fillText(String(limit), 224, 89);
+  c.fillStyle = traction === 'Brake' ? amber : cyan;
+  c.font = 'bold 19px Arial';
+  c.fillText(traction.toUpperCase(), 224, 123, 74);
 }
 
 export function cabDetail(cab) {
@@ -138,16 +184,18 @@ export function cabDetail(cab) {
   motes(cab);
 
   const c = lcd.map.image.getContext('2d'), train = status.map.image.getContext('2d');
-  let previous, previousPhase, previousGap;
+  let previous, previousPhase, previousSlide, previousSide;
   return drive => {
     move(drive);
     const phase = drive.doors === 'boarding' || drive.doors === 'ready' ? 'OPEN' : drive.doors.toUpperCase();
-    const gap = 1 + Math.round(ease(drive.slide) * 10) / 2;
-    if (phase !== previousPhase || gap !== previousGap) {
-      statusScreen(train, phase, gap);
+    const slide = Math.round(ease(drive.slide) * 20) / 20;
+    const side = phase === 'CLOSED' ? 0 : drive.stop.side;
+    if (phase !== previousPhase || slide !== previousSlide || side !== previousSide) {
+      statusScreen(train, phase, slide, side);
       status.map.needsUpdate = true;
       previousPhase = phase;
-      previousGap = gap;
+      previousSlide = slide;
+      previousSide = side;
     }
     const state = `${Math.round(drive.mph*10)}:${drive.speedText}:${drive.limit}:${drive.traction}:${drive.overspeeding}`;
     if (previous === state) return;

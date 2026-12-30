@@ -1397,23 +1397,27 @@ test('the recessed gauges and both branches of the desk map stay clear of the co
   dispose(cab);
 });
 
-test('Train Status slides all eight door pairs while stopped and stays open until the doors close', async t => {
+test('the cab door display shows the platform side and moves the large doors with all eight pairs', async t => {
   signCanvas(t);
   const { cabDetail } = await import('../src/cab-detail.js');
   const cab = new Group(), update = cabDetail(cab);
   const { map } = cab.getObjectByName('Cab train status').material;
   const ctx = map.image.getContext('2d'), leaves = [];
   ctx.fillRect = (x,y,w,h) => {
-    if (h > w && h > 16) leaves.push({ x, w });
+    if (h > w) leaves.push({ x, w, color:ctx.fillStyle });
   };
   function draw(drive, label) {
     leaves.length = map.image.labels.length = 0;
     update(drive);
-    assert.ok(map.image.labels.includes(`DOORS ${label}`));
-    assert.equal(leaves.length,16);
-    const gaps = leaves.filter((_,i)=>i%2===0).map(({x,w},i)=>leaves[2*i+1].x-x-w);
-    assert.equal(new Set(gaps).size,1);
-    return gaps[0];
+    const closed = label === 'CLOSED', side = drive.stop.side < 0 ? 'LEFT SIDE' : 'RIGHT SIDE';
+    assert.deepEqual(map.image.labels,closed ? ['DOORS CLOSED'] : [`DOORS ${label}`,side]);
+    const [left,right,...strip] = leaves;
+    const { r,g } = new Color(left.color);
+    assert.ok(closed ? g > r : r > g, 'Only fully closed doors should be green');
+    assert.equal(strip.length,16);
+    const gaps = strip.filter((_,i)=>i%2===0).map(({x,w},i)=>strip[2*i+1].x-x-w);
+    assert.ok(gaps.every(gap=>Math.abs(gap-gaps[0])<.001));
+    return [right.x-left.x-left.w,gaps[0]];
   }
   for (const training of [false,true]) {
     const drive = new Drive(makeRoute(1),training ? 2 : 0,{training});
@@ -1423,18 +1427,18 @@ test('Train Status slides all eight door pairs while stopped and stays open unti
     const opening = draw(drive,'OPENING');
     drive.tick(.55);
     const open = draw(drive,'OPEN');
-    assert.ok(open>opening);
+    assert.ok(open.every((gap,i)=>gap>opening[i]));
     const version = map.version;
     drive.tick(10);
     update(drive);
     assert.equal(map.version,version,'Boarding and ready have the same graphic');
     drive.toggleDoors();
     drive.tick(.2);
-    assert.equal(draw(drive,'CLOSING'),open,'The closing chime precedes door motion');
+    assert.deepEqual(draw(drive,'CLOSING'),open,'The closing chime precedes door motion');
     drive.tick(.75);
-    assert.equal(draw(drive,'CLOSING'),opening);
+    assert.deepEqual(draw(drive,'CLOSING'),opening);
     drive.tick(.6);
-    assert.ok(draw(drive,'CLOSED')<opening);
+    assert.ok(draw(drive,'CLOSED').every((gap,i)=>gap<opening[i]));
   }
   dispose(cab);
 });
@@ -1450,7 +1454,7 @@ test('the cab display follows speed, traction and changes of speed limit', async
   function read() {
     map.image.labels.length = 0;
     update(drive);
-    return map.image.labels.slice(1).join(' ');
+    return map.image.labels.join(' ');
   }
   assert.equal(read(),'0 MPH LIMIT 25 HOLD');
   const stopped = speed.rotation.z, idle = power.rotation.z;

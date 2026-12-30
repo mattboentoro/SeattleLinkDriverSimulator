@@ -253,11 +253,12 @@ keyboard focus. With a mouse or trackpad, hover at the top edge to
 reveal Hide controls or Show controls. Driving, camera, map and pause
 keys still work with the controls hidden.
 
-In Cab view, Train Status shows four pairs of doors on each car. The
-mint leaves indicate closed doors. They turn amber and slide apart as
-the platform doors open, then turn mint again once fully closed.
-Speed Status shows mph under the arc, with the speed limit and traction
-on the right. The gauge turns red when the overspeed warning is active.
+In Cab view, the left screen shows a green check when all doors are
+closed. While opening, open or closing, the amber warning shows the
+platform side. The large door symbol and the eight pairs on the train
+diagram move with the actual doors.
+The right screen shows mph under the arc, with the speed limit and
+traction beside it. The gauge turns red when the overspeed warning is active.
 Both screens stay live even with the controls hidden.
 
 Look down in Cab view for the printed Link service map between the
