@@ -18,7 +18,7 @@ import { MetroGround } from '../src/metro.js';
 import { StationBlocks, frontagePlot, southBellevueBlocks } from '../src/blocks.js';
 import { asphalt, gold, paint, sidewalk } from '../src/pavement.js';
 import { buildBusBase, busBases } from '../src/bus-bases.js';
-import { riverBend } from '../src/scenery.js';
+import { lakeCrossing, riverBend } from '../src/scenery.js';
 import { overheadRoads, roadBridge } from '../src/overpasses.js';
 import { stationArchitecture } from '../src/station-architecture.js';
 import { stationSigns } from '../src/signs.js';
@@ -29,7 +29,7 @@ import { shorelineTransit, transferGarage } from '../src/extension-stations.js';
 import { undergroundStation } from '../src/underground.js';
 import { tunnelRuns } from '../src/tunnel.js';
 import { leds, railSignal } from '../src/rail-signal.js';
-import { freightYard, guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
+import { freightYard, gantry, guideLocations, highwayDetails, localFeatures, signalArm } from '../src/wayside.js';
 import { bus, busAtlas, carAtlas, distantCar, trafficFleet, vehicle, workCar } from '../src/vehicles.js';
 import { stationGlass } from '../src/surfaces.js';
 import { buildStadiumDistrict } from '../src/stadiums.js';
@@ -47,8 +47,12 @@ function signCanvas(t) {
     moveTo(){}, lineTo(){}, arc(){}, closePath(){}, fill(){}, translate(){}, scale(){}, rotate(){}, save(){}, restore(){},
     measureText: () => ({ width: 120 }), createLinearGradient: gradient, createRadialGradient: gradient };
   globalThis.document = { createElement() {
-    const canvas = { labels: [], getContext: () => c };
-    const c = { ...ctx, canvas, fillText(value) { canvas.labels.push(String(value)); canvas.ink = this.fillStyle; } };
+    const canvas = { labels: [], fonts: [], getContext: () => c };
+    const c = { ...ctx, canvas, fillText(value) {
+      canvas.labels.push(String(value));
+      canvas.fonts.push(this.font);
+      canvas.ink = this.fillStyle;
+    } };
     return canvas;
   } };
   globalThis.Path2D = class {};
@@ -276,6 +280,40 @@ test('highway guides stay over their own carriageway and face approaching traffi
         assert.ok((a-x)*Math.sin(headingY) + (b-z)*Math.cos(headingY) > 2);
       }
     }
+  }
+});
+
+test('westbound I-90 passes Exit 8 and the Island Crest Way guide before the first island overpass', t => {
+  signCanvas(t);
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), root = new Group(), b = new Parts(root);
+    const guides = guideLocations(route).filter(g => terrainAt(route,g.s).eastChannel);
+    const guide = guides.find(g => g.signs.some(p => p.exit==='8'));
+    const crest = guides.find(g => g.signs.some(p => p.exit==='7' && p.lines.includes('Island Crest Way')));
+    const crossing = overheadRoads(route).find(o => o.name==='E Mercer Way');
+    const {position,headingY,span,signs,s} = guide;
+    const dir = reverse ? 1 : -1, at = s-18*dir;
+    assert.ok(crest && (crest.s-s)*dir>0,'Island Crest Way must follow the Exit 8 sign');
+    const bridge = roadBridge(root,route,crossing);
+    for (const x of [-crest.span/2,crest.span/2]) {
+      const post = new Vector3(...crest.position);
+      post.x += x*Math.cos(crest.headingY);
+      post.z -= x*Math.sin(crest.headingY);
+      assert.ok(bridge.root.worldToLocal(post).z>crossing.half,'Gantry hidden behind E Mercer Way');
+    }
+    gantry(b,position,headingY,span,signs);
+    b.finish();
+    root.updateMatrixWorld(true);
+    const board = root.getObjectByName('Exit 8 E Mercer Way');
+    const face = board.material.map.image;
+    assert.deepEqual(face.labels.map(text=>text.replace(/ +/g,' ')),['EXIT 8','E Mercer Way','EXIT','ONLY']);
+    assert.ok(face.fonts.every(font=>font.includes('Highway Gothic')));
+    const lane = MID+dir*(expressway(route,s).median+1+3.5*LANE);
+    const eye = new Vector3(...route.geo.track.point(at,lane,STREET_Y-freewayDrop(route,at)+1.4));
+    const target = board.getWorldPosition(new Vector3());
+    const ray = new Raycaster(eye,target.sub(eye).normalize());
+    assert.ok(ray.intersectObject(root)[0]?.object===board,'Exit sign is hidden from the westbound lane');
+    dispose(root);
   }
 });
 
@@ -2058,6 +2096,64 @@ test('SR 599 meets both sets of ramps without pavement gaps or exposed foundatio
   }
 });
 
+test('the East Channel spans open water between South Bellevue and Mercer Island in both directions', () => {
+  const ray = new Raycaster();
+  ray.layers.enable(1);
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), scene = new Group(), overpasses = overheadRoads(route);
+    setTrack(route);
+    const { point } = route.geo.track;
+    const span = route.geo.eastChannel;
+    const { start,end,root } = lakeCrossing(scene,route,span,overpasses);
+    const lake = root.getObjectByProperty('isReflector',true);
+    assert.equal(end-start,224);
+    const ends = [span.start,span.end].map(s=>route.geo.locate(s));
+    if (reverse) ends.reverse();
+    for (const [i,coord] of [[47.5779,-122.20468],[47.57987,-122.19616]].entries()) {
+      const [x,z] = project(...coord);
+      assert.ok(Math.hypot(ends[i][0]-x,ends[i][1]-z)<2,'Bridge end moved on the map');
+    }
+    roadSurface(scene,route,start,end,intersections(route),[],overpasses);
+    const b = new Parts(scene), guides = guideLocations(route);
+    for (let s=start; s<end; s+=8) highwayDetails(b,route,s,true,guides);
+    b.finish();
+    scene.updateMatrixWorld(true);
+    for (let s=start+4; s<end; s+=8) {
+      const slot = MID+(reverse ? 8 : -8);
+      ray.ray.origin.set(...point(s,slot,5));
+      ray.ray.direction.set(0,-1,0);
+      const [hit] = ray.intersectObject(scene);
+      assert.ok(hit?.object===lake && hit.point.y<-6,`Deck gap obscured at ${s}`);
+    }
+    for (const s of [start+80,end-80]) for (const side of [-1,1]) {
+      const eye = new Vector3(...point(s,0,2.07));
+      const target = new Vector3(...point(s,MID+side*150,lake.position.y));
+      ray.set(eye,target.sub(eye).normalize());
+      assert.ok(ray.intersectObject(scene)[0]?.object===lake,`I-90 hides the channel from ${s}, side ${side}`);
+    }
+    dispose(scene);
+  }
+});
+
+test('E Mercer Way turns back to N Mercer Way without a road spur over the water', () => {
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), root = new Group(), roads = overheadRoads(route);
+    const east = roads.find(o=>o.name==='E Mercer Way');
+    const bridge = roadBridge(root,route,east);
+    roadBridge(root,route,roads.find(o=>o.name==='N Mercer Way'));
+    root.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
+    const landing = east.left+east.run+6;
+    const top = (x,z) => {
+      ray.ray.origin.copy(bridge.root.localToWorld(new Vector3(x,4,z)));
+      return ray.intersectObject(root)[0];
+    };
+    for (const dx of [-1,1]) assert.ok(top(landing+dx,0),'Gap at the turn');
+    for (const z of [8,13,18]) assert.ok(!top(landing,z),'Road or supports extend into Lake Washington');
+    dispose(root);
+  }
+});
+
 test('river crossings expose water below the rails without covering nearby pavement', () => {
   const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0));
   for (const [line, marker] of [[1,7860],[2,9545],[2,9851]]) for (const reverse of [false,true]) {
@@ -2495,7 +2591,8 @@ test('both generic road lanes have continuous pavement at curves, grade changes 
         const s = start + offset;
         ray.ray.origin.set(...route.geo.track.point(s, roadCenter(side) + lane, 10));
         const [hit] = ray.intersectObject(mesh);
-        assert.ok(hit && Math.abs(hit.point.y - STREET_Y) < .001, `Missing pavement at ${s}`);
+        const y = STREET_Y - (expressway(route,s)?.split ? freewayDrop(route,s) : 0);
+        assert.ok(hit && Math.abs(hit.point.y - y) < .001, `Missing pavement at ${s}`);
       }
     }
     dispose(mesh);

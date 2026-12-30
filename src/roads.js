@@ -14,6 +14,12 @@ export const BLOCK_Y = STREET_Y - .31;
 export const BANK_Y = BLOCK_Y + .14;
 export const MID = OTHER / 2, INNER = 7.5 - MID;
 export const GUIDEWAY = { width: 11.65, railInset: .16 };
+const i90 = { number:90, lanes:4, offset:0, slope:0, stretch:1, median:INNER, edge:INNER+4*LANE+2.2, split:true };
+// Signed offsets face north from the median. The trail extends beyond
+// the highway shoulder on the independent westbound deck.
+export const EAST_CHANNEL = {
+  water:-8.65, soffit:-1.95, spans:[[-i90.edge,GUIDEWAY.width/2],[i90.median,i90.edge+2.97]]
+};
 export const RAINIER_AVE = 5255;
 // South garage, 112th Ave SE and north garage, in outbound platform meters.
 export const SOUTH_BELLEVUE = { center:6595, entries:[[31,-42],[39.25,-8],[29,54]], end:6700 };
@@ -90,7 +96,9 @@ const southGrades = [[7966,-1,8002],[9634,-1],[9997,-1],[10216,-1,10246],[10322,
 const eastGrades = [[8601,-1,8661],[8749,1],[9523,-1,9545]];
 export function freewayDrop(route,s) {
   const m = route.geo.outbound(s+24);
-  if (m > 2170 && m < (route.line === 1 ? 7915 : 8550)) return 0;
+  // The level rail plinth sits above the road girders. Preserve the
+  // sightline over the parapet even on the compressed crossing.
+  if (m > 2170 && m < (route.line === 1 ? 7915 : 8550)) return 1.65*ease(route.geo.channelRamp(s));
   if (m>=shorelineGrades[0][0] && m<=shorelineGrades.at(-1)[0]) {
     let i = 1;
     while (m>shorelineGrades[i][0]) i++;
@@ -160,8 +168,7 @@ export function expressway(route, s) {
   if (route.line === 2 && marker >= 8504 && marker <= 9700) return paired(sr520, marker, route, 520, 3);
   const at = route.geo.outbound(s);
   if (route.line !== 2 || at < 5144 || at > 6468) return null;
-  return { number: 90, lanes: 4, offset: 0, slope: 0, stretch:1,
-    median: INNER, edge: INNER + 4 * LANE + 2.2, split: true };
+  return i90;
 }
 
 // The streamed road is sampled at the midpoint of each two-meter cell.
@@ -453,7 +460,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       continue;
     }
     const sample = Math.floor(s / 8) * 8 + 4;
-    const { area } = terrainAt(route, sample);
+    const { area, eastChannel } = terrainAt(route, sample);
     const lake = area === 'lake';
     const channel = riverAt(route, mid);
     const hwy = expressway(route, mid);
@@ -521,7 +528,7 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       for (const side of [-1, 1]) {
         const lane = (road,x) => side*(road.median+road.stretch*(1+x));
         carriageway((a,b,c) => stripe(lane(from,a),lane(from,b),lane(to,a),lane(to,b),c),hwy.lanes,s%8===0);
-        if (y !== STREET_Y || endY !== STREET_Y) {
+        if (!lake && (y !== STREET_Y || endY !== STREET_Y)) {
           const a = MID+left+side*from.edge, b = MID+right+side*to.edge;
           const span = underFreeway || channel;
           quad(ground(s,a,y),ground(t,b,endY),ground(t,b,span ? endY-1.16 : STREET_Y),
@@ -551,6 +558,22 @@ export function roadSurface(root, route, start, end, junctions, landQuads, overp
       }
     } else if (crossing) {
       // The two carriageways share the full ground plane below the viaduct.
+    } else if (eastChannel) {
+      // Link rides the south span. Leave the slot between the track
+      // parapet and the separate westbound I-90 deck open to the water.
+      const north = route.reverse ? 1 : -1;
+      const edge = u => MID+north*u;
+      const rail = GUIDEWAY.width/2;
+      band(edge(-hwy.median),edge(rail),0x909ea5,-.3);
+      const low = (at,u) => ground(at,edge(u),EAST_CHANNEL.soffit-freewayDrop(route,at));
+      const top = (at,u) => ground(at,edge(u),u===rail || u===-hwy.median ? -.3 : STREET_Y-freewayDrop(route,at));
+      const face = u => quad(top(s,u),top(t,u),low(t,u),low(s,u),0xadb6bc);
+      for (const [a,b] of EAST_CHANNEL.spans) {
+        quad(low(s,a),low(t,a),low(t,b),low(s,b),0x77828b);
+        face(a);
+        face(b);
+      }
+      face(-hwy.median);
     } else if (lake) {
       band(OTHER - inner, inner, 0x909ea5, -.3);
       for (const side of [-1, 1]) {

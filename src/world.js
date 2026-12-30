@@ -29,7 +29,7 @@ import { buildBusBase } from './bus-bases.js';
 import { bridgeSigns, overheadRoads, roadBridge } from './overpasses.js';
 import { buildExtensionRoad } from './extension-roads.js';
 import { buildExtensionBlock } from './extension-blocks.js';
-import { GUIDEWAY, LAKE_BELLEVUE, LANE, MID, OTHER, SOUTH_BELLEVUE, SPRING, STREET_Y, SURREY_TURN,
+import { EAST_CHANNEL, GUIDEWAY, LAKE_BELLEVUE, LANE, MID, OTHER, SOUTH_BELLEVUE, SPRING, STREET_Y, SURREY_TURN,
   downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
   riverAt, roadCenter, roadSurface, trail520 } from './roads.js';
 import { corridorDetails, freightYard, guideLocations, highwayDetails, localFeatures, riverBridge, roadFurniture } from './wayside.js';
@@ -120,8 +120,40 @@ function viaduct(deck, s, station, height, route, bellevue, crossing) {
   deck.transform = null;
 }
 
+function channelDeck(deck,route,s) {
+  const north = route.reverse ? 1 : -1;
+  const offset = u => MID+north*u;
+  // A beam bridge on paired concrete columns, with a separate deck for
+  // westbound traffic and the I-90 Trail. Neither span floats on pontoons.
+  for (const [a,b] of EAST_CHANNEL.spans) {
+    const center = (a+b)/2, width = b-a;
+    for (const u of [a+.49,b-.49]) {
+      const at = t => groundPoint(t,offset(u),EAST_CHANNEL.soffit-freewayDrop(route,t));
+      for (let j=0; j<8; j+=2) deck.beam(at(s+j),at(s+j+2),.64,.52,0x505963);
+    }
+    if (s%24) continue;
+    const cap = EAST_CHANNEL.soffit-.41-freewayDrop(route,s), foot = EAST_CHANNEL.water-.63;
+    deck.box(...point(s,offset(center),cap),width-1.15,1.06,2.52,concrete,0,yaw(s));
+    for (const u of [a+2.35,b-2.35])
+      deck.box(...point(s,offset(u),(cap+foot)/2),1.82,cap-foot,2.18,0xb5bebc,0,yaw(s));
+  }
+}
+
+function channelPortal(b) {
+  b.box(MID,7.21,0,11.72,.23,.24,0xabb4b6);
+  for (const k of [-1,1]) {
+    const x = MID+k*5.68, rail = k>0 ? 0 : OTHER;
+    b.box(x,3.48,0,.23,7.35,.24,0x929fa6);
+    b.box(x,.19,0,.42,.73,.42,concrete);
+    b.beam([x,6.15,0],[x-k*.97,7.16,0],.15,.16,steel);
+    b.rod([rail,7.18,0],[rail,6.17,0],.034,steel);
+    b.rod([x,6.09,0],[rail,5.57,0],.036,steel);
+    for (let i=0; i<4; i++) b.cyl(rail,6.31+i*.062,0,.087,.042,0x3a464b);
+  }
+}
+
 function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, route, overpass) {
-  const { area, station, elevated, flyover, cut } = terrain;
+  const { area, station, elevated, flyover, cut, eastChannel } = terrain;
   const height = route.height(s);
   const at = route.geo.outbound(s + 4);
   const sodo = route.line === 1 && area !== 'tunnel' && at >= 5020 && at < 5192;
@@ -129,8 +161,8 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
   const paved = busTunnel || (route.line === 1 && !elevated && at >= 6570 && at < 7680) ||
     station?.level === 'At grade' && (station.area === 'street' || station.name === 'SODO');
   const run = (x, y, w, h, c) => strip(body, s - .025, s + 8.025, x, y, w, h, c);
-  const eastChannel = route.line===2 && at>6380 && at<6560 && area!=='lake';
-  if ((elevated || eastChannel) && area !== 'lake') viaduct(deck, s, station, height, route, flyover, crossing);
+  const approach = route.line===2 && at>6380 && at<6560;
+  if ((elevated || approach) && area !== 'lake') viaduct(deck, s, station, height, route, flyover, crossing);
   else run(OTHER / 2, -.71, GUIDEWAY.width, .97, elevated ? 0x939fa9 : 0x575c63);
   if (!elevated && height > .7) {
     const depth = height + .8;
@@ -145,7 +177,7 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
         body.box(...point(s + j, x, -.033), 3.42, .011, .034, 0x6c655e, 0, yaw(s + j));
         for (const k of [-1, 1]) body.box(...point(s + j + .12, x + k * .49, -.03), .085, .016, .11, steel, 0, yaw(s + j));
       }
-    } else if (station?.name === 'Mount Baker') {
+    } else if (eastChannel || station?.name === 'Mount Baker') {
       for (const k of [-1,1]) {
         const rail = x+k*.72;
         run(rail,-.174,.51,.137,0x8b8c89);
@@ -179,7 +211,8 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
       run(edge+side*.23,-.102,.074,.096,0x333f42);
       run(edge+side*.51,-.169,.18,.155,0x6a7273);
       for (const j of [0,4]) {
-        body.box(...point(s+j,edge+side*2.61,-.187),4.7,.049,.047,0x545d5e,0,yaw(s+j));
+        if (!eastChannel || (route.reverse ? -side : side)>0)
+          body.box(...point(s+j,edge+side*2.61,-.187),4.7,.049,.047,0x545d5e,0,yaw(s+j));
         body.box(...point(s+j,edge+side*.51,-.067),.25,.051,.084,0xadb5b1,0,yaw(s+j));
       }
       for (let j = 0; j < 8; j += 4) body.box(...point(s + j, edge, .49), .067, .99, .067, steel);
@@ -190,9 +223,12 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
     const branch = sodo && stadiumTurnout(route), marker = route.geo.outbound(s);
     if (!branch || marker<branch.toe || marker>branch.rise) {
       body.transform = local(s);
-      const turnout = route.legs.some(l => l.hazard === 'switch' && s >= l.signal && s < l.signal + 32);
-      if (!turnout) mast(body, 2.33, route.legs.some(l => l.signal === s) ? -.67 : 0);
-      mast(body, OTHER - 2.33, 0, -1);
+      if (eastChannel) channelPortal(body);
+      else {
+        const turnout = route.legs.some(l => l.hazard === 'switch' && s >= l.signal && s < l.signal + 32);
+        if (!turnout) mast(body, 2.33, route.legs.some(l => l.signal === s) ? -.67 : 0);
+        mast(body, OTHER - 2.33, 0, -1);
+      }
       body.transform = null;
     }
   }
@@ -540,20 +576,16 @@ function neighborhood(root, route, start, junctions, ground, guides, overpasses)
     highwayDetails(b, route, s, area === 'lake', guides, overhead);
     if (riverAt(route,s+1) || riverAt(route,s+7)) riverBridge(deck,route,s);
     if (area === 'lake') {
-      // The western crossing floats on caissons. The shorter East Channel
-      // crossing rests on piers rather than floating on a second pontoon.
-      const floating = route.geo.outbound(s+4) < 6000;
+      if (terrain.eastChannel) {
+        channelDeck(deck,route,s);
+        continue;
+      }
       for (const k of [-1,1]) {
         const x = MID+k*13;
         strip(deck,s,s+8,x,-1.58,25.78,.68,0xb4bcc4);
-        if (floating) {
-          strip(deck,s,s+8,x,-2.61,24.7,1.78,0x848580);
-          strip(deck,s,s+8,x,-3.23,24.74,.27,0x4a5050);
-          if (s%32 === 0) deck.box(...point(s,x,-2.54),24.77,1.47,.091,0x39454a,0,yaw(s));
-        } else if (s%24 === 0) {
-          deck.cyl(...point(s,x,-2.69),1.09,1.76,0x9ba8a9);
-          deck.box(...point(s,x,-2.03),18.1,.64,2.39,concrete,0,yaw(s));
-        }
+        strip(deck,s,s+8,x,-2.61,24.7,1.78,0x848580);
+        strip(deck,s,s+8,x,-3.23,24.74,.27,0x4a5050);
+        if (s%32 === 0) deck.box(...point(s,x,-2.54),24.77,1.47,.091,0x39454a,0,yaw(s));
       }
       continue;
     }

@@ -200,19 +200,50 @@ export function geography(line, stops, reverse) {
     meters.push(meters[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
   }
   const ordered = reverse ? stops.slice().reverse() : stops;
+  const end = stops.at(-1).s;
+  const outbound = s => reverse ? end - s : s;
+  const fit = (a,b,from,to) => {
+    for (let k = a; k <= b; k++)
+      progress[k] = interpolate(from,to,(meters[k]-meters[a])/(meters[b]-meters[a]));
+  };
+  let channelIndex = -1, surveyAt = outbound;
   for (const [i, st] of ordered.entries()) {
     st.xy = points[stations[i]];
     if (i === 0) continue;
-    const a = stations[i - 1], b = stations[i];
-    for (let k = a; k <= b; k++) {
-      progress[k] = interpolate(ordered[i - 1].s, st.s, (meters[k] - meters[a]) / (meters[b] - meters[a]));
+    const a = stations[i - 1], b = stations[i], from = ordered[i - 1].s;
+    if (st.name !== 'South Bellevue') {
+      fit(a,b,from,st.s);
+      continue;
     }
+    // Keep both station anchors. Give the 678 m OSM span 28 playable
+    // eight-meter sections instead of shrinking it with the island streets.
+    channelIndex = spans.findIndex(([u,v,kind]) => kind==='lake' && u>=a && v<=b);
+    const [west,east] = spans[channelIndex], dir = reverse ? -1 : 1;
+    const island = from + dir*200, enatai = island + dir*224;
+    fit(a,west,from,island);
+    fit(west,east,island,enatai);
+    fit(east,b,enatai,st.s);
+    // The surface survey was sampled before the change of scale.
+    surveyAt = s => {
+      if ((s-from)*(s-st.s)>=0) return outbound(s);
+      const [lo,hi,t] = segment(s);
+      const distance = interpolate(meters[lo],meters[hi],t)-meters[a];
+      return outbound(interpolate(from,st.s,distance/(meters[b]-meters[a])));
+    };
   }
   const sections = spans.map(([a, b, kind]) => ({
     start: Math.min(progress[a], progress[b]), end: Math.max(progress[a], progress[b]),
     kind: kind === 'tunnel' && meters[b] - meters[a] < 125 ? 'underpass' : kind,
     points: points.slice(a, b + 1)
   }));
+  const eastChannel = sections[channelIndex];
+  // Ease the roadway profile and Orbit clearance in from the same
+  // eight-meter abutments the renderer uses for the bridge.
+  function channelRamp(s) {
+    if (!eastChannel) return 0;
+    const start = Math.round(eastChannel.start/8)*8, end = Math.round(eastChannel.end/8)*8;
+    return Math.max(0,Math.min(1,(s-start)/48,(end-s)/48));
+  }
   function segment(s) {
     let a = 0, b = points.length - 1;
     while (b - a > 1) {
@@ -228,8 +259,6 @@ export function geography(line, stops, reverse) {
     return [interpolate(points[a][0], points[b][0], t), interpolate(points[a][1], points[b][1], t)];
   }
   const profiles = rooflines.shared.concat(rooflines.branches[line - 1]);
-  const end = stops.at(-1).s;
-  const outbound = s => reverse ? end - s : s;
   const flank = side => (reverse ? -side : side) > 0 ? 1 : 0;
   function roofsAt(s, side) {
     // Samples are in real meters from Lynnwood, with left/right relative
@@ -242,14 +271,14 @@ export function geography(line, stops, reverse) {
   // eight-meter game interval. Its two sides are fixed relative to Lynnwood.
   const samples = surface.shared.concat(surface.branches[line - 1]);
   function surfaceAt(s, side) {
-    const index = Math.round(Math.max(0, Math.min(end, outbound(s))) / surface.step);
+    const index = Math.round(Math.max(0, Math.min(end, surveyAt(s))) / surface.step);
     return samples[index][flank(side)];
   }
   function direction(s, radius) {
     const [x, z] = locate(s - radius), [x1, z1] = locate(s + radius);
     return Math.atan2(x - x1, z - z1);
   }
-  return { points, sections, locate, direction, roofsAt, surfaceAt, outbound, track: track(stops, direction) };
+  return { points, sections, eastChannel, channelRamp, locate, direction, roofsAt, surfaceAt, outbound, track: track(stops, direction) };
 }
 
 // A full-size curve shrunk to a few meters can put a car through a platform.

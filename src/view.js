@@ -206,7 +206,8 @@ export class View {
     const marker = d.route.geo.outbound(cameraS + 24);
     const bellevue = inBellevue(d.route, cameraS);
     const deck = bellevue ? Math.min(marker - 7270, 7744 - marker) / 81 : 0;
-    const rise = underground ? 0 : ease(clamp(Math.max(deck, d.route.height(cameraS) / DECK_HEIGHT), 0, 1));
+    const channel = this.mode === 3 ? d.route.geo.channelRamp(cameraS) : 0;
+    const rise = underground ? 0 : ease(clamp(Math.max(deck, channel, d.route.height(cameraS) / DECK_HEIGHT), 0, 1));
     c.up.set(0, 1, 0);
     const openPortal = underground && (terrain.cut || (this.mode !== 3 || !terrain.station?.underground) &&
       (terrainAt(d.route,cameraS+70).area !== 'tunnel' ||

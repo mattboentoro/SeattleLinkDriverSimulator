@@ -148,23 +148,51 @@ export function gantry(b, position, angle, span, signs) {
   root.rotation.y = angle;
   root.updateMatrix();
   b.transform = root.matrix;
-  const half = span/2, steel = 0x96a3a6;
+  const half = span/2, message = signs[0].messageBoard;
+  const boxBeam = message || signs[0].split, steel = boxBeam ? 0x625752 : 0x96a3a6;
   for (const k of [-1,1]) {
-    b.cyl(k*half,3.7,0,.135,7.44,steel);
+    if (boxBeam) b.box(k*half,3.45,0,.35,6.9,.36,steel);
+    else b.cyl(k*half,3.7,0,.135,7.44,steel);
     b.cyl(k*half,.42,0,.26,.9,concrete);
     b.cyl(k*half,.912,0,.201,.074,0x48565a);
-    b.box(0,6.85+k*.43,0,span+.32,.173,.19,steel);
+    if (!boxBeam) b.box(0,6.85+k*.43,0,span+.32,.173,.19,steel);
   }
-  const n = Math.ceil(span/1.29);
-  for (let i = 0; i < n; i++) {
-    const a = i%2 ? -.43 : .43;
-    b.beam([i*span/n-half,6.85+a,0],[(i+1)*span/n-half,6.85-a,0],.082,.08,steel);
+  if (boxBeam) b.box(0,6.85,0,span+.38,.48,.35,steel);
+  else {
+    const n = Math.ceil(span/1.29);
+    for (let i = 0; i < n; i++) {
+      const a = i%2 ? -.43 : .43;
+      b.beam([i*span/n-half,6.85+a,0],[(i+1)*span/n-half,6.85-a,0],.082,.08,steel);
+    }
+  }
+  // The westbound East Channel gantry has an unlit variable-message
+  // board over the through lanes, not a second green destination sign.
+  if (message) {
+    b.box(-1.92,6.85,.21,5.94,1.99,.55,0x41474e);
+    b.box(-1.92,6.85,.51,5.72,1.79,.066,0x141821);
+    b.box(-1.92,5.81,-.36,7.1,.12,1.25,steel);
+    for (const x of [-4.62,-1.92,.78]) b.box(x,7.89,.23,.23,.2,.38,0x252b34);
+    b.box(half,7.2,0,.13,1.14,.13,steel);
+    b.box(half-.84,7.74,0,1.81,.13,.14,steel);
+    b.box(half-1.58,7.66,0,.56,.16,.29,white);
+    const lane = signFace('RIGHT LANE MUST EXIT',232,276,(c,w,h) => {
+      c.fillStyle='#f9f8ee';
+      c.fillRect(0,0,w,h);
+      c.fillStyle='#181d21';
+      c.font=highwayFont(41);
+      c.fillText('RIGHT LANE',w/2,46,w-22);
+      c.font=highwayFont(69);
+      c.fillText('MUST',w/2,127);
+      c.fillText('EXIT',w/2,215);
+    });
+    panel(root,lane,half,2.91,.203,.81,.97);
   }
   const width = Math.min(6.77,(span-.69)/signs.length-.1);
   for (const [i,spec] of signs.entries()) {
-    const x = signs.length === 1 && spec.exit ? (span-width)*.37 : (i-(signs.length-1)/2)*(width+.11);
-    const w = spec.narrow ? width*.65 : width;
-    const h = Math.min(3.26, width * (spec.airport ? .72 : .505));
+    const w = message ? 4.78 : spec.narrow ? 3.06 : width;
+    const x = boxBeam ? half-.44-w/2-(spec.split ? 3.32 : 0) :
+      signs.length === 1 && spec.exit ? (span-width)*.37 : (i-(signs.length-1)/2)*(width+.11);
+    const h = message ? 2.73 : spec.narrow ? 2.57 : Math.min(3.26, width * (spec.airport ? .72 : .505));
     b.box(x,6.85,.19,w+.06,h+.06,.13,0x657171);
     for (const k of [-1,1]) {
       b.box(x+w*.38*k,6.85,.08,.09,h,.112,steel);
@@ -203,7 +231,8 @@ export function guideLocations(route) {
       if (marker === 5281) signs = [
         { exit:'3A', lines:['Rainier Ave','South'],turn:0 },branch
       ];
-      if (marker === 6344) signs = [
+      if (marker === 6256) signs = [{...branch,only:true,messageBoard:true}];
+      if (marker === 6368) signs = [
         { exit:'10A', shield:405, lines:['Everett','Renton'], split:true },
         { exit, lines:['Bellevue','Way'], narrow:true, action:'NEXT RIGHT' }
       ];
@@ -261,30 +290,33 @@ export function highwayDetails(b, route, s, lake, guides, overhead) {
         beam(side*(edge+.13),-1.06,.216,.16,0x566465);
         if (at%24 === 0) {
           const center = MID+side*(hwy.median+half);
-          b.box(...groundPoint(at,center,STREET_Y+.007),half*2-.43,.017,.092,0x484749,0,yaw(at));
-          b.box(...groundPoint(at,MID+side*edge,.124),.385,.76,.065,0x575a57,0,yaw(at));
+          b.box(...groundPoint(at,center,STREET_Y+.007-drop),half*2-.43,.017,.092,0x484749,0,yaw(at));
+          b.box(...groundPoint(at,MID+side*edge,.124-drop),.385,.76,.065,0x575a57,0,yaw(at));
         }
         const north = route.reverse ? 1 : -1;
         if (side === north) {
           const outer = side*(edge+3.16);
           beam(outer-side*1.48,-.456,3.2,.49,0xadaaa0);
           for (const h of [.02,.97]) beam(outer,h,.093,.067,steel);
-          for (let j=0; j<8; j++)
-            b.box(...groundPoint(at+j*.5,MID+outer,.39),.051,1.16,.051,steel,0,yaw(at+j*.5));
+          for (let j=0; j<8; j++) {
+            const a = at+j*.5;
+            b.box(...groundPoint(a,MID+outer,.39-freewayDrop(route,a)),.051,1.16,.051,steel,0,yaw(a));
+          }
         }
       }
     }
   }
   const at = route.geo.outbound(s), hwy = expressway(route,s+4);
-  if (!hwy || overhead || freewayDrop(route,s+4) || Math.abs(hwy.slope) > .16 || (at > 287 && at < 412) ||
+  if (!hwy || overhead || !lake && freewayDrop(route,s+4) || Math.abs(hwy.slope) > .16 || (at > 287 && at < 412) ||
     (hwy.number === 520 && Math.abs(at - 9146) < 14)) return;
   if (s % 48 === 0 && !guides.some(g => Math.abs(g.s-s-4)<5)) {
     for (const side of hwy.split ? [-1, 1] : [0]) {
       const x = MID + hwy.offset + side * (hwy.edge - .25);
-      b.cyl(...groundPoint(s + 4, x, 4.42), .084, 9, steel);
+      const drop = freewayDrop(route,s+4);
+      b.cyl(...groundPoint(s + 4, x, 4.42-drop), .084, 9, steel);
       for (const k of side ? [-side] : [-1, 1]) {
-        b.rod(groundPoint(s + 4, x, 8.62), groundPoint(s + 4, x + k * 2.46, 9.21), .065, steel);
-        b.box(...groundPoint(s + 4, x + k * 2.57, 9.2), 1.08, .131, .35, white, 0, yaw(s + 4));
+        b.rod(groundPoint(s + 4, x, 8.62-drop), groundPoint(s + 4, x + k * 2.46, 9.21-drop), .065, steel);
+        b.box(...groundPoint(s + 4, x + k * 2.57, 9.2-drop), 1.08, .131, .35, white, 0, yaw(s + 4));
       }
     }
   }

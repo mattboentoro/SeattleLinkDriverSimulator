@@ -223,5 +223,6 @@ export function terrainAt(route, s) {
     area = 'street';
     elevated = false;
   }
-  return { area, station, elevated, flyover, cut, overpass: !station && section?.kind === 'underpass' };
+  return { area, station, elevated, flyover, cut, eastChannel: area==='lake' && section===route.geo.eastChannel,
+    overpass: !station && section?.kind === 'underpass' };
 }

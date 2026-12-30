@@ -39,10 +39,10 @@ const lake = [
   [5796,'E','7A','77th Ave SE'],
   [5958,'E','7B','Island Crest Way'],
   [6024,'W',null,'Seattle'],
-  [6100,'W','7','Island Crest Way'],
-  [6197,'E','8','E Mercer Way'],
-  [6344,'E','9','Bellevue Way'],
-  [6371,'W','8','E Mercer Way'],
+  [6114,'E','8','E Mercer Way'],
+  [6204,'W','7','Island Crest Way'],
+  [6256,'W','8','E Mercer Way'],
+  [6368,'E','9','Bellevue Way'],
   [6444,'E','10A','Everett','Renton',405]
 ];
 const redmond = [

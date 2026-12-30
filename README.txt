@@ -198,6 +198,13 @@ Concourse and the aerial walkway from the S gates to International Arrivals.
 Continue on the viaduct along 28th Avenue S to Angle Lake. On the northbound
 trip, start at Angle Lake and look left for the airport.
 
+East Channel Bridge
+On the 2 Line from Redmond, leave South Bellevue for Mercer Island.
+Look right over westbound I-90 for Lake Washington and the green Exit 8
+sign for E Mercer Way. In Orbit (4), zoom out and lower the camera to
+see the two decks on their concrete piers. The floating bridge is on
+the other side of Mercer Island, toward Judkins Park.
+
 Bellevue
 Select South Bellevue on the 2 Line map to see Bellevue Way SE, the
 garage and the Enatai side streets. In Orbit (4), the bus bays and
@@ -660,6 +667,22 @@ Three Fingers, Mount Index, Mount Si and Tiger Mountain.
 https://www.mlb.com/mariners/ballpark/tours/faqs
 https://www.lumenfield.com/plan-your-visit/parking-transportation
 https://www.openstreetmap.org/#map=16/47.5925/-122.3318
+
+East Channel Bridge
+The 678 m rail span is modeled at 224 m in the shortened drive. The
+station positions and the bridge endpoints on the route map stay fixed.
+The decks, north-side trail, shorelines and docks use simplified
+OpenStreetMap geometry. Road grades and pier spacing are illustrative.
+Google Street View was a visual reference for the overhead wire supports
+and the I-90 signs. The game draws the signs with Highway Gothic and
+does not include or request Street View imagery.
+https://www.openstreetmap.org/way/23615652
+https://www.openstreetmap.org/way/669358683
+https://www.openstreetmap.org/way/1185586146
+https://www.openstreetmap.org/way/1185586147
+https://www.openstreetmap.org/way/746779059
+https://www.openstreetmap.org/relation/2793848
+https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.57858,-122.20219&heading=254&pitch=14
 
 Bellevue corridor
 The station close-ups and scenery use selected, generalized OpenStreetMap

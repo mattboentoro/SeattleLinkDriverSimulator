@@ -6,7 +6,7 @@ import { masonry as concrete, ballast, glazing, railSteel, siding, surfaceFinish
 import { vehicle } from './vehicles.js';
 import { lake } from './water.js';
 import { fir, shrub, stone, tree, woodland } from './vegetation.js';
-import { BANK_Y, MID, WATER_Y, expressway } from './roads.js';
+import { BANK_Y, EAST_CHANNEL, MID, STREET_Y, WATER_Y, expressway } from './roads.js';
 export { fir, tree } from './vegetation.js';
 export { depotBus as parkedBus } from './vehicles.js';
 const shade = new T.Color();
@@ -95,9 +95,9 @@ export function parkingRow(b, x, y, z, count, rng) {
   }
 }
 
-function sailboat(root, x, z, angle) {
+function sailboat(root, x, z, angle, height = WATER_Y) {
   const hull = group(root), b = new Parts(hull,concrete,true);
-  hull.position.set(x,WATER_Y,z);
+  hull.position.set(x,height,z);
   hull.rotation.y = angle;
   b.ball(0,.07,0,1.23,.68,3.74,0xe1e3db);
   b.box(0,.68,0,1.51,.4,2.62,0xece9db);
@@ -131,57 +131,85 @@ export function lakeCrossing(parent, route, span, overpasses = []) {
   const start = Math.round(span.start/8)*8, end = Math.round(span.end/8)*8;
   const track = route.geo.track, angle = track.yaw((start+end)/2);
   const dx = Math.cos(angle), dz = -Math.sin(angle);
+  const channel = span===route.geo.eastChannel, level = channel ? EAST_CHANNEL.water : WATER_Y;
+  const [cx,,cz] = track.point((start+end)/2,MID);
   // A fixed normal keeps the shoreline and water continuous even where
   // the track curves sharply on the approach to Mercer Island.
   const corner = (s,side) => {
     const [x,,z] = track.point(s,MID);
     return [x+side*440*dx,z+side*440*dz];
   };
-  lake(root,[corner(start-24,-1),corner(start-24,1),corner(end+24,1),corner(end+24,-1)],WATER_Y,true);
+  lake(root,[corner(start-24,-1),corner(start-24,1),corner(end+24,1),corner(end+24,-1)],level,true);
   const houses = new Buildings(root);
   for (const side of [-1,1]) {
     const physical = route.reverse ? -side : side;
     for (const s of [start,end]) {
       const direction = s === start ? 1 : -1, east = direction === (route.reverse ? 1 : -1);
-      const wetland = end-start < 200 && east && physical < 0;
+      const beach = channel && east && physical > 0;
+      const docks = physical < 0 ? (east ? [176,192,216] : [64,88,112,144,168]) :
+        (east ? [56,72,104,128] : [96,112,144]);
       const rng = random(317+physical*457+(east ? 935 : 0));
-      const [x,,z] = track.point(s,MID+side*expressway(route,s).edge);
+      const edge = expressway(route,s).edge;
+      const [x,,z] = track.point(s,MID+side*edge);
+      if (channel && side>0)
+        b.box(...track.point(s,MID,(level+STREET_Y)/2-.34),2*edge+.26,STREET_Y-level,.95,0x909a9f,0,track.yaw(s));
       const at = (u,v,y) => {
         // Taper the back slope where the highway bends toward the bank.
         const along = direction * Math.max(v,-.64*u);
+        if (channel) {
+          // Match the road cut at each abutment, then turn the banks
+          // independently. The Enatai point narrows the channel north
+          // of the trail; south of the park it opens into the lake.
+          const [a,,c] = track.point(s,MID+side*(edge+u));
+          const t = T.MathUtils.smoothstep(u,36,112);
+          const inlet = east && physical<0 ? 11+49*T.MathUtils.smoothstep(u,160,330) :
+            physical>0 ? 14-19*T.MathUtils.smoothstep(u,80,216) : 4;
+          const setback = direction*((end-start)/2-inlet-4*Math.sin(u*.052));
+          return [mix(a,cx+side*(edge+u)*dx-dz*setback,t)+dz*along,y,
+            mix(c,cz+side*(edge+u)*dz+dx*setback,t)-dx*along];
+        }
         return [x+dx*side*u+dz*along,y,z+dz*side*u-dx*along];
       };
       const vertices = [], colors = [];
       let previous;
       for (let u = 0; u <= 376; u += 8) {
-        // The east bank at Mercer Slough is flat. Across the channel the
-        // wooded slope breaks for the East Mercer and N Mercer approaches.
         const [px,,pz] = at(u,-9,0);
         const road = overpasses.some(o => o.occupies(px,pz,18));
         const slope = Math.min(1,u/92);
-        const rise = road ? -.64 : wetland ? -.32 : slope*(9+5*Math.sin(u*.056)+4*rng())-.35;
-        const toe = 2+5*slope+Math.sin(u*.13)*slope*4;
-        const row = [at(u,toe+4,-4.8),at(u,toe,-2.23),at(u,1,rise*.22-.28),
+        const rise = road ? -.64 : beach && u<96 ? -.32 : slope*(9+5*Math.sin(u*.056)+4*rng())-.35;
+        const toe = (channel ? 12 : 2)+5*slope+Math.sin(u*.13)*slope*4;
+        const row = [at(u,toe+4,level-1.445),at(u,toe,level+1.125),at(u,1,rise*.22-.28),
           at(u,-8,rise),at(u,-18,rise),at(u,-39,-8.3)];
+        if (channel) row.push(at(u,-109,-8.3));
         if (previous) for (let i=1; i<row.length; i++) {
           vertices.push(...previous[i-1],...row[i-1],...row[i],...previous[i-1],...row[i],...previous[i]);
           const tint = i<3 ? 0xa9a094 : 0x7a8e5d;
           colors.push(tint,tint);
         }
         previous = row;
-        if (u<8 || road) continue;
-        for (let j=0; j<4; j++) stone(b,...at(u-j*1.8,toe+1.5*rng(),-2.46),.65+1.55*rng(),rng());
-        shrub(b,...at(u,toe*.51,rise*.12-.77),4.83,2.23,3.69);
-        if (u<16) continue;
+        if (u<8 || road && !channel) continue;
+        for (let j=0; j<4; j++) stone(b,...at(u-j*1.8,toe+1.5*rng(),level+.895),.65+1.55*rng(),rng());
+        if (channel && docks.includes(u)) {
+          const pier = (v,h) => at(u,toe+v,level+h);
+          b.beam(pier(-2,.58),pier(11,.58),1.65,.38,0xa39889);
+          b.box(...pier(10,.58),6.8,.39,2.1,0xc3bcb0,0,angle);
+          for (const v of [2,7,11]) b.cyl(...pier(v,.42),.16,1.94,0x534f46);
+        }
+        shrub(b,...at(u,toe*.51,rise*.12-(channel ? 3.31 : .77)),4.83,2.23,3.69);
+        if (u<16 || road) continue;
         (rng()>.4 ? fir : tree)(b,...at(u,-4,rise*.48-.65),6.4+rng()*11,rng());
-        if (wetland) continue;
+        if (beach && u<96) continue;
         if (u>72 && u%24===0 && rng()>.34)
           houses.house(...at(u,-13,rise-.35),angle+PI/2,5.65+rng()*2.45,rng());
         else fir(b,...at(u,-12,rise-.36),10+rng()*13,rng());
       }
       surfaceFinish(faces(root,vertices,colors).material,'rock');
     }
-    if (end-start < 200) continue;
+    if (channel) {
+      const d = physical<0 ? 94 : 125;
+      sailboat(root,cx+dx*d*side,cz+dz*d*side,angle+physical*.95,level);
+      continue;
+    }
     for (let i=0; i<3; i++) {
       const [x,,z] = track.point(start+68+90*i,MID+side*(86+38*i));
       sailboat(root,x,z,angle+i*1.26);
