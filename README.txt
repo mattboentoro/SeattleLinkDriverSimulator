@@ -174,7 +174,9 @@ Stadium district
 For a view of both parks from the cab, choose the 2 Line, set Start from to
 Downtown Redmond, then pick Judkins Park on the route map. On the way to
 International District/Chinatown, look for T-Mobile Park to the left of
-Lumen Field. For a closer look, start at Stadium on the southbound 1 Line.
+Lumen Field. Look for the white and blue Lumen Field logo on the brick
+corners below the roof trusses. The glass between them is unlettered.
+For a closer look, start at Stadium on the southbound 1 Line.
 Choose Orbit (4), zoom out and drag right to face the ballpark.
 Between Stadium and SODO the busway runs west of Link, opposite the trail
 and warehouse murals. Look for the crossing at Holgate and the station
@@ -680,6 +682,7 @@ with exaggerated relief and approximate geographic anchors including
 Three Fingers, Mount Index, Mount Si and Tiger Mountain.
 https://www.mlb.com/mariners/ballpark/tours/faqs
 https://www.lumenfield.com/plan-your-visit/parking-transportation
+https://www.lumenfield.com/venue-info-news/lumen-field-new-signage-project-complete
 https://www.openstreetmap.org/#map=16/47.5925/-122.3318
 
 East Channel Bridge

@@ -10,7 +10,7 @@ import { asphalt as roadColor } from './pavement.js';
 const white = 0xf5f7f6, navy = 0x123660, steel = 0x273b40, brick = 0xb7725d;
 const concrete = 0xbcb7ab, shadow = 0x1c2b32;
 
-function letters(text, color = '#ffffff') {
+function letters(text, color) {
   const map = texture(768, 112, (c, w, h) => {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -25,6 +25,29 @@ function letters(text, color = '#ffffff') {
     c.fillText(text, w / 2, h * .54, w - 20);
   });
   return new T.MeshBasicMaterial({ map, alphaTest: .31 });
+}
+
+// The exterior wordmark has a split E and a blue FIELD on the same baseline.
+function lumenWordmark() {
+  const map = texture(1064, 112, c => {
+    const lumen = new Path2D(`M16 17V91H94 M125 17V67Q125 91 151 91H191Q217 91 217 67V17
+      M253 91V17L301 61L349 17V91 M385 17H465 M450 54H385V91H465 M501 91V17L590 91V17`);
+    const field = new Path2D(`M638 99V17H711 M638 53H699 M741 9V99
+      M847 17H775V91H847 M775 54H836 M875 9V91H943 M973 17H1005Q1047 17 1047 54T1005 91H973Z`);
+    c.lineCap = c.lineJoin = 'round';
+    c.shadowColor = '#132334';
+    c.shadowOffsetX = 3;
+    c.shadowOffsetY = 6;
+    c.lineWidth = 15;
+    c.strokeStyle = '#f7fafb';
+    c.stroke(lumen);
+    c.lineCap = 'butt';
+    c.lineJoin = 'miter';
+    c.lineWidth = 16;
+    c.strokeStyle = '#009fdf';
+    c.stroke(field);
+  });
+  return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
 }
 
 // Each pair of edge vertices carries the texture around the roof or facade.
@@ -146,7 +169,7 @@ function seating(root, baseball) {
 }
 
 function lumenField(root) {
-  const b = new Parts(root), roof = wingMaterial(), wall = curtainWall(), sign = letters('LUMEN FIELD');
+  const b = new Parts(root), roof = wingMaterial(), wall = curtainWall(), logo = lumenWordmark();
   b.box(0, 2, 0, 169, 5, 190, 0x706a61);
   field(root, false);
   seating(root, false);
@@ -156,13 +179,20 @@ function lumenField(root) {
       b.box(side * 56, 40, end * 109, 14, 3.4, 14, concrete);
       b.box(side * 56, 48, end * 109, 4.3, 14, 4.3, brick);
       b.box(side * 56, 55, end * 109, 5.4, 1.2, 5.4, white);
-      b.box(side * 74, 15, end * 85, 20, 30, 33, shadow, 0, end * side * .55);
-      for (let i = 0; i < 6; i++) {
-        const x = 65 + i * 5.65, z = end * (106 - i * 4.45);
-        b.box(side * x, 16, z, 4.2, 32, 3.9, brick, 0, side * end * .54);
-        for (let y = 4; y < 33; y += 6.8)
-          b.box(side * x, y, z, 8.4, 1.42, 5.1, 0xc38771, 0, side * end * .64);
-      }
+      // Keep the concourse recessed behind the piers. The sign sits on
+      // the brick lintel at each corner, not across the curved glass.
+      const corner = group(root);
+      corner.position.set(side * 80.2, 0, end * 96.3);
+      corner.rotation.y = Math.atan2(side * 4.45, end * 5.65);
+      corner.updateMatrix();
+      b.transform = corner.matrix;
+      b.box(0, 14.5, -.8, 39.4, 29, 9, shadow);
+      for (let y = 4; y < 29; y += 6.8) b.box(0, y, 3.95, 39.6, .94, 1.6, concrete);
+      for (let i = 0; i < 6; i++) b.box((i - 2.5) * 7.2, 14.5, 3.2, 3.8, 29, 5.2, brick);
+      b.box(0, 31.2, 1.5, 40, 5.4, 8.8, brick);
+      b.box(0, 34, 1.5, 40.4, .24, 9.1, concrete);
+      b.transform = null;
+      panel(corner, logo, 0, 31.2, 6.02, 34, 3.9).name = 'Lumen Field logo';
     }
     // The roof is a pair of crescent-shaped blue wings with a white
     // bowstring truss along each inner edge, not a full-width dome.
@@ -214,7 +244,6 @@ function lumenField(root) {
       b.box(side * 106, 24, z, 6, 5, 13, shadow);
       b.box(side * 106, 27, z, 7, 1, 14, concrete);
     }
-    panel(root, sign, side * 109, 25, 0, 58, 8.8, side * PI / 2);
   }
   for (let i = 0; i < 17; i++)
     b.box(0, 9 + i * 1.65, -70 - 2.15 * i, 60 - 2 * i, 1.7, 2.28, i % 2 ? 0x526371 : 0x293856);

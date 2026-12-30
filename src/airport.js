@@ -298,8 +298,6 @@ export function terminal(root, arrivals) {
   b.finish();
   const iaf = new Parts(arrivals,masonry,true);
   hall(arrivals,iaf,'International Arrivals Facility',airportDistrict.arrivals,13.23);
-  iaf.box(-37.91,9.81,131.6,.34,2.57,19.92,blue,0,.017);
-  sign(arrivals,'International Arrivals',-37.56,9.81,131.6,19.52,2.12,PI/2+.017);
   // Both end towers share the exact aerial walkway endpoints with the map.
   const [from,to] = airportDistrict.walkway.map(at);
   for (const [y, width, depth, color] of [[18,4.8,1.8,steel],[19.9,4.6,2.8,0x60889c],[21.55,5,.38,white]])
@@ -342,7 +340,7 @@ function cargo(root, { at, angle }) {
   const b = new Parts(root), rng = random(206);
   for (const [s, u, w, d, h, label] of [[8464,58,24,27,10,'Air Cargo'], [8484,51,24,17,7],
     [8503,50,26,17,9], [8559,48,31,18,9], [8582,54,32,18,9], [8593,79,19,11,8],
-    [8906,70,18,12,13,'DELTA'], [8906,92,21,12,13,'Maintenance']]) {
+    [8906,70,18,12,13], [8906,92,21,12,13]]) {
     const p = group(root);
     p.position.set(...at(s,u));
     p.rotation.y = angle(s);

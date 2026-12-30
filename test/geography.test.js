@@ -2282,6 +2282,30 @@ test('the SR 520 trail clears both streets at North Creek and meets the parkway 
   }
 });
 
+test('Lumen Field logos face the railway from the brick corners, clear of the roof trusses', t => {
+  signCanvas(t);
+  for (const line of [1,2]) {
+    const route = makeRoute(line), district = buildStadiumDistrict(new Group(),route);
+    const stadium = district.getObjectByName('Lumen Field');
+    district.updateMatrixWorld(true);
+    const logos = stadium.getObjectsByProperty('name','Lumen Field logo');
+    for (const [s,end] of [[4980,-1],[5130,1]]) {
+      const eye = new Vector3(...route.geo.track.point(s,0,route.height(s)+16));
+      const logo = logos.find(face => {
+        const p = stadium.worldToLocal(face.getWorldPosition(new Vector3()));
+        return p.x>0 && p.z*end>75;
+      });
+      assert.ok(logo,'Missing rail-facing corner logo');
+      for (const x of [-.46,0,.46]) {
+        const target = logo.localToWorld(new Vector3(x,0,0));
+        const ray = new Raycaster(eye,target.sub(eye).normalize());
+        assert.equal(ray.intersectObject(district)[0]?.object,logo,`Obstructed logo at ${s}`);
+      }
+    }
+    dispose(district);
+  }
+});
+
 test('the mapped stadium blocks leave the Link and mainline rail corridors open', () => {
   const blocks = [...stadiumDistrict.buildings, ...stadiumDistrict.industrial];
   const clear = ([x, z], margin) => {
