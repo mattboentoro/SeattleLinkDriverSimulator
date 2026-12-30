@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024" viewBox="0 0 2048 1024" font-family="Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048" font-family="Arial, sans-serif">
   <defs>
     <linearGradient id="alloy" x2=".21" y2="1">
       <stop stop-color="#616975"/><stop offset=".26" stop-color="#f2f5fa"/><stop offset=".48" stop-color="#87909a"/>
@@ -109,7 +109,8 @@
       <use href="#emblem" transform="scale(.52)"/>
     </g>
   </defs>
-  <rect width="1024" height="1024" fill="#fff"/>
+  <!-- Leave the small door badge beside SUPER DUTY on transparent film. -->
+  <path d="M0 0H1024V252H866V324H1024V1024H0Z" fill="#fff"/>
   <g transform="translate(256 256)">
     <rect x="-256" y="-256" width="512" height="512" fill="url(#sidewall)"/>
     <circle r="241" fill="none" stroke="#151b20" stroke-width="9" stroke-dasharray="4 6"/>
@@ -153,6 +154,7 @@
   </g>
   <text x="519" y="303" font-weight="bold" font-size="43" textLength="336" lengthAdjust="spacingAndGlyphs"
     fill="#8c949c" stroke="#cad1d5" stroke-width="1">SUPER DUTY</text>
+  <text x="872" y="283" font-weight="900" font-size="19" textLength="142" lengthAdjust="spacingAndGlyphs" fill="#fff">CROSSTREK</text>
   <rect x="512" y="328" width="512" height="184" fill="#0a1016"/>
   <rect x="523" y="338" width="490" height="164" rx="24" fill="url(#mesh)" stroke="url(#alloy)" stroke-width="16"/>
   <rect x="529" y="348" width="478" height="144" rx="14" fill="none" stroke="#232830" stroke-width="8"/>
@@ -225,7 +227,7 @@
     <path d="M295 0H352L345 10H302ZM295 20H352V50H341V30H306V50H295Z"/>
   </g>
   <use href="#emblem" transform="translate(1974 718)"/>
-  <g transform="translate(1912 784)">
+  <g id="ford" transform="translate(1912 784)">
     <ellipse cx="62" cy="25" rx="61" ry="24" fill="url(#alloy)" stroke="#454c55"/>
     <ellipse cx="62" cy="25" rx="55" ry="21" fill="#123770" stroke="#f1f6ff"/>
     <text x="62" y="36" text-anchor="middle" textLength="69" lengthAdjust="spacingAndGlyphs"
@@ -254,4 +256,353 @@
     <path d="M122 49H390L353 59H164Z" fill="#8795a6"/>
     <path d="M393 26H456L475 39H393Z" fill="#b0692b"/>
   </g>
+  <!-- Through traffic: each pair of transparent panels wraps around the
+       front and rear bumpers, leaving the body enamel visible between. -->
+  <defs>
+    <linearGradient id="valance" x2="0" y2="1">
+      <stop stop-color="#0b0d11"/><stop offset=".12" stop-color="#454953"/><stop offset=".33" stop-color="#242833"/>
+      <stop offset=".84" stop-color="#15191d"/><stop offset="1" stop-color="#080b0e"/>
+    </linearGradient>
+    <pattern id="honeycomb" width="19" height="11" patternUnits="userSpaceOnUse">
+      <rect width="19" height="11" fill="#0b0e12"/>
+      <path d="M-3 0H3L6.5 5.5H12.5L16 0H22M3 11L6.5 5.5M16 11L12.5 5.5" fill="none" stroke="#363b41" stroke-width="1.7"/>
+      <path d="M-3 0H3M6.5 5.5H12.5M16 0H22" stroke="#606670"/>
+    </pattern>
+    <pattern id="slats" width="35" height="8" patternUnits="userSpaceOnUse">
+      <rect width="35" height="8" fill="#0c0f14"/>
+      <path d="M0 1H35M4 1V8" stroke="#31373f" stroke-width="2"/>
+      <path d="M0 0H35" stroke="#747c84"/>
+    </pattern>
+    <g id="projector">
+      <path d="M-18-12H18L12 12H-12Z" fill="url(#alloy)" stroke="#0c1016" stroke-width="2"/>
+      <circle r="12" fill="url(#lens)"/><circle r="6" fill="#f9fbff"/>
+    </g>
+    <g id="honda">
+      <path d="M-17-14Q0-16 17-14Q22-14 21-6L19 10Q19 15 12 15H-12Q-19 15-19 10L-21-6Q-22-14-17-14Z"
+        fill="#141921" stroke="url(#alloy)" stroke-width="3"/>
+      <path d="M-13-13L-10 14H-6L-5 5Q0 3 5 5L6 14H10L13-13H9L6-1H-6L-9-13Z" fill="url(#alloy)" stroke="#eff3f4" stroke-width=".7"/>
+    </g>
+    <g id="toyota">
+      <ellipse rx="23" ry="16" fill="#14191e" stroke="url(#alloy)" stroke-width="3"/>
+      <g fill="none" stroke="#dce3ec" stroke-width="3">
+        <ellipse rx="6" ry="15"/>
+        <path d="M-16-11C-21 3 21 3 16-11"/>
+      </g>
+    </g>
+    <path id="star" d="M-8 0L-2-1.5L0-6L2-1.5L8 0L2 1.5L0 6L-2 1.5Z" fill="#f0f4f9"/>
+    <g id="subaru">
+      <ellipse rx="26" ry="15" fill="#122d5c" stroke="url(#alloy)" stroke-width="3"/>
+      <use href="#star" transform="translate(-10 -3) scale(1.5)"/>
+      <use href="#star" x="5" y="-8"/><use href="#star" x="15" y="-3"/>
+      <use href="#star" x="3" y="2"/><use href="#star" x="13" y="6"/><use href="#star" x="-8" y="8"/>
+    </g>
+    <g id="fog">
+      <circle r="17" fill="#080d13" stroke="#626b73" stroke-width="2"/>
+      <circle r="11" fill="url(#lens)"/>
+    </g>
+    <g id="twinPipe">
+      <path d="M-25-10H25L21 10H-21Z" fill="#090c10" stroke="url(#alloy)" stroke-width="4"/>
+    </g>
+    <g id="crosstrekHead">
+      <path d="M2 16L146 48L126 62L89 59L76 80L38 70Z" fill="url(#lamp)" stroke="#101720" stroke-width="4"/>
+      <path d="M12 23L120 48L70 46L49 60Z" fill="url(#alloy)"/>
+      <use href="#projector" x="58" y="53"/>
+      <path d="M15 26L121 51L83 52L72 70H52" fill="none" stroke="#ecf6ff" stroke-width="5"/>
+      <path d="M12 29L30 37L38 52L23 45Z" fill="#e88327"/>
+      <path d="M2 113L24 86L86 106L122 155L141 211L100 251H2Z" fill="url(#valance)"/>
+      <path d="M16 157L35 131H82L103 201H32Z" fill="#141920" stroke="#4b5257" stroke-width="4"/>
+      <use href="#fog" x="53" y="162"/>
+      <path d="M103 152L126 158L139 182H112Z" fill="#d7922e" stroke="#eec46c" stroke-width="2"/>
+    </g>
+    <g id="crosstrekTail">
+      <path d="M2 13H72L182 27L170 38L111 36L126 60L171 62L150 78L69 75L35 50L19 30H2Z" fill="#381a22" stroke="#211d23" stroke-width="3"/>
+      <path d="M7 16L163 29L95 31L108 62H160L143 71L69 67L42 43H20Z" fill="url(#red)"/>
+      <path d="M52 26H93L102 56L68 51ZM113 40L147 44L158 56L124 54Z" fill="url(#alloy)"/>
+      <path d="M35 28L58 60L91 65M99 64H146" fill="none" stroke="#ff4041" stroke-width="5"/>
+      <path d="M2 170L30 127L72 136L118 200L96 253H2Z" fill="url(#valance)"/>
+      <path d="M42 149L67 175L54 209L39 204Z" fill="url(#red)" stroke="#11171c" stroke-width="4"/>
+    </g>
+    <g id="crvHead">
+      <path d="M4 17L160 37L143 84L33 59Z" fill="url(#lamp)" stroke="#10131a" stroke-width="4"/>
+      <use href="#projector" transform="translate(56 44) scale(.84)"/>
+      <use href="#projector" transform="translate(92 50) scale(.78)"/>
+      <path d="M16 21L143 41L134 49L39 35Z" fill="#f2faff"/>
+      <path d="M8 23L17 28L29 48H22Z" fill="#ffa63b"/>
+      <path d="M23 118L44 126L69 189L114 186L151 219H34L17 200L50 198Z" fill="url(#valance)"/>
+      <path d="M45 201L111 197L130 213H30Z" fill="url(#alloy)"/>
+    </g>
+    <g id="crvTail">
+      <path d="M2 13L64 35L175 42L145 69H39L19 47H2Z" fill="#14191f" stroke="#292734" stroke-width="4"/>
+      <path d="M9 20L58 33L163 45L142 64H48Z" fill="url(#red)"/>
+      <path d="M39 40H84L75 54H49Z" fill="url(#alloy)"/>
+      <path d="M69 62L89 42M91 62L108 45M113 62L131 47" stroke="#ff4444" stroke-width="7"/>
+      <path d="M10 39L32 37V63L17 56Z" fill="#ef1a29"/>
+    </g>
+    <g id="civicHead">
+      <path d="M4 22L41 20L135 46L170 77L49 86L14 62Z" fill="url(#lamp)" stroke="#111820" stroke-width="4"/>
+      <path d="M40 31L132 53L148 70L53 75Z" fill="url(#matrix)"/>
+      <use href="#projector" x="63" y="57"/><use href="#projector" x="102" y="62"/>
+      <path d="M29 26L134 50L148 64" fill="none" stroke="#f7fcff" stroke-width="7"/>
+      <path d="M7 28L29 31L38 64L17 53Z" fill="#e5791f"/>
+      <path d="M21 142L83 146L127 226H33L13 210Z" fill="url(#valance)"/>
+      <path d="M28 157L70 161L92 205H27Z" fill="#0b0f15"/>
+    </g>
+    <g id="civicTail">
+      <path d="M2 19L132 30L169 48L144 57L93 97H47L24 61H2Z" fill="url(#lamp)" stroke="#262630" stroke-width="4"/>
+      <path d="M3 21L132 33L158 46L61 47L76 89L42 81L26 56H3Z" fill="url(#red)"/>
+      <path d="M68 53H135L111 73H79Z" fill="url(#alloy)"/>
+      <path d="M17 30L120 40M45 41L64 81" stroke="#ff3740" stroke-width="6"/>
+      <path d="M35 159H98L107 169H25Z" fill="#bf1127" stroke="#391921" stroke-width="2"/>
+    </g>
+    <g id="ravHead">
+      <path d="M3 7L155 36L117 89L38 65Z" fill="url(#lamp)" stroke="#141820" stroke-width="3"/>
+      <path d="M4 11L147 39L126 54L34 28Z" fill="url(#alloy)"/>
+      <use href="#projector" x="71" y="46"/><use href="#projector" x="105" y="57"/>
+      <path d="M21 17L133 42L116 49L32 27Z" fill="#f5ffff"/>
+      <path d="M8 15L27 21L38 54L20 41Z" fill="#ea862a"/>
+      <path d="M44 105L77 112L92 169L68 184L43 154Z" fill="url(#slats)" stroke="#242833" stroke-width="4"/>
+      <path d="M52 115L60 121L72 162L66 164Z" fill="#e0e9ef"/>
+    </g>
+    <g id="ravTail">
+      <path d="M4 16H136L170 58L114 55L96 67L28 64Z" fill="#231b24" stroke="#222530" stroke-width="4"/>
+      <path d="M6 18H133L152 38L85 36L66 61H35Z" fill="url(#red)"/>
+      <path d="M45 55L69 23L132 29" fill="none" stroke="#ff4143" stroke-width="6"/>
+      <path d="M81 42H143L132 52L71 58Z" fill="url(#alloy)"/>
+    </g>
+    <g id="tacomaHead">
+      <path d="M9 31L24 13L132 35L108 80H54Z" fill="url(#lamp)" stroke="#151a1e" stroke-width="4"/>
+      <path d="M11 32L29 19L128 39L113 45L32 28Z" fill="url(#alloy)"/>
+      <use href="#projector" x="77" y="51"/>
+      <path d="M48 63H110L107 75H58Z" fill="#dbf2fe"/>
+      <path d="M18 35L44 40V54L29 50Z" fill="#f49623"/>
+      <path d="M78 74H103L90 113L100 129L72 133L66 119Z" fill="url(#slats)" stroke="#1e2226" stroke-width="3"/>
+    </g>
+    <g id="tacomaTail">
+      <path d="M2 32L39 26L56 41V131L23 152L5 146Z" fill="url(#red)" stroke="#261d21" stroke-width="4"/>
+      <path d="M13 50H32V105H12Z" fill="url(#lamp)" stroke="#412433" stroke-width="4"/>
+      <path d="M27 36H47V124H23" stroke="#ff4644" fill="none" stroke-width="6"/>
+      <path d="M32 80H51" stroke="#edeef4" stroke-width="4"/>
+    </g>
+    <g id="fordHead">
+      <path d="M8 28L125 28V149H50L19 120Z" fill="url(#alloy)" stroke="#14191e" stroke-width="5"/>
+      <path d="M29 39H114V78H42ZM43 94H114V134H61Z" fill="url(#lamp)"/>
+      <use href="#projector" transform="translate(72 58) scale(1.35)"/>
+      <use href="#projector" transform="translate(83 115) scale(1.24)"/>
+      <path d="M106 34H28L29 91L57 139H113" fill="none" stroke="#f2faff" stroke-width="7"/>
+      <path d="M36 81H118V94H40ZM15 42H22V87H15Z" fill="#f39427"/>
+      <path d="M28 33H116V141H54L28 90Z" fill="url(#prisms)" opacity=".44"/>
+    </g>
+    <g id="fordTail">
+      <path d="M2 41H59L66 57V140L54 162H10V152H2Z" fill="url(#red)" stroke="#3f141e" stroke-width="4"/>
+      <path d="M14 52H53V77H16ZM15 123H53L45 148H16Z" fill="url(#alloy)"/>
+      <path d="M13 88H52V115H13Z" fill="url(#prisms)"/>
+      <path d="M55 45L60 59V140L50 155H12" fill="none" stroke="#ff4d49" stroke-width="5"/>
+    </g>
+    <g id="halo">
+      <ellipse rx="23" ry="29" fill="#111720" stroke="url(#alloy)" stroke-width="3"/>
+      <ellipse rx="18" ry="23" fill="url(#lamp)" stroke="#edf8ff" stroke-width="4"/>
+      <ellipse rx="12" ry="15" fill="url(#lens)"/>
+    </g>
+    <g id="track">
+      <rect x="27" y="40" width="185" height="55" rx="17" fill="#4b0b13" stroke="#180d15" stroke-width="6"/>
+      <rect x="29" y="43" width="181" height="49" rx="16" fill="none" stroke="url(#indirect)" stroke-width="12"/>
+      <rect x="30" y="44" width="179" height="47" rx="15" fill="none" stroke="#ff5547" stroke-width="4"/>
+      <path d="M34 67H206" stroke="#090c11" stroke-width="9"/>
+    </g>
+  </defs>
+  <!-- Crosstrek: six-star grille, contrasting cladding and copper recovery points. -->
+  <g transform="translate(0 1024)">
+    <use href="#crosstrekHead"/><use href="#crosstrekHead" transform="translate(512) scale(-1 1)"/>
+    <path d="M121 77L157 21H355L391 77L348 143H164Z" fill="url(#honeycomb)" stroke="url(#valance)" stroke-width="14"/>
+    <path d="M142 64H202L227 80H285L310 64H370M135 87H183L208 105H303L328 87H377" stroke="#545b62" fill="none" stroke-width="6"/>
+    <path d="M144 32H368L364 42L284 57H228L149 42Z" fill="#1d2329"/>
+    <use href="#subaru" transform="translate(256 52)"/>
+    <path d="M79 254L159 154H353L433 254Z" fill="url(#slats)" stroke="url(#valance)" stroke-width="10"/>
+    <path d="M66 233L135 213H377L446 233L422 253H89Z" fill="#505760"/>
+    <path d="M129 231H383L413 249H96Z" fill="#1f242c"/>
+  </g>
+  <g transform="translate(512 1024)">
+    <use href="#crosstrekTail"/><use href="#crosstrekTail" transform="translate(512) scale(-1 1)"/>
+    <use href="#subaru" transform="translate(256 38) scale(.73)"/>
+    <path d="M150 62H362L321 72H191Z" fill="#161a20"/>
+    <path d="M100 145L141 151H371L412 145L467 251H45Z" fill="url(#valance)"/>
+    <path d="M109 211L145 179H367L403 211L375 246H137Z" fill="#333941" stroke="#51575f" stroke-width="4"/>
+    <path d="M139 190H155V232H139ZM357 190H373V232H357Z" fill="#dc982e"/>
+    <text x="256" y="223" text-anchor="middle" fill="#12161b" stroke="#5f6570" font-size="35" font-weight="900" letter-spacing="4">SUBARU</text>
+  </g>
+  <!-- CR-V -->
+  <g transform="translate(1024 1024)">
+    <use href="#crvHead"/><use href="#crvHead" transform="translate(512) scale(-1 1)"/>
+    <path d="M119 58L144 31H368L393 58L368 143H144Z" fill="url(#honeycomb)" stroke="#171c21" stroke-width="12" stroke-linejoin="round"/>
+    <path d="M136 32H376" stroke="url(#alloy)" stroke-width="8"/>
+    <use href="#honda" transform="translate(256 79) scale(1.28)"/>
+    <path d="M2 225H101L151 173H361L411 225H510V254H2Z" fill="url(#valance)"/>
+    <path d="M107 235L153 181H359L405 235Z" fill="url(#honeycomb)" stroke="#515860" stroke-width="3"/>
+    <path d="M18 233H103L119 246H393L409 233H494" fill="none" stroke="url(#alloy)" stroke-width="5"/>
+  </g>
+  <g transform="translate(1536 1024)">
+    <use href="#crvTail"/><use href="#crvTail" transform="translate(512) scale(-1 1)"/>
+    <path d="M87 37H425L384 44H128Z" fill="#20242b"/>
+    <use href="#honda" transform="translate(256 24) scale(.83)"/>
+    <text x="90" y="109" font-size="17" font-weight="bold" font-style="italic" stroke="#37404a" fill="url(#alloy)">CR-V</text>
+    <path d="M2 193L91 166H421L510 193V254H2Z" fill="url(#valance)"/>
+    <path d="M37 180H121L131 190H42ZM475 180H391L381 190H470Z" fill="#c11124"/>
+    <path d="M8 203H119L145 222H367L393 203H504" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+    <use href="#twinPipe" x="83" y="231"/><use href="#twinPipe" x="429" y="231"/>
+  </g>
+  <!-- Civic sedan -->
+  <g transform="translate(0 1280)">
+    <path d="M128 46Q256 72 384 46L347 97Q256 109 165 97Z" fill="url(#slats)" stroke="#171c23" stroke-width="6"/>
+    <use href="#civicHead"/><use href="#civicHead" transform="translate(512) scale(-1 1)"/>
+    <use href="#honda" transform="translate(256 75)"/>
+    <path d="M85 228L157 128H355L427 228Z" fill="url(#slats)" stroke="#15181d" stroke-linejoin="round" stroke-width="8"/>
+    <path d="M46 228H466L425 248H87Z" fill="url(#valance)"/>
+  </g>
+  <g transform="translate(512 1280)">
+    <use href="#civicTail"/><use href="#civicTail" transform="translate(512) scale(-1 1)"/>
+    <path d="M132 54H380L329 63H183Z" fill="#191c23"/>
+    <path d="M100 97L147 141H365L412 97" fill="none" stroke="#151920" opacity=".35" stroke-width="3"/>
+    <use href="#honda" transform="translate(256 32) scale(.81)"/>
+    <text x="103" y="26" font-size="15" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#343942">CIVIC</text>
+    <path d="M36 242L92 218H420L476 242L459 254H53Z" fill="url(#valance)"/>
+    <path d="M109 225H403" stroke="#595e63" stroke-width="4"/>
+  </g>
+  <!-- RAV4 -->
+  <g transform="translate(1024 1280)">
+    <use href="#ravHead"/><use href="#ravHead" transform="translate(512) scale(-1 1)"/>
+    <path d="M126 35H386L341 52H171Z" fill="#141a20"/>
+    <path d="M153 62H359L396 104L370 142H142L116 104Z" fill="url(#honeycomb)" stroke="url(#valance)" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M122 97L152 55H360L390 97" fill="none" stroke="url(#alloy)" stroke-width="7"/>
+    <use href="#toyota" transform="translate(256 58) scale(1.18)"/>
+    <path d="M2 211L80 206L134 150H378L432 206L510 211V252H2Z" fill="url(#valance)"/>
+    <path d="M78 229L144 167H368L434 229Z" fill="url(#slats)" stroke="#14181e" stroke-width="5"/>
+    <path d="M58 231L122 229L145 244H367L390 229L454 231" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+  </g>
+  <g transform="translate(1536 1280)">
+    <use href="#ravTail"/><use href="#ravTail" transform="translate(512) scale(-1 1)"/>
+    <path d="M87 20H155L177 46H335L357 20H425" fill="none" stroke="url(#alloy)" stroke-width="8"/>
+    <use href="#toyota" transform="translate(256 26) scale(.81)"/>
+    <path d="M162 46H350L319 57H193Z" fill="#191e24"/>
+    <g font-size="16" font-style="italic" font-weight="bold" fill="url(#alloy)" stroke="#2b3745"><text x="84" y="111">RAV4</text><text x="386" y="111">XSE</text></g>
+    <path d="M2 170L76 143H436L510 170V253H2Z" fill="url(#valance)"/>
+    <path d="M5 221L92 183H420L507 221" fill="none" stroke="#585e66" stroke-width="7"/>
+    <path d="M62 164H135V174H62ZM377 164H450V174H377Z" fill="#d4212c"/>
+    <use href="#twinPipe" x="75" y="233"/><use href="#twinPipe" x="437" y="233"/>
+  </g>
+  <!-- Tacoma -->
+  <g transform="translate(0 1536)">
+    <use href="#tacomaHead"/><use href="#tacomaHead" transform="translate(512) scale(-1 1)"/>
+    <path d="M117 81L152 32H360L395 81L362 123H150Z" fill="url(#honeycomb)" stroke="url(#valance)" stroke-width="12" stroke-linejoin="round"/>
+    <path d="M143 53H369L379 73H133Z" fill="#30353b"/>
+    <use href="#toyota" transform="translate(256 57) scale(1.2)"/>
+    <path d="M54 239L138 146H374L458 239L426 254H86Z" fill="url(#valance)"/>
+    <path d="M148 152H364L411 219H101Z" fill="url(#slats)"/>
+    <path d="M124 177H171V192H111ZM388 177H341V192H401Z" fill="url(#alloy)"/>
+    <path d="M103 224H409L378 252H134Z" fill="#6b7377"/>
+    <path d="M141 224L149 246M193 224L198 246M256 224V246M319 224L314 246M371 224L363 246" stroke="#343b42" stroke-width="13"/>
+  </g>
+  <g transform="translate(512 1536)">
+    <use href="#tacomaTail"/><use href="#tacomaTail" transform="translate(512) scale(-1 1)"/>
+    <rect x="217" y="36" width="78" height="31" rx="9" fill="url(#valance)"/>
+    <path d="M228 54H284" stroke="#090c0f" stroke-width="9"/>
+    <text x="256" y="119" text-anchor="middle" font-size="33" font-weight="bold" letter-spacing="8" fill="#19202c" stroke="#eef3f8" stroke-width="1.1" opacity=".71">TACOMA</text>
+    <text x="83" y="152" font-size="14" font-weight="900" font-style="italic" fill="#1c2024">4x4</text>
+    <path d="M67 160H445V182H374L340 254H172L138 182H67Z" fill="url(#valance)"/>
+    <path d="M4 186L81 178H147L159 197H31ZM508 186L431 178H365L353 197H481Z" fill="#1d2228"/>
+    <path d="M18 236H141L160 252H25ZM494 236H371L352 252H487Z" fill="#30343b"/>
+  </g>
+  <!-- F-150 SuperCrew -->
+  <g transform="translate(1024 1536)">
+    <use href="#fordHead"/><use href="#fordHead" transform="translate(512) scale(-1 1)"/>
+    <path d="M109 51L133 26H379L403 51V125L377 154H135L109 125Z" fill="url(#slats)" stroke="url(#valance)" stroke-width="12" stroke-linejoin="round"/>
+    <path d="M108 68H404M108 106H404" stroke="#3e454d" stroke-width="12"/>
+    <path d="M112 64H400M112 103H400" stroke="#818992" stroke-width="3"/>
+    <use href="#ford" transform="translate(256 85) scale(.7) translate(-1974 -809)"/>
+    <path d="M2 157H510V254H2Z" fill="url(#valance)"/>
+    <path d="M11 168H111L137 191H375L401 168H501" stroke="#777e88" stroke-width="6" fill="none"/>
+    <path d="M97 240L144 190H368L415 240Z" fill="url(#slats)" stroke="#101317" stroke-width="6"/>
+    <path d="M42 197H96V214H42ZM416 197H470V214H416Z" fill="url(#alloy)"/>
+  </g>
+  <g transform="translate(1536 1536)">
+    <use href="#fordTail"/><use href="#fordTail" transform="translate(512) scale(-1 1)"/>
+    <path d="M194 3H318L310 36H202Z" fill="url(#valance)"/>
+    <rect x="224" y="18" width="64" height="12" rx="5" fill="#0c1016"/>
+    <path d="M68 44H444M69 163H443" stroke="#1b2227" opacity=".52" stroke-width="4"/>
+    <use href="#ford" transform="translate(256 70) scale(.57) translate(-1974 -809)"/>
+    <text x="256" y="134" font-size="52" font-weight="900" text-anchor="middle" textLength="249" lengthAdjust="spacingAndGlyphs"
+      fill="#17222b" stroke="#eef3f7" stroke-width="1.8" opacity=".55">F-150</text>
+    <path d="M2 188L60 175H452L510 188V253H2Z" fill="url(#valance)"/>
+    <path d="M30 197H171L192 246H320L341 197H482" stroke="#070b10" stroke-width="9" fill="none"/>
+    <path d="M73 163H106V169H73ZM405 163H438V169H405Z" fill="url(#alloy)"/>
+  </g>
+  <!-- Challenger: four halo lamps and split racetrack tails. -->
+  <g transform="translate(0 1792)">
+    <rect x="11" y="34" width="490" height="77" rx="25" fill="url(#slats)" stroke="#1a1c22" stroke-width="7"/>
+    <use href="#halo" x="47" y="72"/><use href="#halo" x="100" y="72"/>
+    <use href="#halo" x="412" y="72"/><use href="#halo" x="465" y="72"/>
+    <g font-weight="bold" font-style="italic" fill="url(#alloy)">
+      <text x="137" y="80" font-size="15">Challenger</text><text x="335" y="81" font-size="23">R/T</text>
+    </g>
+    <path d="M93 157H419L391 224H121Z" fill="url(#honeycomb)" stroke="#151921" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M24 168L80 159L97 222H43ZM488 168L432 159L415 222H469Z" fill="url(#slats)"/>
+    <path d="M5 218L69 234H443L507 218L479 253H33Z" fill="url(#valance)"/>
+  </g>
+  <g transform="translate(512 1792)">
+    <rect x="7" y="23" width="498" height="89" rx="23" fill="url(#valance)" stroke="#0c1014" stroke-width="6"/>
+    <use href="#track"/><use href="#track" transform="translate(512) scale(-1 1)"/>
+    <text x="256" y="74" font-weight="bold" fill="#e3e4e8" font-size="13" text-anchor="middle" letter-spacing="3">DODGE</text>
+    <path d="M2 173L42 189H470L510 173V254H2Z" fill="url(#valance)"/>
+    <path d="M61 190H137V199H70ZM375 190H451L442 199H375Z" fill="#d0242e"/>
+    <use href="#twinPipe" x="93" y="227"/><use href="#twinPipe" x="419" y="227"/>
+  </g>
+  <defs>
+    <g id="roadTire">
+      <circle r="128" fill="url(#sidewall)"/>
+      <circle r="119" stroke="#161a1e" stroke-width="5" fill="none" stroke-dasharray="3 2"/>
+      <circle r="110" stroke="#47494a" stroke-width="6" fill="none" stroke-dasharray="6 2 4 2 9 15"/>
+      <circle r="102" fill="#11151a"/>
+      <circle r="71" fill="none" stroke="#545961" stroke-width="21"/>
+      <circle r="73" fill="none" stroke="#262a2e" stroke-width="3" stroke-dasharray="4 6"/>
+      <path d="M43-33L64-41L77 0L65 33L42 25Z" fill="url(#graphite)"/>
+    </g>
+    <g id="ySpoke">
+      <path d="M-10-11L-13-45L-32-79L-18-86L-3-49H3L18-86L32-79L13-45L10-11Z" fill="url(#graphite)" stroke="#0e1216" stroke-width="3"/>
+      <path d="M-7-25L-10-49L-26-80M9-25L11-49L26-80" fill="none" stroke="#b5bfc7" stroke-width="2"/>
+      <circle cy="-18" r="5" fill="#1b1e23" stroke="#929ba3" stroke-width="2"/>
+    </g>
+    <g id="pair"><use href="#ySpoke"/><use href="#ySpoke" transform="rotate(180)"/></g>
+    <g id="split">
+      <path d="M-11-11L-16-46L-41-82L-27-92L-3-51H3L25-91L45-80L15-38L11-11Z" fill="url(#alloy)" stroke="#151922" stroke-width="3"/>
+      <path d="M-4-52L-23-91H8L18-62L4-45L6-15H-4Z" fill="#2a323a"/>
+      <circle cy="-17" r="5" fill="#10151c" stroke="#aeb4b9" stroke-width="2"/>
+    </g>
+    <g id="truckSpoke">
+      <path d="M-15-10L-36-69L-21-83H21L36-69L15-10Z" fill="url(#graphite)" stroke="#abb3bc" stroke-width="3"/>
+      <path d="M-9-40L-20-69H20L9-40Z" fill="#14191f" stroke="#1a1c23" stroke-width="4"/>
+      <circle cy="-22" r="5" fill="#171d24" stroke="#a3b1bd" stroke-width="2"/>
+    </g>
+    <g id="roadWheel">
+      <use href="#roadTire"/>
+      <circle r="91" stroke="url(#graphite)" stroke-width="7" fill="none"/>
+      <use href="#pair"/><use href="#pair" transform="rotate(45)"/><use href="#pair" transform="rotate(90)"/><use href="#pair" transform="rotate(135)"/>
+      <circle r="13" fill="#1a1b21" stroke="url(#alloy)" stroke-width="3"/>
+    </g>
+  </defs>
+  <use href="#roadWheel" transform="translate(1152 1920) scale(.94)"/>
+  <use href="#roadWheel" transform="translate(1408 1920) scale(1.05)"/>
+  <g transform="translate(1664 1920)">
+    <use href="#roadTire"/>
+    <circle r="94" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+    <use href="#split"/><use href="#split" transform="rotate(72)"/><use href="#split" transform="rotate(144)"/>
+    <use href="#split" transform="rotate(216)"/><use href="#split" transform="rotate(288)"/>
+    <circle r="12" fill="#181c20" stroke="url(#alloy)" stroke-width="3"/>
+  </g>
+  <g transform="translate(1920 1920)">
+    <use href="#roadTire"/>
+    <circle r="84" fill="none" stroke="url(#alloy)" stroke-width="9"/>
+    <use href="#truckSpoke"/><use href="#truckSpoke" transform="rotate(60)"/><use href="#truckSpoke" transform="rotate(120)"/>
+    <use href="#truckSpoke" transform="rotate(180)"/><use href="#truckSpoke" transform="rotate(240)"/><use href="#truckSpoke" transform="rotate(300)"/>
+    <circle r="15" fill="url(#graphite)" stroke="#343a43" stroke-width="4"/>
+  </g>
+  <rect y="2032" width="2" height="16" fill="#fff"/>
 </svg>

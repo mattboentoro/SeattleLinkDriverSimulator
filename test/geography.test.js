@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt } from '../src/routes.js';
-import { Drive, OBSTACLE_BUFFER, SIGNAL_HOLD } from '../src/drive.js';
+import { Drive, MPH, OBSTACLE_BUFFER, SIGNAL_HOLD } from '../src/drive.js';
 import { airportAt, basemap, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, RIM, riverBanks,
   northRamps, roadCenter, roadSurface, STREET_Y, trail520 } from '../src/roads.js';
@@ -387,7 +387,10 @@ test('cars keep their paint and registration when changing batch slots and detai
   dispose(root);
 });
 
-test('traffic keeps its fleet when slots reorder and reserves articulated coaches for freeways', t => {
+const throughCars = ['Subaru Crosstrek','Honda CR-V','Honda Civic','Toyota RAV4','Toyota Tacoma',
+  'Ford F-150','Dodge Challenger'];
+
+test('new cars stay in through traffic, with stable paint and plates when slots reorder', t => {
   const root = new Group(), traffic = new Parts(root, undefined, true, 128), { move,intersection } = trafficFleet();
   const roads = ['street','regional','intersection','freeway'];
   const matrix = new Matrix4();
@@ -398,9 +401,9 @@ test('traffic keeps its fleet when slots reorder and reserves articulated coache
     for (let i=0; i<128; i++) {
       const key = reverse ? 127-i : i;
       roll = reverse ? .99 : (i%32+.5)/32;
-      const road = roads[Math.floor(key/32)], at = [key,0,reverse ? -20 : 0];
+      const road = roads[Math.floor(key/32)], at = [key,0,reverse ? -80 : 0];
       if (road==='intersection') intersection(traffic,at,0,key,0,true);
-      else move(traffic,at,0,key,false,0,key,road);
+      else move(traffic,at,0,key,false,0,key,road,new Vector3(key,0,0));
     }
     traffic.finish();
     const fleet = new Map();
@@ -410,20 +413,64 @@ test('traffic keeps its fleet when slots reorder and reserves articulated coache
       for (let i=0; i<mesh.count; i++) {
         mesh.getMatrixAt(i,matrix);
         const x = matrix.elements[12];
-        fleet.set(x,[geometry.name,instanceColor.getY(i),instanceColor.getZ(i)]);
+        fleet.set(x,[geometry.name,instanceColor.getX(i),instanceColor.getY(i),instanceColor.getZ(i)]);
       }
     }
     return fleet;
   }
   const fleet = render(false);
   const names = i => new Set([...fleet].filter(([key]) => Math.floor(key/32)===i).map(([, [name]])=>name));
-  const local = ['UPS','FedEx','USPS','Amazon','Tesla Model 3','Tesla Model Y'];
-  const regional = [...local,'Sound Transit double-decker'];
-  assert.deepEqual(names(0),new Set(local));
-  assert.deepEqual(names(1),new Set(regional));
+  const shared = ['UPS','FedEx','USPS','Amazon','Tesla Model 3','Tesla Model Y'];
+  const regional = [...shared,'Sound Transit double-decker'];
+  assert.deepEqual(names(0),new Set([...shared,...throughCars]));
+  assert.deepEqual(names(1),new Set([...regional,...throughCars]));
   assert.deepEqual(names(2),new Set([...regional,'King County Metro']));
-  assert.deepEqual(names(3),new Set([...regional,'Sound Transit articulated']));
+  assert.deepEqual(names(3),new Set([...regional,...throughCars,'Sound Transit articulated']));
   assert.deepEqual(render(true),fleet);
+  dispose(root);
+});
+
+test('through cars vary in color and retain their silhouettes and wheel contacts at distance', t => {
+  const root = new Group(), b = new Parts(root,undefined,true,128), { move } = trafficFleet();
+  let roll;
+  t.mock.method(Math,'random',()=>roll);
+  const near = new Map();
+  for (const z of [10,100]) {
+    b.begin();
+    for (let id=0; id<512; id++) {
+      roll = (id%32+.5)/32;
+      move(b,[0,0,0],0,id,false,0,id,'street',new Vector3(0,0,z));
+    }
+    b.finish();
+    for (const {geometry,material,count,instanceColor} of root.children) {
+      const name = geometry.name;
+      if (!count || !throughCars.includes(name)) continue;
+      assert.equal(material.map,carAtlas);
+      const paints = new Set(Array.from({length:count},(_,i)=>instanceColor.getX(i)));
+      assert.ok(paints.size>1,`${name} always draws the same paint`);
+      const {position,uv} = geometry.attributes, contacts = new Set();
+      assert.ok(uv.array.some((v,i)=>i%2===0 && v===1),`${name} has no paintable panels`);
+      for (let i=0; i<position.count; i++) if (position.getY(i)<.001) {
+        assert.ok(position.getY(i)>-.001,`${name} below pavement`);
+        contacts.add(`${Math.sign(position.getX(i))},${Math.sign(position.getZ(i))}`);
+      }
+      assert.equal(contacts.size,4,name);
+      const mesh = new Mesh(geometry,material);
+      const top = (x,z) => new Raycaster(new Vector3(x,3,z),new Vector3(0,-1,0)).intersectObject(mesh)[0]?.point.y;
+      const height = top(0,.24);
+      if (name==='Toyota Tacoma' || name==='Ford F-150') {
+        assert.ok(height>1.8 && top(.84,1.6)>top(0,1.6)+.35,`${name} needs an open bed behind its cab`);
+      } else if (name==='Honda Civic' || name==='Dodge Challenger') {
+        assert.ok(height<1.5 && top(0,2)<height-.3,`${name} needs a distinct trunk`);
+      } else assert.ok(height>1.5 && top(0,1.35)>1.3,`${name} needs a full-height hatch`);
+      if (z===10) near.set(name,{height,triangles:geometry.index.count});
+      else {
+        assert.ok(geometry.index.count<near.get(name).triangles,name);
+        assert.ok(Math.abs(height-near.get(name).height)<.04,`${name} roof jumped`);
+      }
+    }
+  }
+  assert.equal(near.size,throughCars.length);
   dispose(root);
 });
 
@@ -688,7 +735,7 @@ test('drivers see the pole on the right, the street name beside it and the light
   }
 });
 
-test('every non-articulated traffic option can block a crossing and clears the rails on green', t => {
+test('only crossing vehicles block the tracks and all clear the rails on green', t => {
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
   const wheels = new Vector3(), matrix = new Matrix4();
   let roll = 0;
@@ -1260,6 +1307,33 @@ function platformSigns(root, route, stop) {
   canopy.finish();
   return { ...signs, roof };
 }
+
+test('the cab display follows speed, traction and changes of speed limit', async t => {
+  signCanvas(t);
+  const { speedDashboard } = await import('../src/cab-detail.js');
+  const cab = new Group(), update = speedDashboard(cab);
+  const { map } = cab.getObjectByName('Cab speed display').material;
+  const drive = new Drive(makeRoute(1),0,{training:true});
+  function read() {
+    map.image.labels.length = 0;
+    update(drive);
+    return map.image.labels.slice(1).join(' ');
+  }
+  assert.equal(read(),'0 MPH LIMIT 25 HOLD');
+  const version = map.version;
+  update(drive);
+  assert.equal(map.version,version);
+  drive.tick(.25,true);
+  assert.equal(read(),`<1 MPH LIMIT ${drive.limit} POWER`);
+  drive.v = 30 / MPH;
+  drive.coast();
+  assert.equal(read(),`30 MPH LIMIT ${drive.leg.limit} COAST`);
+  drive.s = drive.leg.slowAt;
+  assert.equal(read(),'30 MPH LIMIT 25 COAST');
+  drive.tick(.25,false,true);
+  assert.match(read(),/ MPH LIMIT 25 BRAKE$/);
+  dispose(cab);
+});
 
 test('passenger LCDs wait for the arrival announcement and point to the same doors from either face', async t => {
   signCanvas(t);

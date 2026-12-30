@@ -1,10 +1,10 @@
 import * as T from 'three';
 import { PI, mix } from './gfx.js';
-import { artwork, patch, roundedFace, vehicleTrim } from './vehicle-trim.js';
+import { carArtwork as artwork, patch, roundedFace, vehicleTrim } from './vehicle-trim.js';
 
 const rubber = 0x15191e, glass = 0x101923, alloy = 0xabb3bc, white = 0xfefefe;
-const windshield = [7,521,498,232], backlight = [519,521,498,232];
-const frontWindow = [4,770,504,181], rearWindow = [516,770,504,181];
+export const windshield = [7,521,498,232], backlight = [519,521,498,232];
+export const frontWindow = [4,770,504,181], rearWindow = [516,770,504,181];
 const pickupRim = [1,1,510,510], nova = [1025,1,510,510], crossflow = [1537,1,510,510];
 const headlamp = [1026,514,508,128], tailBlade = [1026,940,508,80];
 const runningLight = [16,963,992,48], lowerLamp = [1538,942,508,76], rearBar = [1538,514,508,128];
@@ -13,7 +13,7 @@ const { smoothstep } = T.MathUtils;
 
 // The window sill and the wheel wells need different samples along Z.
 // Stitch adjacent rows without extending every arch segment up to the glass.
-function flank(k,rows) {
+export function flank(k,rows) {
   const points = [], triangles = [];
   let previous = 0;
   for (const row of rows) {
@@ -36,7 +36,7 @@ function flank(k,rows) {
   return g;
 }
 
-function wheel(part,k,z,w,r,tile,{ near,distant }) {
+export function wheel(part,k,z,w,r,tile,{ near,distant },lipRadius = tile===pickupRim ? .563 : .704) {
   const angle = k*PI/2, segments = near ? 32 : distant ? 8 : 12;
   if (near) {
     const profile = [[.78,-.25],[.94,-.239],[1,-.203],[1,-.058],[.98,-.029],[.9,-.008],[.73,-.012]];
@@ -53,7 +53,7 @@ function wheel(part,k,z,w,r,tile,{ near,distant }) {
   }
   part(artwork(rim.rotateY(angle).translate(k*(w-.006),r,z),tile),white,.068);
   if (near) {
-    const lip = new T.TorusGeometry((tile===pickupRim ? .563 : .704)*r,.005,4,segments);
+    const lip = new T.TorusGeometry(lipRadius*r,.005,4,segments);
     part(lip.rotateY(angle).translate(k*(w-.003),r,z),tile===crossflow ? 0x444954 : alloy,.11);
   }
 }

@@ -57,7 +57,6 @@ async function play(mobile) {
     assert.equal(await page.getAttribute(button, 'aria-pressed'), 'true');
     await click('#start');
     assert.equal(await get('#station'), start);
-    assert.ok(await page.isHidden('#setting'));
     await click('#view-button');
     await click('#views button:nth-child(2)');
     await screenshot(`elevated-${end}`);
@@ -89,7 +88,6 @@ async function play(mobile) {
   assert.equal(await page.locator('[data-terminal][aria-pressed=true]').count(), 0);
   await click('#start');
   assert.equal(await get('#station'), station);
-  assert.ok(await page.isHidden('#setting'));
   await page.mouse.move(viewport.width / 2, 3);
   await page.keyboard.press('h');
   assert.ok(await visibility.isHidden() && await page.isVisible('#hud'));
@@ -133,12 +131,23 @@ async function play(mobile) {
   assert.ok(await recenter.isHidden());
   await look(68,0);
   await recenter.waitFor();
+  assert.ok(await recenter.getByText('Recenter', { exact:true }).isVisible());
+  const button = await recenter.boundingBox(), guide = await page.locator('#guide').boundingBox();
+  const gap = guide.y - button.y - button.height;
+  assert.ok(Math.abs(button.x + button.width / 2 - viewport.width / 2) < 1 && gap > 0 && gap <= 12);
   await look(-68,0);
   await recenter.waitFor({state:'hidden'});
-  await look(0,58);
+  if (mobile) await page.setViewportSize({ width: 828, height: 408 });
+  await look(65,22);
   await recenter.waitFor();
+  if (mobile) {
+    const { x, y, width, height } = await recenter.boundingBox();
+    assert.ok(await recenter.locator('span').isVisible());
+    assert.ok(Math.abs(x + width / 2 - 414) < 1 && Math.abs(y + height / 2 - 307) < 2);
+  }
   await click('#recenter');
   await recenter.waitFor({state:'hidden'});
+  if (mobile) await page.setViewportSize(viewport);
   await page.keyboard.press('3');
   await look(54,32);
   assert.ok(await recenter.isHidden());
@@ -210,19 +219,32 @@ async function play(mobile) {
   await screenshot('training-menu');
   await click('#start');
   assert.equal(await get('#station'), penultimate);
+  // A hardware keyboard still works in touch emulation, before any mouse movement.
+  await page.keyboard.press('h');
+  assert.ok(await page.isHidden('#hud') && await visibility.isHidden());
+  await page.keyboard.press('h');
   assert.ok(await page.isVisible('#training-badge'));
   assert.ok(await page.isHidden('#points'));
   assert.ok(await page.isHidden('#onboard'));
   assert.ok(await page.isEnabled('#power-btn'));
   await screenshot('training');
-  await page.mouse.move(viewport.width / 2, 3);
-  if (mobile) {
-    await page.keyboard.press('h');
-    assert.ok(await visibility.isHidden() && await page.isVisible('#hud'));
-  } else {
+  if (!mobile) {
+    await look(64,0);
+    await recenter.waitFor();
+    await page.mouse.move(viewport.width / 2, 3);
     await visibility.click();
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
-    assert.ok(await visibility.isHidden() && await page.isHidden('#hud'));
+    assert.ok(await visibility.isHidden() && await page.isHidden('#hud') && await recenter.isHidden());
+    await page.mouse.move(viewport.width / 2, viewport.height - 4);
+    await recenter.waitFor();
+    assert.ok(await recenter.locator('span').isVisible());
+    assert.ok(await page.isHidden('#guide') && await page.isHidden('#stations'));
+    await page.mouse.move(20, viewport.height - 4);
+    await recenter.waitFor({state:'hidden'});
+    await page.mouse.move(viewport.width / 2, viewport.height - 4);
+    await recenter.click();
+    await recenter.waitFor({state:'hidden'});
+    assert.ok(await page.isHidden('#hud'));
     await page.keyboard.press('d');
     await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close doors');
     assert.ok(await page.locator('#door-monitor').evaluate(el => el.hidden));

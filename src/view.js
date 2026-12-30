@@ -128,7 +128,7 @@ export class View {
     }
     if (!this.hero) this.hero = titleScene(this.scene);
     this.changeTrain(route);
-    this.train.dashboard.visible = false;
+    this.train.showCab(null);
     this.train.straighten();
     this.sky.visible = true;
     this.ranges.visible = false;
@@ -227,7 +227,7 @@ export class View {
     this.mountain.rotation.y = Math.atan2(mx, mz);
     const scale = 43000 / Math.hypot(mx, mz);
     this.mountain.scale.set(scale * .83, scale, 1);
-    this.train.dashboard.visible = this.mode === 0;
+    this.train.showCab(this.mode === 0 ? d : null);
     this.train.move(s, d.slide, d.stop.side);
     this.train.info.update(d);
     const azimuth = this.pan + this.orbitSide * .718;

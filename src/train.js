@@ -4,7 +4,7 @@ import { reflective } from './daylight.js';
 import { PassengerInfo, passengerCabin } from './interior.js';
 import { HALF, cabPanels, doorCenters, opposingTrack, sidePanel } from './carbody.js';
 import { makeRoute } from './routes.js';
-import { cabDetail } from './cab-detail.js';
+import { cabDetail, speedDashboard } from './cab-detail.js';
 import { wornMetal } from './surfaces.js';
 
 const CAR = 25.85, COUPLER = .68;
@@ -433,6 +433,13 @@ export class Train {
       }
     }
     this.straighten();
+  }
+
+  showCab(drive) {
+    this.dashboard.visible = !!drive;
+    if (!drive) return;
+    this.updateSpeed ??= speedDashboard(this.dashboard);
+    this.updateSpeed(drive);
   }
 
   straighten() {

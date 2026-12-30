@@ -7,6 +7,7 @@ import { OBSTACLE_BUFFER } from './drive.js';
 import { metroBus } from './metro-bus.js';
 import { deliveryTruck, expressCoach } from './service-vehicles.js';
 import { incidentTruck, streetCar } from './street-cars.js';
+import { roadCar, roadCars } from './road-cars.js';
 import { crossingHeight } from './roads.js';
 import { detail } from './surfaces.js';
 
@@ -29,13 +30,16 @@ const colors = [
   0xf3f4f6, // Pearl White Multi-Coat
   0x143467  // Marine Blue
 ];
-const paints = [...colors,0x086449,0x11297f].map(c => new T.Color(c));
+const finishes = [...new Set([...colors,0x086449,0x11297f,...Object.values(roadCars).flatMap(car=>car.colors)])];
+const paints = finishes.map(c => new T.Color(c));
+const palette = colors => colors.map(c=>finishes.indexOf(c));
+const standard = palette(colors), fixed = [0], metroGreen = palette([0x086449]), metroBlue = palette([0x11297f]);
 const fleet = Math.floor(Math.random()*0x100000000);
 
 // Three instance channels carry a paint index, three base-26 letters and
 // four decimal digits. Keeping them separate avoids float precision loss.
 // A moving car's identity must not depend on its location or batch slot.
-function appearance(parts, id, x, z, color) {
+function appearance(parts, id, x, z, options = standard) {
   if (!parts.capacity) {
     const m = parts.transform?.elements;
     id ^= Math.imul(Math.round(100*(x+(m?.[12] ?? 0))),73856093) ^
@@ -43,9 +47,8 @@ function appearance(parts, id, x, z, color) {
   }
   const rng = random(fleet ^ Math.imul(id,0x9e3779b1));
   const letters = Math.floor(rng()*26**3), digits = Math.floor(rng()*10000);
-  // Model choice also uses the slot number. Roll paint independently so
-  // both shapes can use the entire palette, even on a short road.
-  return new T.Color(color ?? Math.floor(rng()*colors.length),letters,digits);
+  // Roll paint independently of the model so every finish is reachable.
+  return new T.Color(options[Math.floor(rng()*options.length)],letters,digits);
 }
 
 const paint = keep(new T.MeshPhongMaterial({
@@ -220,11 +223,14 @@ function vehicleModel(kind, { parked = false, distant = false, near = false, bui
   return geometry;
 }
 
-const kinds = ['Tesla Model 3','Tesla Model Y'];
-const models = kinds.map(kind => vehicleModel(kind,{near:true}));
-const traffic = kinds.map(kind => vehicleModel(kind));
-const parked = kinds.map(kind => vehicleModel(kind,{parked:true}));
-const distant = kinds.map(kind => vehicleModel(kind,{parked:true,distant:true}));
+const teslas = ['Tesla Model 3','Tesla Model Y'].map(kind => ({
+  near:vehicleModel(kind,{near:true}), traffic:vehicleModel(kind),
+  parked:vehicleModel(kind,{parked:true}), distant:vehicleModel(kind,{parked:true,distant:true})
+}));
+const throughCars = Object.entries(roadCars).map(([kind,car]) => ({
+  near:vehicleModel(kind,{build:roadCar,near:true}), traffic:vehicleModel(kind,{build:roadCar}),
+  colors:palette(car.colors)
+}));
 const response = vehicleModel('WSDOT Incident Response Team',{build:incidentTruck});
 response.computeBoundingBox();
 const signHousing = keep(new RoundedBoxGeometry(1,1,1,2,.057));
@@ -233,26 +239,26 @@ const deliveries = ['UPS','FedEx','USPS','Amazon'].map(kind => vehicleModel(kind
 const decker = vehicleModel('Sound Transit double-decker',{build:expressCoach});
 const articulated = vehicleModel('Sound Transit articulated',{build:expressCoach});
 
-function carInstance(parts, shape, x,y,z, heading, grade, key, scale = 1) {
-  parts.layer(paint).add(shape,x,y,z,scale,scale,scale,appearance(parts,key,x,z),grade,heading);
+function carInstance(parts, shape, x,y,z, heading, grade, key, scale, options) {
+  parts.layer(paint).add(shape,x,y,z,scale,scale,scale,appearance(parts,key,x,z,options),grade,heading);
 }
 
 export function distantCar(parts, x, y, z, heading, id) {
-  carInstance(parts,distant[id%3===0 ? 1 : 0],x,y,z,heading,0,id,.83);
+  carInstance(parts,teslas[id%3===0 ? 1 : 0].distant,x,y,z,heading,0,id,.83);
 }
 
 function streetVehicle(parts, [x,y,z], heading, model, grade, scale, key, eye) {
   const close = !eye || (eye.x-x)**2+(eye.y-y)**2+(eye.z-z)**2 < 55**2;
-  const shape = !parts.capacity ? parked[model] : close ? models[model] : traffic[model];
-  carInstance(parts,shape,x,y,z,heading,grade,key,scale);
+  const shape = !parts.capacity && model.parked ? model.parked : close ? model.near : model.traffic;
+  carInstance(parts,shape,x,y,z,heading,grade,key,scale,model.colors);
 }
 
 export function vehicle(parts, position, heading, id, large = false, grade = 0, scale = 1, key = id, eye) {
-  streetVehicle(parts,position,heading,large || id%3===0 ? 1 : 0,grade,scale,key,eye);
+  streetVehicle(parts,position,heading,teslas[large || id%3===0 ? 1 : 0],grade,scale,key,eye);
 }
 
 function serviceVehicle(parts, model, x,y,z, heading, grade, key) {
-  parts.layer(busPaint).add(model,x,y,z,1,1,1,appearance(parts,key,x,z,0),grade,heading);
+  parts.layer(busPaint).add(model,x,y,z,1,1,1,appearance(parts,key,x,z,fixed),grade,heading);
 }
 
 export function parkedExpress(parts,x,y,z,heading,long = false) {
@@ -262,15 +268,19 @@ export function parkedExpress(parts,x,y,z,heading,long = false) {
 // Only uninterrupted freeway lanes have room for an articulated coach.
 const regional = [...deliveries,decker];
 const roadFleet = { street: deliveries, regional, freeway: [...regional,articulated] };
-const northernCrossings = [...regional,...models];
+const northernCrossings = [...regional,...teslas.map(car=>car.near)];
 const kingCrossings = [...northernCrossings,metro];
 
 export function trafficFleet() {
   const slots = new Map(), crossings = new Map();
   function move(parts, position, heading, id, large, grade = 0, key = id, road = 'street', eye) {
     if (!slots.has(key)) slots.set(key,Math.floor(Math.random()*32));
-    const model = roadFleet[road][slots.get(key)];
+    // Keep the original service odds at the low end of the draw. Each
+    // through-only car gets three slots, leaving the rest for the Teslas.
+    const draw = slots.get(key), model = roadFleet[road][draw];
+    const car = throughCars[Math.floor((31-draw)/3)];
     if (model) serviceVehicle(parts,model,...position,heading,grade,key);
+    else if (car) streetVehicle(parts,position,heading,car,grade,1,key,eye);
     else vehicle(parts,position,heading,id,large,grade,1,key,eye);
   }
   // A new arrival gets a fresh draw, not a new model on every frame.
@@ -286,11 +296,11 @@ export function trafficFleet() {
     return slot;
   }
   function place(parts,{ model,id,green },position,heading,grade,eye) {
-    const car = models.indexOf(model);
+    const car = teslas.find(car=>car.near===model);
     if (model===metro) {
       const number = id<0 ? (green ? 1749 : 1752) : id;
       bus(parts,...position,heading,green,1,number,green ? 'downtown' : 'terminal',grade);
-    } else if (car!==-1) {
+    } else if (car) {
       streetVehicle(parts,position,heading,car,grade,1,id,eye);
     } else serviceVehicle(parts,model,...position,heading,grade,id);
   }
@@ -322,7 +332,7 @@ export function workCar(parent) {
   // Align the hitch with the collision limit, allowing for the projecting cab nose on grades.
   const offset = response.boundingBox.max.z - OBSTACLE_BUFFER + .32;
   car.visible = false;
-  b.layer(paint).add(response,0,0,0,1,1,1,appearance(b,148,0,0,0));
+  b.layer(paint).add(response,0,0,0,1,1,1,appearance(b,148,0,0,fixed));
   const y = 2.574, z = 1.009;
   for (const k of [-1,1]) {
     const x = k*.702;
@@ -376,7 +386,7 @@ export function workCar(parent) {
 }
 
 export function bus(parts, x, y, z, heading, green, scale = 1, id = 0, display = 'parked', grade = 0) {
-  const livery = appearance(parts,id,x,z,colors.length+(green ? 0 : 1));
+  const livery = appearance(parts,id,x,z,green ? metroGreen : metroBlue);
   // Two bits for the destination and seven for the fleet suffix, without
   // changing the integer paint index or either half of the registration.
   livery.r += (128*displays[display] + (id || livery.b)%100) / 512;

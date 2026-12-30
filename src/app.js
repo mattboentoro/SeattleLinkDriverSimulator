@@ -27,13 +27,13 @@ const text = (node, value) => {
 };
 const canvas = el('scene'), panel = el('panel'), sound = new Sound();
 const trainingOrigin = el('training-origin'), hud = el('hud'), hudToggle = el('hud-toggle');
-const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
+const recenter = el('recenter');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const held = { power: new Set(), brake: new Set() };
 let route = makeRoute(1), origin = 0, serviceOrigin = 0, drive, view, map;
 let page, backToPause, animation, lastFrame, toastUntil, captionUntil;
 const playing = () => drive?.state === 'driving' && !panel.open;
-const canHideHud = () => playing() && drive.training && desktop.matches;
+const canHideHud = () => playing() && drive.training;
 
 function selectRoute(line, reverse = route.reverse) {
   route = makeRoute(line, reverse);
@@ -210,8 +210,22 @@ function refreshMode() {
 function showHud(visible) {
   closeViews();
   hud.hidden = !visible;
+  // A hidden HUD cannot expose a child on hover. Keep one cab button
+  // and dock it at the bottom edge until the guidance panel returns.
+  if (visible) el('guide').before(recenter);
+  else hudToggle.after(recenter);
+  recenter.hidden = true;
   hudToggle.setAttribute('aria-expanded', visible);
   text(hudToggle.querySelector('span'), visible ? 'Hide controls' : 'Show controls');
+}
+
+function cabPanned() {
+  return view.mode === 0 && Math.hypot(view.pan, view.tilt) >= 1e-6;
+}
+
+function hideEdgeControls() {
+  hudToggle.hidden = true;
+  if (hud.hidden) recenter.hidden = true;
 }
 
 function start() {
@@ -235,7 +249,7 @@ function start() {
 }
 
 function clearInputs() {
-  hudToggle.hidden = true;
+  hideEdgeControls();
   held.power.clear();
   held.brake.clear();
   drive?.coast();
@@ -280,7 +294,7 @@ function draw() {
   if (!drive) return view.renderMenu();
   view.render(drive, !hud.hidden);
   const d = drive;
-  el('recenter').hidden = view.mode !== 0 || Math.hypot(view.pan, view.tilt) < 1e-6;
+  if (!hud.hidden) recenter.hidden = !cabPanned();
   text(el('station'), d.stop.name);
   text(el('stage'), `${d.platform ? 'At station' : 'Next stop'} · ${d.next + 1 - origin} / ${route.stops.length - origin}`);
   if (!d.training) {
@@ -288,10 +302,8 @@ function draw() {
     text(el('onboard'), d.onboard);
   }
   const junction = d.junction && d.s < d.leg.signal + 18;
-  el('setting').hidden = !junction && terrainAt(route, d.s).area !== 'lake';
-  text(el('setting'), junction ? 'Chinatown junction' : 'Lake Washington');
   text(el('limit'), d.limit);
-  text(el('speed'), d.v === 0 ? '0' : d.mph < 1 ? '<1' : Math.round(d.mph));
+  text(el('speed'), d.speedText);
   text(el('traction'), d.traction);
   el('needle').setAttribute('stroke-dasharray', `${d.mph * 1.25} 100`);
   hud.classList.toggle('fast', d.overspeeding);
@@ -342,6 +354,7 @@ function closeViews() {
 }
 function camera(mode, hint = true) {
   closeViews();
+  recenter.hidden = true;
   view.setCamera(mode, terrainAt(route, drive.s).station?.side ?? drive.stop.side);
   hud.classList.toggle('passenger', mode === 2);
   text(el('view-name'), CAMERAS[mode]);
@@ -432,20 +445,18 @@ function wireControls() {
   el('map-button').onclick = el('stations').onclick = () => showPage('map');
   el('reverse').onclick = reverseMap;
   el('pause-btn').onclick = () => showPage('pause');
-  el('recenter').onclick = () => camera(0, false);
+  recenter.onclick = () => camera(0, false);
   hudToggle.onclick = () => {
     if (canHideHud()) showHud(hud.hidden);
   };
-  // Observe the edge without putting an invisible hit target over the camera or pedals.
+  // Observe the edges without putting invisible hit targets over camera gestures.
   document.addEventListener('pointermove', e => {
-    const hidden = e.pointerType !== 'mouse' || e.clientY > 52 || !canHideHud();
-    if (hudToggle.hidden !== hidden) hudToggle.hidden = hidden;
+    if (e.pointerType !== 'mouse' || e.buttons || !canHideHud()) return hideEdgeControls();
+    hudToggle.hidden = e.clientY > 52;
+    if (hud.hidden)
+      recenter.hidden = !cabPanned() || e.clientY < innerHeight - 86 || Math.abs(e.clientX - innerWidth / 2) > 100;
   });
-  document.documentElement.addEventListener('pointerleave', () => { hudToggle.hidden = true; });
-  desktop.addEventListener('change', () => {
-    hudToggle.hidden = true;
-    if (drive?.training) showHud(true);
-  });
+  document.documentElement.addEventListener('pointerleave', hideEdgeControls);
   panel.oncancel = e => { e.preventDefault(); dismiss(); };
   door.onclick = () => drive.toggleDoors();
   brake.style.setProperty('--jolt', `${JOLT_LEVEL * 100}%`);

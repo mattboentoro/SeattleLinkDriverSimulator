@@ -129,6 +129,12 @@ covers. The Model 3 has separate swept headlights and silver wheels.
 Both appear in Stealth Grey, Pearl White Multi-Coat, Diamond Black,
 Quicksilver, Ultra Red and Marine Blue.
 
+On city streets and highways, look for the Subaru Crosstrek, Honda CR-V
+and Civic, Toyota RAV4 and Tacoma, Ford F-150 and Dodge Challenger.
+Each draws from its own set of paint colors and keeps its color and
+plate as it moves. These cars do not join the random intersection or
+rail-crossing traffic.
+
 UPS, FedEx, USPS and Amazon delivery trucks share the road with cars.
 Sound Transit double-deckers and articulated buses run in both Snohomish
 and King counties, including the bus bays at Lynnwood City Center.
@@ -241,10 +247,16 @@ recovery still work, but there are no points, passengers or missed-stop
 penalties. Training ends at the far terminal. Turn the switch off on the
 line selection screen to return to passenger service.
 
-In training on a computer with a mouse or trackpad, move the pointer to
-the top of the screen to reveal Hide controls or Show controls. Press H
-to do the same from the keyboard. Driving, camera, map and pause keys
-still work with the controls, captions and door camera hidden.
+In training, press H to hide or show the controls, captions and door
+camera. This also works in browser device emulation when the game has
+keyboard focus. With a mouse or trackpad, hover at the top edge to
+reveal Hide controls or Show controls. Driving, camera, map and pause
+keys still work with the controls hidden.
+
+In Cab view, Speed Status sits beside Train Status on the desk and stays
+live even with the controls hidden. The amber pointer and the number
+under the arc show mph. The speed limit and traction appear on the right.
+The gauge turns red when the overspeed warning is active.
 
 Controls
   D           Open or close doors at a stopped, aligned platform
@@ -259,7 +271,9 @@ if both pedals are held. Use short applications and release when warned:
 at speed, reaching 60% brake jolts riders and costs 5 points once per
 application in passenger service.
 Drag to look around; pinch to zoom in orbit. After dragging in the cab,
-tap Recenter beside the camera controls or press 1 to look forward again.
+tap Recenter just above the center of the instruction panel or press 1
+to look forward.
+With the controls hidden, hover at bottom center to reveal Recenter.
 
 Passenger service starts at 100. Complete each exchange and close the doors
 for +10. Watch for lower limits, leave time to coast, and stop before red
@@ -417,6 +431,20 @@ https://www.edmunds.com/tesla/model-y/2026/st-402097354/features-specs/
 https://www.teslarati.com/tesla-expands-mass-market-color-palette-in-the-u-s/
 https://www.caranddriver.com/photos/g68854621/2026-tesla-model-3-standard-drive-gallery/
 https://www.caranddriver.com/photos/g65566817/2026-tesla-model-y-long-range-awd-test-exterior-gallery/
+
+Through traffic
+The Crosstrek led new Subaru sales in CarEdge's Seattle snapshot dated
+November 30, 2026. The models use original geometry and artwork, with
+the following exterior photos as references. No photos are loaded at
+runtime.
+https://caredge.com/guides/best-selling-cars/washington/seattle/
+https://commons.wikimedia.org/wiki/File:Subaru_Crosstrek_Wilderness_IMG_3719_(cropped).jpg
+https://www.caranddriver.com/photos/g41623398/2023-honda-cr-v-sport-touring-hybrid-by-the-numbers-gallery/
+https://commons.wikimedia.org/wiki/File:2022_Honda_Civic_Sedan_EX_in_Platinum_White_Pearl,_front_left.jpg
+https://commons.wikimedia.org/wiki/File:2024_Toyota_RAV4_Prime_XSE_Premium_in_Silver_Sky_with_Midnight_Black_roof,_front_left.jpg
+https://commons.wikimedia.org/wiki/File:Toyota_Tacoma_TRD_Off_Road_(N400)_IMG_9727_(cropped).jpg
+https://commons.wikimedia.org/wiki/File:2021_Ford_F-150_SuperCrew,_front_4.28.21.jpg
+https://www.caranddriver.com/photos/g29856563/dodge-challenger-2020-anniversary-edition-gallery/
 
 Road lettering and references
 Highway legends and route shield numbers use Roadgeek 2014 Series EM,

@@ -105,10 +105,6 @@
         <svg><use href="#camera"/></svg><span id="view-name">Cab</span><svg class="caret"><use href="#down"/></svg>
       </button>
       <div class="tile count" title="Passengers on board" data-service><svg><use href="#people"/></svg><span id="onboard">0</span></div>
-      <button id="recenter" class="tile" title="Recenter cab view (1)" aria-label="Recenter cab view" aria-keyshortcuts="1" hidden>
-        <svg><use href="#center"/></svg><span>Recenter</span>
-      </button>
-      <span class="tile" id="setting" hidden>Lake Washington</span>
     </div>
     <div id="views" class="tile" hidden></div>
     <div id="door-monitor" aria-hidden="true" hidden><span>Door cam</span></div>
@@ -132,6 +128,9 @@
       </div>
     </div>
     <section class="action-area">
+      <button id="recenter" class="tile" title="Recenter cab view (1)" aria-label="Recenter cab view" aria-keyshortcuts="1" hidden>
+        <svg><use href="#center"/></svg><span>Recenter</span>
+      </button>
       <div id="guide" class="tile">
         <div class="guidance"><i id="signal" aria-hidden="true"></i><span id="target" class="label"></span></div>
         <strong id="instruction"></strong>
@@ -164,7 +163,7 @@
     <section id="help-panel" class="panel-body" hidden>
       <div class="help-step"><span>1</span>
         <div data-service><b>Serve the platform</b><p>Open the doors <kbd>D</kbd>. Let passengers off and on, then close the doors <kbd>D</kbd> for <em>+10 points</em>.</p></div>
-        <div data-training hidden><b>Practice at your own pace</b><p>Choose a starting station before the last stop. Hold power to leave immediately. Skip intermediate stops or practice the doors with <kbd>D</kbd> while stopped at a platform. <span class="hud-hint">Move the pointer to the top edge or press <kbd>H</kbd> to hide or show the controls and labels.</span></p></div>
+        <div data-training hidden><b>Practice at your own pace</b><p>Choose a starting station before the last stop. Hold power to leave immediately. Skip intermediate stops or practice the doors with <kbd>D</kbd> while stopped at a platform. Press <kbd>H</kbd> to hide or show the controls and labels. <span class="hud-hint">Hover at the top edge for controls or bottom center for Recenter.</span></p></div>
       </div>
       <div class="help-step"><span>2</span><div><b>Drive smoothly</b><p>Hold <kbd>Space</kbd> to build power. Release to coast down to 15 mph. Below that, coasting holds your speed. Use short presses of <kbd>Backspace</kbd> to brake. <span data-service>At speed, reaching the red part of the meter jolts passengers. </span>Release and reapply when prompted. The on-screen pedals work the same way.</p></div></div>
       <div class="help-step"><span>3</span><div><b>Follow the signals</b><p>Leaving Chinatown toward Stadium (1) or Judkins Park (2), stop near the yellow marker before the red light. Keep the doors closed and wait three seconds for the switch to line up and the light to turn green. <span data-service>Passing this red light derails the train and ends your run immediately.</span><span data-training hidden>Passing this red light resets you at the junction.</span> At stations, aim for the green dots within 23 ft of the marker.</p></div></div>

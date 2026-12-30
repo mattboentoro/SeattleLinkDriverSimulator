@@ -156,10 +156,10 @@ h1 span { color:var(--mint); }
 .run-dest strong { font-size:18px; letter-spacing:-.036em; font-weight:710; line-height:1.17; overflow-wrap:anywhere; }
 .run-dest .label { font-size:10px; font-weight:730; letter-spacing:.12em; }
 .subrow { position:absolute; top:calc(var(--top) + 80px); left:var(--left); gap:7px; }
-.subrow .tile { display:flex; align-items:center; gap:8px; padding:0 13px; border-radius:30px; font-size:13px; font-weight:650; height:39px; }
-.subrow svg { width:18px; }
-#recenter { color:var(--mint); }
-#setting { color:#e2d2ff; }
+.subrow .tile,#recenter { display:flex; align-items:center; gap:8px; padding:0 13px; border-radius:30px; font-size:13px; font-weight:650; height:39px; }
+.subrow svg,#recenter svg { width:18px; }
+#recenter { color:var(--mint); justify-self:center; width:fit-content; }
+#hud-toggle + #recenter { position:absolute; inset:auto 0 var(--bottom); margin:auto; }
 #view-button .caret { width:15px; }
 #view-button[aria-expanded="true"] .caret { transform:rotate(180deg); }
 #views { position:absolute; z-index:5; top:calc(var(--top) + 127px); left:var(--left); display:grid; padding:6px; gap:2px; width:180px; background:#0a1d30f5; }
@@ -181,9 +181,6 @@ h1 span { color:var(--mint); }
 #hud.passenger #notices:has(#toast:not([hidden]) + #caption:not([hidden])) { top:46%; }
 @media(max-width:1000px),(max-height:705px) {
   #hud.passenger #notices { top:46%; }
-  #recenter { width:39px; padding:0; }
-  #recenter span { display:none; }
-  .subrow:has(#recenter:not([hidden])) .tile { padding-inline:8px; gap:5px; }
 }
 #notices .tile { padding:10px 17px; font-weight:650; font-size:14px; border-radius:24px; }
 #notices #caption { font-size:13px; font-weight:550; color:#f2f7ff; }
@@ -437,6 +434,9 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   #target { font-size:9px; }
   #instruction { font-size:13px; }
   .action-area { width:35vw; }
+  #recenter { height:30px; gap:6px; padding-inline:8px; }
+  #recenter svg { width:16px; height:16px; }
+  .action-area #recenter { margin-bottom:6px; }
 }
 @media(max-width:565px) and (orientation:landscape) {
   #home { padding-top:calc(var(--top) + 55px); }
@@ -480,9 +480,6 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .map-head b { font-size:14px; }
   #map-note { font-size:11px; }
   #door-monitor:not([hidden]) ~ #notices { top:calc(var(--top) + 188px); }
-  #hud:has(#door-monitor:not([hidden])) #setting { display:none; }
-  #hud:has(#door-monitor:not([hidden])) #recenter { position:absolute; top:46px; left:0; }
-  #setting { font-size:11px; padding:0 10px; }
   .route-inset>svg { display:block; width:15px; }
 }
 @media(max-height:520px) and (orientation:landscape) {

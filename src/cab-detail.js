@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Parts, keep, random, texture } from './gfx.js';
+import { Parts, group, keep, panel, random, texture } from './gfx.js';
 import { outdoorTime, rainfall, reflectionLight, sunDirection } from './daylight.js';
 import { windscreen } from './carbody.js';
 import { wornMetal } from './surfaces.js';
@@ -56,55 +56,131 @@ function gauge(c, x, y, r, label, needle, glow) {
   c.beginPath(); c.arc(x, y, r * .1, 0, 7); c.fill();
 }
 
-function screen(c, x, y, w, h, kind) {
-  c.fillStyle = '#4a5459';
-  c.fillRect(x - 6, y - 6, w + 12, h + 12);
-  c.fillStyle = '#05080c';
-  c.fillRect(x, y, w, h);
-  c.fillStyle = '#0b2232';
-  c.fillRect(x + 4, y + 4, w - 8, h - 8);
+const mint = '#93f6e6', cyan = '#c9f5ff', amber = '#ffda84';
+
+function instrument(paint) {
+  const map = texture(576, 304, c => {
+    c.scale(2, 2);
+    c.fillStyle = '#46535e';
+    c.fillRect(0, 0, 288, 152);
+    c.fillStyle = '#040d18';
+    c.fillRect(5, 5, 278, 142);
+    const g = c.createLinearGradient(0, 5, 0, 145);
+    g.addColorStop(0, '#0a2132');
+    g.addColorStop(1, '#051626');
+    c.fillStyle = g;
+    c.fillRect(8, 8, 272, 136);
+    paint?.(c);
+  });
+  return new T.MeshBasicMaterial({ map });
+}
+
+function statusScreen(c) {
+  c.font = 'bold 15px Arial';
+  c.fillStyle = cyan;
+  c.fillText('TRAIN STATUS', 19, 29);
+  c.lineWidth = 3;
+  c.strokeStyle = c.fillStyle = mint;
+  for (const x of [18, 142]) {
+    c.strokeRect(x, 47, 118, 36);
+    for (let i = 0; i < 4; i++) c.fillRect(x + 11 + 27*i, 59, 13, 13);
+  }
+  c.fillRect(18, 107, 11, 11);
+  c.fillStyle = cyan;
+  c.font = 'bold 16px Arial';
+  c.fillText('HVAC  OK', 36, 119);
+}
+
+function speedScreen(c, { mph, speedText, limit, traction, overspeeding }) {
+  const tint = overspeeding ? '#ff7864' : cyan;
+  c.fillStyle = '#06192b';
+  c.fillRect(7, 7, 274, 138);
+  c.lineWidth = 1;
+  c.strokeStyle = '#509cac';
+  c.beginPath();
+  c.roundRect(10, 10, 268, 132, 6);
+  c.stroke();
+  c.fillStyle = '#155267';
+  c.fill(new Path2D('M10 10H172L155 28H10Z'));
+  c.fillStyle = '#56b2c4';
+  c.fill(new Path2D('M14 127h3v9h9v2H14Z M274 25h-3v-9h-9v-2h12Z'));
+  c.fillStyle = cyan;
   c.font = 'bold 15px Arial';
   c.textAlign = 'left';
-  if (kind === 'train') {
-    c.fillStyle = '#9fd8ff';
-    c.fillText('TRAIN STATUS', x + 12, y + 22);
-    for (let car = 0; car < 2; car++) {
-      c.strokeStyle = '#7de0c2';
-      c.lineWidth = 2;
-      c.strokeRect(x + 16 + car * (w - 32) / 2, y + 40, (w - 44) / 2, 32);
-      for (let d = 0; d < 4; d++) {
-        c.fillStyle = '#7de0c2';
-        c.fillRect(x + 24 + car * (w - 32) / 2 + d * (w - 60) / 8, y + 50, 12, 12);
-      }
-    }
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = ['#7de0c2', '#7de0c2', '#ffc35a', '#7de0c2'][i];
-      c.fillRect(x + 16, y + 92 + i * 20, 10, 10);
-      c.fillStyle = '#b8d3e2';
-      c.fillText(['HVAC  OK', 'BRAKES  REL', 'PANTO  UP 750V', 'DOORS  CLOSED'][i], x + 34, y + 102 + i * 20);
-    }
-  } else {
-    c.fillStyle = '#9fd8ff';
-    c.fillText('ATS  SPEED', x + 12, y + 22);
-    c.strokeStyle = '#2d5870';
-    c.lineWidth = 1;
-    for (let i = 0; i <= 6; i++) {
-      c.beginPath();
-      c.moveTo(x + 14, y + 38 + i * 22);
-      c.lineTo(x + w - 14, y + 38 + i * 22);
-      c.stroke();
-    }
-    c.strokeStyle = '#ffc35a';
-    c.lineWidth = 3;
+  c.fillText('SPEED STATUS', 20, 24);
+
+  // 0 to 60 mph sweeps three quarters of a turn around the readout.
+  const angle = speed => Math.PI * (.75 + speed / 40);
+  function arc(radius, width, color, value) {
     c.beginPath();
-    c.moveTo(x + 14, y + 66);
-    c.lineTo(x + w * .55, y + 66);
-    c.lineTo(x + w * .7, y + 110);
-    c.lineTo(x + w - 14, y + 110);
+    c.arc(91, 93, radius, angle(0), angle(value));
+    c.lineWidth = width;
+    c.strokeStyle = color;
     c.stroke();
-    c.fillStyle = '#7de0c2';
-    c.fillRect(x + 14, y + 150, w * .4, 8);
   }
+  function tick(speed, r, length, width, color) {
+    const a = angle(speed), x = Math.cos(a), y = Math.sin(a);
+    c.beginPath();
+    c.moveTo(91 + r*x, 93 + r*y);
+    c.lineTo(91 + (r + length)*x, 93 + (r + length)*y);
+    c.lineWidth = width;
+    c.strokeStyle = color;
+    c.stroke();
+  }
+  arc(57, 8, '#103f59', 60);
+  arc(53, 1, '#568eab', 60);
+  arc(62, 1.5, '#77d6fa', 60);
+  arc(57, 5, overspeeding ? tint : '#4ed8ed', mph);
+  for (let i = 0; i <= 60; i += 2.5) tick(i, 51, i % 5 ? -3 : -7, 1.5, '#99cce5');
+  tick(mph, 39, 17, 3.5, amber);
+  c.textAlign = 'center';
+  c.fillStyle = tint;
+  c.font = 'bold 56px Arial';
+  c.shadowColor = '#5fdcff77';
+  c.shadowBlur = 12;
+  c.fillText(speedText, 91, 105, 74);
+  c.shadowBlur = 0;
+  c.font = 'bold 16px Arial';
+  c.fillText('MPH', 91, 125);
+
+  c.fillStyle = '#103948';
+  c.beginPath();
+  c.roundRect(185, 35, 76, 66, 4);
+  c.fill();
+  c.strokeStyle = overspeeding ? tint : '#6bbcc5';
+  c.lineWidth = 1.3;
+  c.stroke();
+  c.fillRect(185, 109, 76, 22);
+  c.fillStyle = tint;
+  c.fillText('LIMIT', 223, 54);
+  c.font = 'bold 44px Arial';
+  c.fillText(String(limit), 223, 93);
+  c.fillStyle = traction === 'Brake' ? amber : mint;
+  c.font = 'bold 16px Arial';
+  c.fillText(traction.toUpperCase(), 223, 126, 68);
+}
+
+// Both displays sit on the same inclined console. Only the right-hand
+// texture needs uploading as the train moves.
+export function speedDashboard(cab) {
+  const mount = group(cab);
+  mount.position.set(0, 1.578, .702);
+  mount.rotation.x = -.937;
+  const bezel = new Parts(mount, wornMetal);
+  bezel.box(0, 0, -.056, .941, .251, .11, 0x101921);
+  bezel.finish();
+  panel(mount, instrument(statusScreen), -.237, 0, 0, .446, .24);
+  const lcd = instrument();
+  panel(mount, lcd, .237, 0, 0, .446, .24).name = 'Cab speed display';
+  const c = lcd.map.image.getContext('2d');
+  let previous;
+  return drive => {
+    const state = `${Math.round(drive.mph*10)}:${drive.speedText}:${drive.limit}:${drive.traction}:${drive.overspeeding}`;
+    if (previous === state) return;
+    previous = state;
+    speedScreen(c, drive);
+    lcd.map.needsUpdate = true;
+  };
 }
 
 // The operator's desk: dials, status screens and stencilled switch labels.
@@ -140,8 +216,6 @@ function deskArt(glowing) {
       ['HORN', 'BELL', 'SAND', 'WIPER', 'HEAD', 'DOORS L', 'DOORS R'].forEach((t, i) =>
         c.fillText(t, 520 + i * 84, 420));
     }
-    screen(c, 486, 40, 270, 200, 'train');
-    screen(c, 780, 40, 270, 200, 'speed');
     if (glowing) {
       c.globalCompositeOperation = 'source-over';
       ['#20ffbc', '#20ffbc', '#ffb636', '#ff3a2c', '#20ffbc', '#3ad0ff', '#3ad0ff'].forEach((col, i) => {
@@ -281,11 +355,7 @@ function lever(deck, x, z, travel, color) {
 }
 
 export function cabDetail(shell, lights) {
-  const desktop = new T.Mesh(new T.PlaneGeometry(2.46, .72), desk);
-  desktop.position.set(0, 1.4675, .9488);
-  desktop.rotation.x = -Math.PI / 2 + .23;
-  desktop.receiveShadow = true;
-  shell.add(desktop);
+  panel(shell, desk, 0, 1.4675, .9488, 2.46, .72, 0, -Math.PI / 2 + .23);
   const glass = new T.Mesh(windscreen(), film);
   glass.renderOrder = 5;
   shell.add(glass);
@@ -294,15 +364,14 @@ export function cabDetail(shell, lights) {
   // Combined power/brake controller on the left, deadman and horn on the right.
   lever(deck, -.68, .86, -.05, 0x14181b);
   lever(deck, -.86, .86, .06, 0xc2311f);
-  for (const [x, c] of [[.6, 0x2a3135], [.75, 0xd0d4d6], [.9, 0xd5322a]]) {
-    deck.cyl(x, 1.51, .9, .045, .03, 0x3d464b, -.27);
-    deck.cyl(x, 1.535, .9, x > .8 ? .04 : .028, x > .8 ? .05 : .03, c, -.27);
+  // Put the three switches in the clear strip above the AIR and BATT dials.
+  for (const [x, c] of [[.6, 0x2a3135], [.735, 0xd0d4d6], [.87, 0xd5322a]]) {
+    deck.cyl(x, 1.525, .726, .044, .026, 0x3d464b, .23);
+    deck.cyl(x, 1.548, .731, x > .8 ? .04 : .028, x > .8 ? .05 : .03, c, .23);
   }
-  for (let i = 0; i < 3; i++) lights.cyl(.6 + i * .15, 1.525, .76, .012, .015, [0x20ffbc, 0xffb636, 0x3ad0ff][i], -.27);
-  // Sun visor, handset and the worn frame around the windscreen.
+  for (let i = 0; i < 3; i++) lights.cyl(.6 + i * .135, 1.543, .645, .012, .015, [0x20ffbc, 0xffb636, 0x3ad0ff][i], .23);
+  // Sun visor and the worn frame around the windscreen.
   deck.box(0, 2.71, .47, 1.9, .015, .32, 0x1a2a32, .32);
-  deck.box(-1.02, 1.82, .78, .07, .19, .06, 0x111518);
-  deck.rod([-1.02, 1.72, .78], [-1, 1.62, .86], .006, 0x111518);
   deck.box(0, 1.555, .3, 2.48, .05, .05, 0x2d363b);
   deck.box(0, 2.78, .33, 2.4, .05, .05, 0x2d363b);
   deck.finish();
