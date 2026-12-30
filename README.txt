@@ -131,9 +131,18 @@ Quicksilver, Ultra Red and Marine Blue.
 
 On city streets and highways, look for the Subaru Crosstrek, Honda CR-V
 and Civic, Toyota RAV4 and Tacoma, Ford F-150 and Dodge Challenger.
+They share the road with these BMW and Mercedes-Benz models:
+
+  BMW: 2 and 4 Series Gran Coupes, 3, 5 and 7 Series sedans, X1 through
+  X7 and the electric iX.
+  Mercedes-Benz: CLA, C-Class, E-Class and S-Class, GLA, GLB, GLC, GLE,
+  GLS, G-Class, EQB, plus both sedan and SUV versions of the EQE and EQS.
+
 Each draws from its own set of paint colors and keeps its color and
-plate as it moves. These cars do not join the random intersection or
-rail-crossing traffic.
+plate as it moves. Look for finishes such as BMW Portimao Blue and
+Mercedes-Benz Patagonia Red alongside the whites, blacks, grays and
+silvers. These cars do not join the random intersection or rail-crossing
+traffic.
 
 UPS, FedEx, USPS and Amazon delivery trucks share the road with cars.
 Sound Transit double-deckers and articulated buses run in both Snohomish
@@ -461,6 +470,23 @@ https://commons.wikimedia.org/wiki/File:2024_Toyota_RAV4_Prime_XSE_Premium_in_Si
 https://commons.wikimedia.org/wiki/File:Toyota_Tacoma_TRD_Off_Road_(N400)_IMG_9727_(cropped).jpg
 https://commons.wikimedia.org/wiki/File:2021_Ford_F-150_SuperCrew,_front_4.28.21.jpg
 https://www.caranddriver.com/photos/g29856563/dodge-challenger-2020-anniversary-edition-gallery/
+
+The BMW and Mercedes-Benz bodies, wheels and lights use original artwork
+based on recent U.S. model galleries. Paints approximate factory options,
+not exact color matches or model sales percentages.
+https://www.bmwusa.com/all-bmws.html
+https://www.bmwusa.com/vehicles/3-series/3-series-sedan/bmw-3-series-sedan.html
+https://www.bmwusa.com/vehicles/x-series/x3/bmw-x3.html
+https://www.bmwusa.com/vehicles/x-series/x7/bmw-x7.html
+https://www.caranddriver.com/bmw/x4
+https://carbuzz.com/2026-bmw-ix-interior-exterior-photos-gallery/
+https://www.pacificbmw.com/2025-bmw-x3-colors/
+https://www.bmwofallentown.com/bmw-x5-colors.html
+https://www.mbusa.com/en/vehicles
+https://www.mbusa.com/en/vehicles/class/e-class/sedan
+https://www.mbusa.com/en/vehicles/build/c-class/sedan/c300w
+https://www.mbusa.com/en/vehicles/build/glc/suv/glc300w
+https://ir.axalta.com/news/press-releases/detail/673/axalta-releases-2025-global-automotive-color-popularity-report
 
 Road lettering and references
 Highway legends and route shield numbers use Roadgeek 2014 Series EM,

@@ -13,13 +13,13 @@ const { smoothstep } = T.MathUtils;
 const crosstrek = {
   length:4.48, width:1.8, roof:1.548, base:.222, axles:[-1.34,1.33], tire:.355,
   glass:[-1.098,-.325,1.303,1.903], post:.068, belt:[.861,.937,1.083,1.062],
-  sheet:0, plate:[188,109], rim:0,
+  sheet:0, plate:[188,109], rim:0, suv:true,
   colors:[0x487b9f,0x4e6052,0x9ca7af,0xf1f2ee,0x24292e,0x50555b,0xb52e33]
 };
 const crv = {
   length:4.695, width:1.866, roof:1.677, base:.205, axles:[-1.401,1.299], tire:.373,
   glass:[-1.121,-.388,1.591,2.039], post:.063, belt:[.953,1.023,1.146,1.13],
-  sheet:1, plate:[181,83], rim:1,
+  sheet:1, plate:[181,83], rim:1, suv:true,
   colors:[0x384754,0x8b949d,0xf5f4eb,0x171b22,0x9c1b26,0xbec3c7,0x1c4783]
 };
 const civic = {
@@ -31,7 +31,7 @@ const civic = {
 const rav4 = {
   length:4.6, width:1.855, roof:1.651, base:.213, axles:[-1.356,1.334], tire:.365,
   glass:[-1.062,-.342,1.402,1.963], post:.097, belt:[.957,1.027,1.138,1.122],
-  sheet:3, plate:[190,93], rim:2,
+  sheet:3, plate:[190,93], rim:2, suv:true,
   colors:[0xa2afa7,0x566f89,0xf3f3ef,0xa41e2b,0xb3b9bf,0x4e525b,0x1c252b]
 };
 const tacoma = {
@@ -53,29 +53,220 @@ const challenger = {
   colors:[0xf4b51a,0xeb5518,0x573373,0xc21525,0x15181e,0x52616e,0xecece5]
 };
 
+// Approximate US finishes under the same clear coat as the rest of the fleet.
+const alpine = 0xf3f4f5, mineral = 0xe2e4df, sapphire = 0x1a1e24, carbon = 0x192537;
+const brooklyn = 0x9ea5ad, skyscraper = 0x777d82, dravit = 0x535451, graphite = 0x42464e;
+const space = 0xc4c8cb, oxide = 0x938d84, storm = 0x687987, dune = 0xb4a997;
+const portimao = 0x1657a3, arctic = 0x527793, tanzanite = 0x182f58, phytonic = 0x2b527b;
+const vegas = 0xb4262c, aventurin = 0x7f222e, capeYork = 0x728780, manhattan = 0x5e634e;
+const sportPaint = [alpine,sapphire,mineral,brooklyn,skyscraper,dravit,portimao,arctic,tanzanite,vegas];
+const touringPaint = [alpine,sapphire,mineral,carbon,brooklyn,skyscraper,dravit,manhattan,tanzanite];
+const polar = 0xf5f5f1, moonlight = 0xe3e5e9, black = 0x101316, obsidian = 0x232730;
+const cirrus = 0xbfc4ca, selenite = 0x686c70, verde = 0x9daaa2, alpineGrey = 0x979da4;
+const starling = 0x245c95, twilight = 0x243d5b, nautical = 0x193451, patagonia = 0xaa192a;
+const emerald = 0x163f38, sonoran = 0x77645a;
+const compactPaint = [polar,black,0x222429,0x62666b,cirrus,starling,patagonia];
+const starPaint = [polar,black,moonlight,obsidian,graphite,cirrus,selenite,twilight,patagonia];
+const eqPaint = [polar,black,moonlight,obsidian,graphite,cirrus,selenite,nautical,patagonia];
+
+const bmw = { premium:true, kink:.146, rim:4, plate:[164,96] };
+const bmwSUV = { ...bmw, suv:true, rim:5 };
+const benz = { premium:true, kink:.049, rim:6, plate:[165,96] };
+const benzSUV = { ...benz, suv:true, rim:7 };
+
 export const roadCars = {
   'Subaru Crosstrek':crosstrek, 'Honda CR-V':crv, 'Honda Civic':civic, 'Toyota RAV4':rav4,
-  'Toyota Tacoma':tacoma, 'Ford F-150':f150, 'Dodge Challenger':challenger
+  'Toyota Tacoma':tacoma, 'Ford F-150':f150, 'Dodge Challenger':challenger,
+  'BMW 2 Series Gran Coupe': {
+    ...bmw, sheet:8, fastback:true,
+    length:4.546, width:1.8, roof:1.445, base:.145, axles:[-1.361,1.309], tire:.327,
+    glass:[-1.062,-.239,.94,1.759], post:.096, belt:[.782,.896,1.035,1.011],
+    colors:[alpine,sapphire,brooklyn,skyscraper,storm,portimao,tanzanite,vegas,0x553e67]
+  },
+  'BMW 3 Series': {
+    ...bmw, sheet:9,
+    length:4.72, width:1.827, roof:1.442, base:.141, axles:[-1.548,1.303], tire:.332,
+    glass:[-.985,-.224,1.056,1.715], post:.142, belt:[.761,.88,.994,.967],
+    colors:[...sportPaint,black]
+  },
+  'BMW 4 Series Gran Coupe': {
+    ...bmw, sheet:10, fastback:true, plate:[138,99],
+    length:4.783, width:1.852, roof:1.442, base:.14, axles:[-1.56,1.296], tire:.339,
+    glass:[-1.011,-.18,.884,1.94], post:.178, belt:[.753,.896,1.039,1.025],
+    colors:sportPaint
+  },
+  'BMW 5 Series': {
+    ...bmw, sheet:11,
+    length:5.06, width:1.9, roof:1.515, base:.151, axles:[-1.651,1.344], tire:.355,
+    glass:[-1.081,-.25,1.113,1.949], post:.13, belt:[.841,.945,1.074,1.053],
+    colors:[alpine,sapphire,mineral,carbon,brooklyn,graphite,oxide,phytonic,tanzanite,vegas,capeYork]
+  },
+  'BMW 7 Series': {
+    ...bmw, sheet:12, rim:5, plate:[170,88],
+    length:5.391, width:1.95, roof:1.544, base:.147, axles:[-1.737,1.478], tire:.371,
+    glass:[-1.151,-.343,1.361,2.045], post:.127, belt:[.908,.989,1.101,1.072],
+    colors:[alpine,sapphire,mineral,carbon,brooklyn,graphite,dravit,oxide,space,tanzanite,aventurin]
+  },
+  'BMW X1': {
+    ...bmwSUV, sheet:13,
+    length:4.5, width:1.845, roof:1.642, base:.205, axles:[-1.362,1.33], tire:.358,
+    glass:[-1.108,-.386,1.465,1.967], post:.038, belt:[.923,1.012,1.119,1.085],
+    colors:[alpine,sapphire,mineral,black,space,storm,portimao,phytonic,capeYork,0x205648,0xc16632]
+  },
+  'BMW X2': {
+    ...bmwSUV, sheet:14, fastback:true, rim:4, plate:[160,157],
+    length:4.554, width:1.845, roof:1.59, base:.191, axles:[-1.381,1.311], tire:.36,
+    glass:[-1.086,-.316,.934,1.957], post:.082, belt:[.92,1.012,1.164,1.139],
+    colors:[alpine,sapphire,mineral,black,brooklyn,skyscraper,storm,portimao,vegas,capeYork,0xc16632]
+  },
+  'BMW X3': {
+    ...bmwSUV, sheet:15, plate:[171,151],
+    length:4.755, width:1.92, roof:1.66, base:.216, axles:[-1.501,1.364], tire:.371,
+    glass:[-1.072,-.343,1.514,2.048], post:.084, belt:[.946,1.016,1.149,1.118],
+    colors:[alpine,sapphire,mineral,graphite,brooklyn,skyscraper,dune,arctic,tanzanite,vegas]
+  },
+  'BMW X4': {
+    ...bmwSUV, sheet:16, fastback:true, rim:4, plate:[162,143],
+    length:4.765, width:1.918, roof:1.621, base:.192, axles:[-1.513,1.351], tire:.369,
+    glass:[-1.039,-.302,.978,2.007], post:.106, belt:[.911,.993,1.135,1.102],
+    colors:[alpine,sapphire,mineral,carbon,brooklyn,skyscraper,phytonic,tanzanite,0xb92727]
+  },
+  'BMW X5': {
+    ...bmwSUV, sheet:17,
+    length:4.935, width:2.004, roof:1.765, base:.214, axles:[-1.588,1.387], tire:.391,
+    glass:[-1.124,-.372,1.588,2.169], post:.08, belt:[1.024,1.078,1.194,1.155],
+    colors:[...touringPaint,0x52717c,0x185697,0xbb282a]
+  },
+  'BMW X6': {
+    ...bmwSUV, sheet:18, fastback:true, rim:4, plate:[171,136],
+    length:4.96, width:2.004, roof:1.7, base:.216, axles:[-1.597,1.378], tire:.392,
+    glass:[-1.082,-.292,1.039,2.119], post:.14, belt:[1.015,1.086,1.223,1.19],
+    colors:[...touringPaint,0x185697,0xbb282a,0x17634a]
+  },
+  'BMW X7': {
+    ...bmwSUV, sheet:19, plate:[178,95],
+    length:5.181, width:2, roof:1.835, base:.221, axles:[-1.659,1.446], tire:.401,
+    glass:[-1.193,-.454,1.919,2.302], post:.032, belt:[1.072,1.139,1.213,1.192],
+    colors:[...touringPaint,0x52717c,0x185697,aventurin,0x967769]
+  },
+  'BMW iX': {
+    ...bmwSUV, sheet:20, floatingRoof:true, plate:[149,112],
+    length:4.966, width:1.97, roof:1.72, base:.203, axles:[-1.573,1.427], tire:.388,
+    glass:[-1.225,-.41,1.488,2.179], post:.037, belt:[.931,1.056,1.213,1.159],
+    colors:[alpine,sapphire,mineral,carbon,graphite,storm,space,dune,arctic,tanzanite,aventurin]
+  },
+  'Mercedes-Benz CLA': {
+    ...benz, sheet:21, fastback:true, rim:8, plate:[165,114],
+    length:4.723, width:1.855, roof:1.468, base:.14, axles:[-1.452,1.338], tire:.343,
+    glass:[-1.169,-.27,.918,1.895], post:.097, belt:[.745,.883,1.033,.998],
+    colors:[polar,black,0x222429,alpineGrey,cirrus,0x6698b6,0xa9b99f,patagonia]
+  },
+  'Mercedes-Benz C-Class': {
+    ...benz, sheet:22,
+    length:4.751, width:1.82, roof:1.437, base:.136, axles:[-1.541,1.324], tire:.334,
+    glass:[-1.001,-.226,1.047,1.752], post:.125, belt:[.755,.866,.985,.942],
+    colors:[...starPaint,starling,alpineGrey]
+  },
+  'Mercedes-Benz E-Class': {
+    ...benz, sheet:23,
+    length:4.949, width:1.88, roof:1.468, base:.145, axles:[-1.62,1.341], tire:.349,
+    glass:[-1.048,-.266,1.122,1.861], post:.124, belt:[.804,.899,1.018,.989],
+    colors:[polar,black,moonlight,obsidian,graphite,cirrus,verde,nautical,sonoran,patagonia]
+  },
+  'Mercedes-Benz S-Class': {
+    ...benz, sheet:24, plate:[176,92],
+    length:5.289, width:1.921, roof:1.503, base:.14, axles:[-1.714,1.502], tire:.36,
+    glass:[-1.14,-.326,1.328,2.038], post:.127, belt:[.822,.923,1.043,.994],
+    colors:[black,moonlight,obsidian,graphite,cirrus,verde,nautical,emerald,sonoran,patagonia,0xb3a28c]
+  },
+  'Mercedes-Benz EQE Sedan': {
+    ...benz, sheet:25, fastback:true, rim:8, plate:[158,158],
+    length:4.946, width:1.961, roof:1.51, base:.145, axles:[-1.599,1.521], tire:.354,
+    glass:[-1.346,-.32,.934,2.019], post:.084, belt:[.774,.904,1.091,1.013],
+    colors:[...eqPaint,emerald,alpineGrey]
+  },
+  'Mercedes-Benz EQS Sedan': {
+    ...benz, sheet:26, fastback:true, rim:8, plate:[163,152],
+    length:5.216, width:1.926, roof:1.512, base:.14, axles:[-1.694,1.516], tire:.36,
+    glass:[-1.408,-.38,1.031,2.236], post:.074, belt:[.752,.901,1.078,1.013],
+    colors:[...eqPaint,emerald,sonoran]
+  },
+  'Mercedes-Benz GLA': {
+    ...benzSUV, sheet:27,
+    length:4.409, width:1.834, roof:1.611, base:.174, axles:[-1.298,1.431], tire:.355,
+    glass:[-1.131,-.382,1.353,1.905], post:.001, belt:[.882,.961,1.103,1.07],
+    colors:compactPaint
+  },
+  'Mercedes-Benz GLB': {
+    ...benzSUV, sheet:28,
+    length:4.634, width:1.834, roof:1.685, base:.19, axles:[-1.407,1.422], tire:.361,
+    glass:[-1.158,-.51,1.758,2.029], post:-.026, belt:[.941,.992,1.064,1.057],
+    colors:compactPaint
+  },
+  'Mercedes-Benz GLC': {
+    ...benzSUV, sheet:29,
+    length:4.716, width:1.89, roof:1.648, base:.187, axles:[-1.497,1.391], tire:.371,
+    glass:[-1.064,-.315,1.421,2.055], post:.072, belt:[.926,.99,1.132,1.084],
+    colors:[polar,black,moonlight,obsidian,graphite,cirrus,verde,starling,alpineGrey,patagonia]
+  },
+  'Mercedes-Benz GLE': {
+    ...benzSUV, sheet:30, plate:[173,98],
+    length:4.924, width:1.947, roof:1.797, base:.208, axles:[-1.581,1.414], tire:.392,
+    glass:[-1.13,-.422,1.619,2.172], post:.042, belt:[1.041,1.1,1.202,1.159],
+    colors:[...starPaint,emerald,0x244850]
+  },
+  'Mercedes-Benz GLS': {
+    ...benzSUV, sheet:31, rim:6, plate:[179,93],
+    length:5.207, width:1.956, roof:1.823, base:.214, axles:[-1.691,1.444], tire:.399,
+    glass:[-1.186,-.45,1.943,2.308], post:.038, belt:[1.073,1.124,1.185,1.163],
+    colors:[...starPaint,emerald,alpineGrey]
+  },
+  'Mercedes-Benz G-Class': {
+    ...benzSUV, sheet:32, boxy:true, plate:[181,196],
+    length:4.595, width:1.93, roof:1.969, base:.248, axles:[-1.476,1.414], tire:.398,
+    glass:[-.996,-.771,2.042,2.115], post:.078, belt:[1.151,1.187,1.201,1.197],
+    colors:[polar,black,obsidian,graphite,selenite,twilight,emerald,0xbfc0bc,0x862335,0x28619b,0xac9e8e]
+  },
+  'Mercedes-Benz EQB': {
+    ...benzSUV, sheet:33, rim:8, plate:[169,158],
+    length:4.684, width:1.834, roof:1.667, base:.165, axles:[-1.414,1.415], tire:.358,
+    glass:[-1.18,-.52,1.723,2.051], post:-.032, belt:[.9,.992,1.077,1.059],
+    colors:compactPaint
+  },
+  'Mercedes-Benz EQE SUV': {
+    ...benzSUV, sheet:34, rim:8, plate:[169,152],
+    length:4.863, width:1.94, roof:1.685, base:.18, axles:[-1.559,1.471], tire:.383,
+    glass:[-1.33,-.448,1.421,2.125], post:.043, belt:[.907,1.009,1.156,1.099],
+    colors:[...eqPaint,emerald,alpineGrey]
+  },
+  'Mercedes-Benz EQS SUV': {
+    ...benzSUV, sheet:35, rim:8, plate:[174,151],
+    length:5.125, width:1.959, roof:1.718, base:.18, axles:[-1.682,1.528], tire:.391,
+    glass:[-1.388,-.486,1.733,2.258], post:.039, belt:[.934,1.016,1.145,1.102],
+    colors:[...eqPaint,emerald,sonoran]
+  }
 };
 
 // Use the same cross-section for the pillars, roof, door glass and the
 // inner edge of each deck. Rounded headers keep the highlights continuous.
 function cabin({ part,box,shell,body },car,near,belt,half,cols) {
-  const { glass:[foot,brow,header,back],post,roof } = car;
+  const { glass:[foot,brow,header,back],post,roof,boxy,fastback,floatingRoof } = car;
   const pickup = car===tacoma || car===f150, coupe = car===challenger;
-  const hatch = !pickup && !coupe && car!==civic;
+  const hatch = car.suv && !fastback;
   const { tube } = vehicleTrim(part);
   const rows = near ? 10 : 3;
-  const rail = pickup ? .125 : hatch ? .161 : .207;
-  const crown = pickup ? .043 : .06, slope = car===civic ? .081 : pickup ? .016 : .04;
-  const front = t => mix(foot,brow,t)-.117*(t-t**7);
-  const rear = t => mix(back,header,t)+(pickup ? .071 : .128)*(t-t**7);
-  const roofColor = car===rav4 ? rubber : body;
+  const rail = boxy ? .061 : pickup ? .125 : hatch ? .161 : .207;
+  const crown = boxy ? .018 : pickup ? .043 : .06;
+  const slope = fastback || car===civic ? .081 : pickup || boxy ? .016 : .04;
+  const front = t => mix(foot,brow,t)-(boxy ? .024 : .117)*(t-t**7);
+  const rear = t => mix(back,header,t)+(boxy ? .008 : pickup ? .071 : .128)*(t-t**7);
+  const roofColor = car===rav4 || floatingRoof ? rubber : body;
+  const brightTrim = car===crv || car===civic || car.premium && !boxy && !floatingRoof;
   const point = (x,t,s) => {
     const z = mix(front(t),rear(t),s), round = 1-x*x;
     const width = half-rail*(.67*t+.33*t**7);
     const y = mix(belt(z)+.021*round,roof-crown*x*x-slope*(2*s-1)**2,t);
-    return [x*width,y,z+round*mix(-.157,pickup ? .038 : .113,s)*(1-.51*t)];
+    return [x*width,y,z+round*mix(boxy ? -.04 : -.157,pickup || boxy ? .038 : .113,s)*(1-.51*t)];
   };
   const side = (k,z,t,d) => {
     const p = point(k,t,(z-front(t))/(rear(t)-front(t)));
@@ -83,6 +274,13 @@ function cabin({ part,box,shell,body },car,near,belt,half,cols) {
     return p;
   };
   part(patch(cols,near ? 8 : 2,(u,v)=>point(2*u-1,1,1-v)),roofColor,.115);
+  if (car.premium && !boxy) {
+    part(patch(near ? 16 : 8,near ? 6 : 2,(u,v) => {
+      const p = point(.811*(2*u-1),1,.92-.88*v);
+      p[1] += near ? .006 : .015;
+      return p;
+    }),0x17202b,.211);
+  }
   for (const k of [-1,1]) {
     const s = k<0 ? 0 : 1;
     part(patch(cols,rows,(u,v)=>point(k*(2*u-1),v,s)),roofColor,.105);
@@ -98,7 +296,7 @@ function cabin({ part,box,shell,body },car,near,belt,half,cols) {
     part(carArtwork(pane,k<0 ? windshield : backlight),k>0 && hatch ? 0x99a2aa : white,.206);
     if (near && k<0) for (const x of [-1,1])
       tube(screen(.8*x,.113,.033),screen(.044*x,.139,.034),.012,rubber);
-    if (near && k>0 && hatch) tube(screen(.04,.137,.034),screen(.671,.187,.034),.014,rubber);
+    if (near && k>0 && hatch && !boxy) tube(screen(.04,.137,.034),screen(.671,.187,.034),.014,rubber);
     if (k>0 && (pickup || hatch)) {
       const [x,y,z] = screen(0,.959,.022);
       box(x,y,z,.284,.034,.028,red,-.41);
@@ -112,7 +310,7 @@ function cabin({ part,box,shell,body },car,near,belt,half,cols) {
       const a = front(t)+.088+radius;
       const b = rear(t)-(coupe ? .247 : hatch ? .191 : .108)-radius;
       const z = post+.046*t, quarter = mix(z,b,car===civic ? .745 : .657);
-      const kick = car===rav4 ? .34*(1-v)**2 : hatch ? .16*(1-v)**4 : 0;
+      const kick = car===rav4 ? .34*(1-v)**2 : (car.kink ?? (hatch ? .16 : 0))*(1-v)**4;
       return [a,z-.048,z+.048,quarter-.023,quarter+.023,b-kick][edge];
     };
     const panes = [[0,1,frontWindow],[1,2]];
@@ -129,7 +327,7 @@ function cabin({ part,box,shell,body },car,near,belt,half,cols) {
     }
     if (near) {
       for (const v of [0,1]) {
-        const color = car===crv || car===civic || car===rav4 && v ? silver : rubber;
+        const color = brightTrim || car===rav4 && v ? silver : rubber;
         part(patch(20,1,(u,f) => {
           const z = mix(border(v,0),border(v,5),across(u));
           const step = !v && car===f150 ? .107*(1-smoothstep(z,foot+.35,foot+.59)) : 0;
@@ -147,14 +345,14 @@ function cabin({ part,box,shell,body },car,near,belt,half,cols) {
         }),shade,-.36);
       }
     }
-    if (hatch) {
+    if (hatch && !boxy && !floatingRoof) {
       const a = point(k*.88,1,.117), b = point(k*.88,1,.896);
       const lift = car===crosstrek ? .066 : .035;
       for (const p of [a,b]) {
         p[1] += lift;
         box(p[0],p[1]-lift/2,p[2],.075,lift+.031,.156,car===crosstrek ? copper : rubber,.089);
       }
-      tube(a,b,.026,trim);
+      tube(a,b,.026,car.premium ? silver : trim);
     }
     const size = pickup ? 1.23 : 1, z = foot+.214, y = belt(z)+(pickup ? .106 : .068);
     const x = k*(car.width/2+.061*size);
@@ -167,13 +365,23 @@ function cabin({ part,box,shell,body },car,near,belt,half,cols) {
       box(x,y-.011,z-.086*size,.135,.012,.008,silver,-.13);
     }
   }
-  if (hatch) {
+  if (hatch && !boxy) {
     const z = header+.046;
     part(shell([[roof-.108,.674,z-.152,z+.093,.064],[roof-.053,.694,z-.146,z+.133,.061],
       [roof-.039,.608,z-.114,z+.109,.065]],near ? 4 : 1),roofColor,.109);
     box(0,roof-.092,z+.113,.286,.022,.023,red,-.38);
   }
   return (x,k) => point(x,0,k<0 ? 0 : 1);
+}
+
+function spareWheel({ part,body },length,near) {
+  const z = length/2+.095, segments = near ? 36 : 12;
+  const band = new T.CylinderGeometry(.391,.391,.237,segments).rotateX(PI/2);
+  part(band.translate(0,1.186,z),silver,.153);
+  for (const [r,d,color] of [[.383,.12,rubber],[.354,.124,body]])
+    part(new T.CircleGeometry(r,segments).translate(0,1.186,z+d),color,.092);
+  const hub = new T.CircleGeometry(.112,segments).translate(0,1.186,z+.13);
+  part(carArtwork(hub,[641,2945,126,126]),white,.125);
 }
 
 function truckBed({ part,box,shell },car,near,half,join) {
@@ -197,11 +405,10 @@ function truckBed({ part,box,shell },car,near,half,join) {
 
 export function roadCar(model,name,{ near }) {
   const { part,box,shell,body,registration } = model, car = roadCars[name];
-  const { length,width,base,axles,tire,glass:[front,,,back],belt:heights } = car;
+  const { length,width,base,axles,tire,glass:[front,,,back],belt:heights,suv,boxy } = car;
   const pickup = car===tacoma || car===f150, sport = car===challenger;
-  const suv = car===crosstrek || car===crv || car===rav4;
-  const clad = suv || car===tacoma, square = car===rav4 || car===tacoma;
-  const corner = sport ? .184 : pickup ? .239 : .299, join = length/2-corner;
+  const clad = suv && !boxy || car===tacoma, square = boxy || car===rav4 || car===tacoma;
+  const corner = boxy ? .137 : sport ? .184 : pickup || car.premium ? .239 : .299, join = length/2-corner;
   const w = width/2, half = w-.052, cols = near ? 24 : 12;
   const belt = z => z<front ? mix(heights[0],heights[1],(z+join)/(front+join)) :
     z>back ? mix(heights[2],heights[3],(z-back)/(join-back)) :
@@ -214,7 +421,7 @@ export function roadCar(model,name,{ near }) {
   };
   const side = (k,z,y,d=0) => [k*(radius(z,(y-base)/(belt(z)-base))+d),y,z];
   const arch = tire+(pickup ? .112 : suv ? .066 : .038);
-  const flare = car===tacoma || car===crosstrek ? .099 : car===rav4 ? .079 : car===crv ? .044 : .027;
+  const flare = boxy || car===tacoma || car===crosstrek ? .099 : car===rav4 ? .079 : suv ? .044 : .027;
   const steps = near ? 16 : 6, power = square ? .535 : car===crosstrek ? .791 : 1;
   const well = (z,i,out=0) => {
     const angle = PI*(i-1)/steps, r = arch+out;
@@ -229,10 +436,12 @@ export function roadCar(model,name,{ near }) {
   }
   edge.push([join,base]);
   const shoulder = [-join,axles[0],front,car.post,axles[1],back,join];
-  if (near) for (const z of axles) shoulder.push(z-.34,z+.34,z-.595,z+.595);
+  if (near) for (const z of axles)
+    for (const p of [z-.34,z+.34,z-.595,z+.595]) if (Math.abs(p)<join) shoulder.push(p);
   shoulder.sort((a,b)=>a-b);
   const levels = near ? [1,.944,.877,.823,.73,.45,.32,.19,.084,0] : [1,.823,.31,0];
-  const rim = [1026+256*car.rim,1794,252,252];
+  const rim = car.rim<4 ? [1026+256*car.rim,1794,252,252] : [1+128*(car.rim-4),2945,126,126];
+  const lipRadius = [.592,.683,.657,.578,.664,.637,.654,.643,.667][car.rim];
   box(0,base+.154,0,2*w-.49,.308,length-.344,rubber);
   for (const k of [-1,1]) {
     const along = u => k<0 ? u : 1-u;
@@ -241,7 +450,7 @@ export function roadCar(model,name,{ near }) {
       edge.map(([z,low])=>side(k,z,mix(base,belt(z),t)+(low-base)*(1-t/.823))));
     part(flank(k,panels),body,.109);
     for (const z of axles) {
-      wheel(part,k,z,w-.014,tire,rim,{ near },[.592,.683,.657,.578][car.rim]);
+      wheel(part,k,z,w-.014,tire,rim,{ near },lipRadius);
       const lip = (i,out) => well(z,k<0 ? i : steps+2-i,out);
       part(patch(steps+2,1,(u,v,i) => {
         const [p,y] = lip(i,0);
@@ -264,6 +473,13 @@ export function roadCar(model,name,{ near }) {
       return side(k,z,base+h*v,.012);
     }),color,.051);
     rocker(start,end,suv ? .094 : .053,clad || sport ? trim : body);
+    if (boxy) {
+      part(patch(near ? 16 : 6,1,(u,v) => {
+        const z = mix(-join,join,along(u));
+        return side(k,z,belt(z)-.193+.059*v,.023);
+      }),rubber,.048);
+      box(k*w,base-.026,(start+end)/2,.187,.054,end-start-.12,silver,.094);
+    }
     if (car===crosstrek) {
       // The Wilderness door cladding rises between the two wheel arches.
       part(patch(near ? 16 : 6,near ? 4 : 1,(u,v) => {
@@ -309,10 +525,11 @@ export function roadCar(model,name,{ near }) {
 
   const sill = cabin(model,car,near,belt,half,cols);
   if (pickup) truckBed(model,car,near,half,join);
+  if (boxy) spareWheel(model,length,near);
   for (const k of [-1,1]) {
     const nose = k<0, end = nose ? 0 : 1, bed = pickup && !nose;
     // Wrap the fascia and its artwork over identical facets at both LODs.
-    const bend = sport ? .833 : pickup ? .708 : .625;
+    const bend = boxy ? .875 : sport ? .833 : pickup ? .708 : .625;
     const face = (f,v,d=0) => {
       const turn = Math.max(0,(Math.abs(f)-bend)/(1-bend))*PI/2;
       const x = turn ? Math.sign(f)*(bend+(1-bend)*Math.sin(turn)) : f;
@@ -323,7 +540,10 @@ export function roadCar(model,name,{ near }) {
     };
     const skin = d => patch(cols,levels.length-1,(u,v,i,j)=>face(k*(2*u-1),levels[j],d));
     part(skin(0),body,.084);
-    const tile = [(car.sheet%2*2+end)*512+2,1026+Math.floor(car.sheet/2)*256,508,252];
+    // Sheets 0-6 and the original wheels fill the middle band. The last
+    // band packs four front/rear pairs per row at half scale.
+    const tile = car.sheet<8 ? [(car.sheet%2*2+end)*512+2,1026+Math.floor(car.sheet/2)*256,508,252] :
+      [(car.sheet%4*2+end)*256+1,2049+Math.floor((car.sheet-8)/4)*128,254,126];
     const decals = skin(near ? .007 : .016), uv = decals.attributes.uv;
     for (let i=0; i<uv.count; i++) uv.setY(i,levels[Math.floor(i/(cols+1))]);
     part(carArtwork(decals,tile),white,nose ? -.24 : -.32);
@@ -336,6 +556,11 @@ export function roadCar(model,name,{ near }) {
       return [mix(a[0],b[0],v),mix(a[1],b[1],v)+height,mix(a[2],b[2],v)];
     };
     part(patch(cols,near ? 8 : 2,(u,v)=>lid(-k*(2*u-1),v)),body,.118);
+    if (boxy && nose) for (const side of [-1,1]) {
+      const [x,y,z] = lid(side*.874,.767);
+      box(x,y+.018,z,.108,.036,.173,rubber);
+      box(x,y+.053,z,.094,.044,.158,copper,-.15);
+    }
     if (car===crv && !nose) for (const side of [-1,1]) {
       part(patch(2,4,(u,v) => {
         const p = lid(side*(.848+.069*v)-.081*(u-.5),v);

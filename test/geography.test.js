@@ -387,21 +387,29 @@ test('cars keep their paint and registration when changing batch slots and detai
   dispose(root);
 });
 
+const sedans = ['BMW 2 Series Gran Coupe','BMW 3 Series',
+  'BMW 4 Series Gran Coupe','BMW 5 Series','BMW 7 Series','Mercedes-Benz CLA','Mercedes-Benz C-Class',
+  'Mercedes-Benz E-Class','Mercedes-Benz S-Class','Mercedes-Benz EQE Sedan','Mercedes-Benz EQS Sedan'];
 const throughCars = ['Subaru Crosstrek','Honda CR-V','Honda Civic','Toyota RAV4','Toyota Tacoma',
-  'Ford F-150','Dodge Challenger'];
+  'Ford F-150','Dodge Challenger',...sedans,
+  'BMW X1','BMW X2','BMW X3','BMW X4','BMW X5','BMW X6','BMW X7','BMW iX',
+  'Mercedes-Benz GLA','Mercedes-Benz GLB','Mercedes-Benz GLC','Mercedes-Benz GLE','Mercedes-Benz GLS',
+  'Mercedes-Benz G-Class','Mercedes-Benz EQB','Mercedes-Benz EQE SUV','Mercedes-Benz EQS SUV'];
+const samples = 128;
 
 test('new cars stay in through traffic, with stable paint and plates when slots reorder', t => {
-  const root = new Group(), traffic = new Parts(root, undefined, true, 128), { move,intersection } = trafficFleet();
+  const root = new Group(), traffic = new Parts(root, undefined, true, samples), { move,intersection } = trafficFleet();
   const roads = ['street','regional','intersection','freeway'];
+  const count = samples*roads.length;
   const matrix = new Matrix4();
   let roll;
   t.mock.method(Math, 'random', () => roll);
   function render(reverse) {
     traffic.begin();
-    for (let i=0; i<128; i++) {
-      const key = reverse ? 127-i : i;
-      roll = reverse ? .99 : (i%32+.5)/32;
-      const road = roads[Math.floor(key/32)], at = [key,0,reverse ? -80 : 0];
+    for (let i=0; i<count; i++) {
+      const key = reverse ? count-1-i : i;
+      roll = reverse ? .99 : (i%samples+.5)/samples;
+      const road = roads[Math.floor(key/samples)], at = [key,0,reverse ? -80 : 0];
       if (road==='intersection') intersection(traffic,at,0,key,0,true);
       else move(traffic,at,0,key,false,0,key,road,new Vector3(key,0,0));
     }
@@ -419,7 +427,8 @@ test('new cars stay in through traffic, with stable paint and plates when slots 
     return fleet;
   }
   const fleet = render(false);
-  const names = i => new Set([...fleet].filter(([key]) => Math.floor(key/32)===i).map(([, [name]])=>name));
+  assert.equal(fleet.size,count);
+  const names = i => new Set([...fleet].filter(([key]) => Math.floor(key/samples)===i).map(([, [name]])=>name));
   const shared = ['UPS','FedEx','USPS','Amazon','Tesla Model 3','Tesla Model Y'];
   const regional = [...shared,'Sound Transit double-decker'];
   assert.deepEqual(names(0),new Set([...shared,...throughCars]));
@@ -431,14 +440,14 @@ test('new cars stay in through traffic, with stable paint and plates when slots 
 });
 
 test('through cars vary in color and retain their silhouettes and wheel contacts at distance', t => {
-  const root = new Group(), b = new Parts(root,undefined,true,128), { move } = trafficFleet();
+  const root = new Group(), b = new Parts(root,undefined,true,512), { move } = trafficFleet();
   let roll;
   t.mock.method(Math,'random',()=>roll);
   const near = new Map();
   for (const z of [10,100]) {
     b.begin();
-    for (let id=0; id<512; id++) {
-      roll = (id%32+.5)/32;
+    for (let id=0; id<16*samples; id++) {
+      roll = (id%samples+.5)/samples;
       move(b,[0,0,0],0,id,false,0,id,'street',new Vector3(0,0,z));
     }
     b.finish();
@@ -462,6 +471,14 @@ test('through cars vary in color and retain their silhouettes and wheel contacts
         assert.ok(height>1.8 && top(.84,1.6)>top(0,1.6)+.35,`${name} needs an open bed behind its cab`);
       } else if (name==='Honda Civic' || name==='Dodge Challenger') {
         assert.ok(height<1.5 && top(0,2)<height-.3,`${name} needs a distinct trunk`);
+      } else if (sedans.includes(name)) {
+        geometry.computeBoundingBox();
+        const trunk = top(0,geometry.boundingBox.max.z-.21);
+        assert.ok(height<1.58 && trunk<height-.3,`${name} needs a distinct trunk`);
+      } else if (name==='Mercedes-Benz G-Class') {
+        const rear = y => new Raycaster(new Vector3(0,y,3),new Vector3(0,0,-1)).intersectObject(mesh)[0];
+        assert.ok(height>1.9 && top(0,1.95)>1.9,'G-Class needs an upright tailgate');
+        assert.ok(rear(1.18).point.z>rear(.47).point.z+.15 && rear(.47).uv.x>=2,'Spare must clear the plate');
       } else assert.ok(height>1.5 && top(0,1.35)>1.3,`${name} needs a full-height hatch`);
       if (z===10) near.set(name,{height,triangles:geometry.index.count});
       else {

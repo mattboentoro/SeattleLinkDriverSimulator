@@ -227,7 +227,9 @@ const teslas = ['Tesla Model 3','Tesla Model Y'].map(kind => ({
   near:vehicleModel(kind,{near:true}), traffic:vehicleModel(kind),
   parked:vehicleModel(kind,{parked:true}), distant:vehicleModel(kind,{parked:true,distant:true})
 }));
-const throughCars = Object.entries(roadCars).map(([kind,car]) => ({
+// Weight common cars more heavily than individual luxury models, without
+// duplicating their meshes or changing how often service vehicles appear.
+const throughCars = Object.entries(roadCars).flatMap(([kind,car]) => Array(car.premium ? 1 : 8).fill({
   near:vehicleModel(kind,{build:roadCar,near:true}), traffic:vehicleModel(kind,{build:roadCar}),
   colors:palette(car.colors)
 }));
@@ -274,14 +276,16 @@ const kingCrossings = [...northernCrossings,metro];
 export function trafficFleet() {
   const slots = new Map(), crossings = new Map();
   function move(parts, position, heading, id, large, grade = 0, key = id, road = 'street', eye) {
-    if (!slots.has(key)) slots.set(key,Math.floor(Math.random()*32));
-    // Keep the original service odds at the low end of the draw. Each
-    // through-only car gets three slots, leaving the rest for the Teslas.
-    const draw = slots.get(key), model = roadFleet[road][draw];
-    const car = throughCars[Math.floor((31-draw)/3)];
+    if (!slots.has(key)) slots.set(key,Math.random()*32);
+    // The upper 21 of 32 slots belong to through cars. Keep the fractional
+    // draw so the entire pool remains reachable as new models are added.
+    const draw = slots.get(key), model = roadFleet[road][Math.floor(draw)];
     if (model) serviceVehicle(parts,model,...position,heading,grade,key);
-    else if (car) streetVehicle(parts,position,heading,car,grade,1,key,eye);
-    else vehicle(parts,position,heading,id,large,grade,1,key,eye);
+    else if (draw<11) vehicle(parts,position,heading,id,large,grade,1,key,eye);
+    else {
+      const car = throughCars[Math.floor((draw-11)*throughCars.length/21)];
+      streetVehicle(parts,position,heading,car,grade,1,key,eye);
+    }
   }
   // A new arrival gets a fresh draw, not a new model on every frame.
   // Keep just the last pass for each lane, and skip its previous vehicle.

@@ -3,8 +3,7 @@ import { PI, roundedOutline } from './gfx.js';
 
 const rubber = 0x1c1d20, alloy = 0xb4b9bc;
 
-// The car atlas adds a second row of sheets below the original 2048 x 1024.
-// UV0 is reserved for paint and plates.
+// Both atlases are 2048 pixels wide. UV0 is reserved for paint and plates.
 export function artwork(g, [x,y,w,h], height = 1024) {
   const uv = g.attributes.uv.clone();
   for (let i = 0; i < uv.count; i++)
@@ -12,7 +11,7 @@ export function artwork(g, [x,y,w,h], height = 1024) {
   return g.setAttribute('uv1', uv);
 }
 
-export const carArtwork = (g,tile) => artwork(g,tile,2048);
+export const carArtwork = (g,tile) => artwork(g,tile,3072);
 
 // Share vertices within a panel for continuous reflections, not across a crease.
 export function patch(cols, rows, at) {

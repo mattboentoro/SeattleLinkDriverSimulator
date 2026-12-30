@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048" font-family="Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="3072" viewBox="0 0 2048 3072" font-family="Arial, sans-serif">
   <defs>
     <linearGradient id="alloy" x2=".21" y2="1">
       <stop stop-color="#616975"/><stop offset=".26" stop-color="#f2f5fa"/><stop offset=".48" stop-color="#87909a"/>
@@ -604,5 +604,554 @@
     <use href="#truckSpoke" transform="rotate(180)"/><use href="#truckSpoke" transform="rotate(240)"/><use href="#truckSpoke" transform="rotate(300)"/>
     <circle r="15" fill="url(#graphite)" stroke="#343a43" stroke-width="4"/>
   </g>
-  <rect y="2032" width="2" height="16" fill="#fff"/>
+  <defs>
+    <pattern id="reeds" patternUnits="userSpaceOnUse" width="13" height="88">
+      <rect width="13" height="88" fill="#090c10"/>
+      <path d="M4 0V88" stroke="#414650" stroke-width="5"/>
+      <path d="M2 0V88" stroke="#d6dee5" stroke-width="2"/>
+    </pattern>
+    <pattern id="diamonds" patternUnits="userSpaceOnUse" width="16" height="12">
+      <rect width="16" height="12" fill="#101318"/>
+      <path d="M0 3L8 9L16 3M0 9L8 15M8-3L16 3" fill="none" stroke="#3c454d" stroke-width="2"/>
+      <path d="M4 6L8 3L12 6L8 7Z" fill="#b4bbc4"/>
+    </pattern>
+    <g id="bmRoundel">
+      <circle r="12" fill="#101522" stroke="#d5d9dc" stroke-width="2"/>
+      <circle r="8" fill="#f4f6fc"/>
+      <path d="M0 0H-8A8 8 0 0 1 0-8ZM0 0H8A8 8 0 0 1 0 8Z" fill="#1885df"/>
+    </g>
+    <g id="bmKidneys" stroke="url(#alloy)" stroke-width="7" stroke-linejoin="round">
+      <path id="bmKidney" d="M-4 19Q-6 2-27 2H-83Q-116 2-119 26L-111 61Q-106 79-83 80H-24Q-7 79-5 62Z"/>
+      <use href="#bmKidney" transform="scale(-1 1)"/>
+    </g>
+    <g id="bmHex" stroke="url(#alloy)" stroke-width="6" stroke-linejoin="round">
+      <path id="bmHexHalf" d="M-5 17L-20 3H-90L-126 26L-116 69L-85 98H-21L-5 81Z"/>
+      <use href="#bmHexHalf" transform="scale(-1 1)"/>
+    </g>
+    <g id="bmTall" stroke="url(#alloy)" stroke-width="7">
+      <path id="bmTallHalf" d="M-4 30Q-7-1-46 3L-82 15Q-108 26-103 68L-91 162Q-85 189-53 190H-24Q-4 188-4 165Z"/>
+      <use href="#bmTallHalf" transform="scale(-1 1)"/>
+    </g>
+    <g id="bmLamp">
+      <path d="M4 18L60 23L133 41L151 76L52 69L24 57Z" fill="url(#lamp)" stroke="#0c1118" stroke-width="4"/>
+      <use href="#projector" x="59" y="47"/><use href="#projector" x="105" y="55"/>
+      <path d="M39 54L34 32L68 37L80 53M88 59L82 40L121 47L134 66" fill="none" stroke="#f1fbff" stroke-width="6"/>
+      <path d="M9 25L23 30L31 53L20 45Z" fill="#ec8b24"/>
+    </g>
+    <g id="bmLamps">
+      <use href="#bmLamp"/><use href="#bmLamp" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="bmClaw">
+      <path d="M6 33L28 11L138 44L146 76L55 73Z" fill="url(#lamp)" stroke="#10151b" stroke-width="4"/>
+      <use href="#projector" x="68" y="48"/><use href="#projector" x="115" y="57"/>
+      <path d="M34 24L50 32L61 66H49ZM79 36L95 42L104 69L91 68Z" fill="#f6ffff"/>
+      <path d="M9 34L20 23L31 47Z" fill="#ff9f2a"/>
+    </g>
+    <g id="bmClaws">
+      <use href="#bmClaw"/><use href="#bmClaw" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="bmSplit">
+      <path d="M11 21L113 25L132 44L27 38Z" fill="#101722" stroke="#303943" stroke-width="4"/>
+      <path d="M22 27L65 29M71 29L115 34" stroke="#f7fdff" stroke-width="7"/>
+      <path d="M21 63L111 65L132 103L40 99Z" fill="url(#lamp)" stroke="#11151b" stroke-width="5"/>
+      <use href="#projector" transform="translate(57 81) scale(.84)"/>
+      <use href="#projector" transform="translate(94 82) scale(.84)"/>
+      <path d="M16 30L24 33L27 39H20Z" fill="#f09b31"/>
+    </g>
+    <g id="bmSplits">
+      <use href="#bmSplit"/><use href="#bmSplit" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="bmAir">
+      <path d="M26 105L59 121L72 192L98 221L27 211ZM486 105L453 121L440 192L414 221L485 211Z" fill="url(#valance)"/>
+      <path d="M88 159L122 121H390L424 159L380 225H132Z" fill="url(#slats)" stroke="#12151a" stroke-width="9"/>
+      <path d="M11 220L127 228H385L501 220L453 248H59Z" fill="url(#valance)"/>
+    </g>
+    <g id="bmDam">
+      <path d="M4 219L57 203L136 142H376L455 203L508 219V253H4Z" fill="url(#valance)"/>
+      <path d="M103 219L146 152H366L409 219Z" fill="url(#honeycomb)" stroke="#0c1116" stroke-width="6"/>
+      <path d="M26 116L90 136L58 185L27 194ZM486 116L422 136L454 185L485 194Z" fill="url(#slats)"/>
+      <path d="M47 216L108 224H404L465 216L405 236H107Z" fill="url(#alloy)"/>
+    </g>
+    <g id="bmTail">
+      <path d="M3 13L46 18L74 38L186 43L172 74H57L27 55Z" fill="#2b171f" stroke="#1c1b25" stroke-width="4"/>
+      <path d="M10 20L43 24L68 43L177 49L171 65L63 63L33 49Z" fill="url(#red)"/>
+      <path d="M29 26L60 54L170 59" fill="none" stroke="#ff5145" stroke-width="7"/>
+      <path d="M76 26L165 35L81 35Z" fill="url(#alloy)"/>
+    </g>
+    <g id="bmTails">
+      <use href="#bmTail"/><use href="#bmTail" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="bmThin">
+      <path d="M7 25L129 28L204 45L188 65L51 61L20 49Z" fill="#22191f" stroke="#15181c" stroke-width="4"/>
+      <path d="M14 31L121 34L188 45L34 43ZM33 48L191 51L182 58L51 55Z" fill="url(#red)"/>
+      <path d="M37 38L117 41L165 45M72 53L183 56" stroke="#ff5446" fill="none" stroke-width="3"/>
+    </g>
+    <g id="bmThins">
+      <use href="#bmThin"/><use href="#bmThin" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="bmFork">
+      <path d="M3 12L67 28L177 24L159 52L184 81L71 71L10 83Z" fill="#241620" stroke="#211e29" stroke-width="4"/>
+      <path d="M9 22L66 46L159 32M13 74L65 54L164 72" stroke="#c30925" stroke-width="13" fill="none"/>
+      <path d="M9 21L67 44L162 31M14 75L67 56L167 74" stroke="#ff5045" stroke-width="4" fill="none"/>
+      <path d="M85 49H145L154 59Z" fill="#b7bdc6"/>
+    </g>
+    <g id="bmForks">
+      <use href="#bmFork"/><use href="#bmFork" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="bmBoot">
+      <use href="#bmRoundel" x="256" y="31"/>
+      <path d="M193 57H319L307 63H205Z" fill="#202831"/>
+      <path d="M32 163L114 168L121 177L43 173ZM480 163L398 168L391 177L469 173Z" fill="url(#red)"/>
+      <path d="M8 214L71 206L145 190H367L441 206L504 214V253H8Z" fill="url(#valance)"/>
+      <path d="M152 207H360L386 242H126Z" fill="url(#slats)"/>
+      <use href="#twinPipe" x="87" y="226"/><use href="#twinPipe" x="425" y="226"/>
+    </g>
+    <g id="electricSill">
+      <path d="M3 212L64 184L113 193L142 208H370L399 193L448 184L509 212V253H3Z" fill="url(#valance)"/>
+      <path d="M43 208L102 213L131 228H381L410 213L469 208" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+      <path d="M24 182L93 171L104 179L34 191ZM488 182L419 171L408 179L478 191Z" fill="#bf1329"/>
+    </g>
+  </defs>
+  <!-- Sheets 8-20, with the plate centers specified in 512 x 256 design units. -->
+  <g transform="translate(0 2048) scale(.5)">
+    <!-- 2 Series Gran Coupe, 3 Series, 4 Series Gran Coupe, 5 Series -->
+    <g>
+      <use href="#bmClaws" transform="translate(0 9)"/>
+      <use href="#bmHex" transform="translate(256 31) scale(1.09 .68)" fill="url(#diamonds)"/>
+      <use href="#bmRoundel" x="256" y="15"/><use href="#bmAir"/>
+    </g>
+    <g transform="translate(512)">
+      <use href="#bmBoot"/><use href="#bmTails" transform="translate(0 -5) scale(1 1.17)"/>
+      <path d="M49 24L154 35L171 44H76ZM463 24L358 35L341 44H436Z" fill="url(#red)"/>
+    </g>
+    <g transform="translate(1024)">
+      <use href="#bmLamps"/><use href="#bmKidneys" transform="translate(256 28) scale(.95 .91)" fill="url(#reeds)"/>
+      <use href="#bmRoundel" x="256" y="15"/><use href="#bmAir"/>
+    </g>
+    <g transform="translate(1536)">
+      <use href="#bmBoot"/><use href="#bmTails"/>
+      <path d="M31 143L77 162L99 213H31ZM481 143L435 162L413 213H481Z" fill="url(#valance)"/>
+      <text x="370" y="96" font-size="16" font-style="italic" fill="url(#alloy)" stroke="#323943">330i</text>
+    </g>
+    <g transform="translate(2048)">
+      <use href="#bmClaws"/><use href="#bmAir"/>
+      <use href="#bmTall" transform="translate(256 29) scale(1.04 .98)" fill="url(#diamonds)"/>
+      <use href="#bmRoundel" x="256" y="15"/>
+    </g>
+    <g transform="translate(2560)">
+      <use href="#bmBoot"/><use href="#bmThins"/>
+      <path d="M42 54L112 78L121 62M470 54L400 78L391 62" fill="url(#red)"/>
+      <path d="M97 13H415" stroke="#171b23" stroke-width="5"/>
+    </g>
+    <g transform="translate(3072)">
+      <use href="#bmClaws"/><use href="#bmKidneys" transform="translate(256 23) scale(.94 1.22)" fill="url(#reeds)"/>
+      <use href="#bmRoundel" x="256" y="13"/>
+      <path d="M78 214L128 136H384L434 214Z" fill="url(#slats)" stroke="#151920" stroke-width="7"/>
+      <path d="M15 96L47 115L77 222L37 210ZM497 96L465 115L435 222L475 210Z" fill="url(#valance)"/>
+      <path d="M51 230L256 239L461 230" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+    </g>
+    <g transform="translate(3584)">
+      <use href="#bmBoot"/><use href="#bmThins" transform="scale(1 1.15)"/>
+      <text x="375" y="96" font-size="16" font-style="italic" fill="url(#alloy)" stroke="#323943">530i</text>
+    </g>
+    <!-- 7 Series, X1, X2, X3 -->
+    <g transform="translate(0 256)">
+      <use href="#bmSplits"/><use href="#bmDam"/>
+      <use href="#bmKidneys" transform="translate(256 23) scale(.99 1.52)" fill="url(#reeds)"/>
+      <use href="#bmRoundel" x="256" y="13"/>
+    </g>
+    <g transform="translate(512 256)">
+      <use href="#bmBoot"/><use href="#bmThins" transform="translate(0 5) scale(1 .72)"/>
+      <path d="M29 25L224 38H288L483 25M54 184L139 178H373L458 184" fill="none" stroke="url(#alloy)" stroke-width="5"/>
+      <text x="388" y="77" font-size="16" font-style="italic" fill="url(#alloy)" stroke="#323943">740i</text>
+    </g>
+    <g transform="translate(1024 256)">
+      <use href="#bmClaws" transform="translate(0 4)"/><use href="#bmDam"/>
+      <use href="#bmKidneys" transform="translate(256 26) scale(.98 1.29)" fill="url(#reeds)"/>
+      <use href="#bmRoundel" x="256" y="13"/>
+    </g>
+    <g transform="translate(1536 256)">
+      <use href="#bmBoot"/><use href="#bmTails" transform="scale(1 1.18)"/>
+      <path d="M26 15L146 25L180 40L66 37ZM486 15L366 25L332 40L446 37Z" fill="url(#red)"/>
+      <text x="91" y="118" font-size="19" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">X1</text>
+    </g>
+    <g transform="translate(2048 256)">
+      <use href="#bmClaws"/><use href="#bmHex" transform="translate(256 23)" fill="url(#diamonds)"/>
+      <use href="#bmRoundel" x="256" y="13"/><use href="#bmAir"/>
+    </g>
+    <g transform="translate(2560 256)">
+      <use href="#bmBoot"/><use href="#bmForks" transform="translate(0 3)"/>
+      <path d="M8 9H504V20H8Z" fill="#1d2128"/>
+      <text x="100" y="108" font-size="19" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">X2</text>
+    </g>
+    <g transform="translate(3072 256)">
+      <path d="M12 22L119 40L142 73L37 69ZM500 22L393 40L370 73L475 69Z" fill="url(#lamp)" stroke="#141b25" stroke-width="5"/>
+      <use href="#projector" x="78" y="49"/><use href="#projector" x="434" y="49"/>
+      <path d="M30 33L45 60L92 64M62 38L74 55L119 59M482 33L467 60L420 64M450 38L438 55L393 59" stroke="#effaff" stroke-width="6" fill="none"/>
+      <use href="#bmDam"/>
+      <use href="#bmHex" transform="translate(256 24) scale(1.07 1.16)" fill="url(#reeds)"/>
+      <path d="M129 53L181 131H224L153 39ZM383 53L331 131H288L359 39Z" fill="#101418"/>
+      <path d="M137 51L201 133M149 46L215 131M161 43L226 124M375 51L311 133M363 46L297 131M351 43L286 124" stroke="#9ea8b6" stroke-width="4"/>
+      <use href="#bmRoundel" x="256" y="13"/>
+    </g>
+    <g transform="translate(3584 256)">
+      <use href="#bmForks"/><use href="#electricSill"/><use href="#bmRoundel" x="256" y="36"/>
+      <text x="90" y="113" font-size="20" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">X3</text>
+    </g>
+    <!-- X4, X5, X6, X7 -->
+    <g transform="translate(0 512)">
+      <use href="#bmLamps" transform="translate(0 10)"/><use href="#bmDam"/>
+      <use href="#bmKidneys" transform="translate(256 28) scale(1.04 1.17)" fill="url(#diamonds)"/>
+      <path d="M14 115L39 126V182L27 173ZM498 115L473 126V182L485 173Z" fill="#eb8f2e"/>
+      <use href="#bmRoundel" x="256" y="15"/>
+    </g>
+    <g transform="translate(512 512)">
+      <use href="#bmBoot"/><use href="#bmThins" transform="translate(0 2) scale(1 .83)"/>
+      <text x="93" y="99" font-size="18" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">X4</text>
+    </g>
+    <g transform="translate(1024 512)">
+      <use href="#bmLamps"/><use href="#bmDam"/>
+      <use href="#bmKidneys" transform="translate(256 25) scale(1.14 1.32)" fill="url(#reeds)"/>
+      <use href="#bmRoundel" x="256" y="14"/>
+    </g>
+    <g transform="translate(1536 512)">
+      <use href="#bmBoot"/><use href="#bmForks" transform="translate(0 14) scale(1 .76)"/>
+      <path d="M120 215L174 195H338L392 215L370 242H142Z" fill="url(#alloy)"/>
+      <text x="90" y="114" font-size="20" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">X5</text>
+    </g>
+    <g transform="translate(2048 512)">
+      <use href="#bmClaws" transform="translate(0 12) scale(1 .82)"/><use href="#bmDam"/>
+      <use href="#bmHex" transform="translate(256 26) scale(1.08 1.07)" fill="url(#reeds)"/>
+      <use href="#bmRoundel" x="256" y="14"/>
+    </g>
+    <g transform="translate(2560 512)">
+      <path d="M13 15L144 24H368L499 15L461 71H51Z" fill="#151920"/>
+      <use href="#bmBoot"/><use href="#bmThins"/>
+      <text x="90" y="101" font-size="20" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">X6</text>
+    </g>
+    <g transform="translate(3072 512)">
+      <use href="#bmSplits"/><use href="#bmDam"/>
+      <path d="M92 136L124 157L101 212H60ZM420 136L388 157L411 212H452Z" fill="url(#alloy)"/>
+      <use href="#bmKidneys" transform="translate(256 22) scale(1.066 1.57)" fill="url(#reeds)"/>
+      <use href="#bmRoundel" x="256" y="13"/>
+    </g>
+    <g transform="translate(3584 512)">
+      <use href="#bmBoot"/><use href="#bmThins" transform="scale(1 1.16)"/>
+      <path d="M25 31L187 40H325L487 31M43 191L121 185H391L469 191" fill="none" stroke="url(#alloy)" stroke-width="7"/>
+      <text x="90" y="113" font-size="20" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">X7</text>
+    </g>
+    <!-- iX -->
+    <g transform="translate(0 768)">
+      <path d="M6 27L154 42L155 73L35 65ZM506 27L358 42L357 73L477 65Z" fill="url(#lamp)" stroke="#10151b" stroke-width="5"/>
+      <path d="M41 35L53 63M99 41L109 66M471 35L459 63M413 41L403 66" stroke="#eefaff" stroke-width="10"/>
+      <path d="M22 112L58 87L69 174L44 198ZM490 112L454 87L443 174L468 198Z" fill="url(#valance)"/>
+      <path d="M59 222L106 157H406L453 222L417 244H95Z" fill="url(#slats)" stroke="#151c22" stroke-width="7"/>
+      <use href="#bmTall" transform="translate(256 25) scale(1.04 .99)" fill="url(#slats)"/>
+      <use href="#bmRoundel" x="256" y="13"/>
+    </g>
+    <g transform="translate(512 768)">
+      <use href="#bmThins" transform="translate(0 22) scale(1 .6)"/>
+      <use href="#bmRoundel" x="256" y="44"/><use href="#electricSill"/>
+      <text x="95" y="105" font-size="19" font-weight="bold" font-style="italic" fill="url(#alloy)" stroke="#30343c">iX</text>
+    </g>
+  </g>
+  <defs>
+    <pattern id="starMesh" patternUnits="userSpaceOnUse" width="24" height="28">
+      <rect width="24" height="28" fill="#11151a"/>
+      <path id="pin" d="M5 1L6 7L11 11L5 9L0 11L4 7Z" fill="url(#alloy)"/>
+      <use href="#pin" x="12" y="14"/>
+    </pattern>
+    <g id="mbStar">
+      <circle r="27" fill="#10141a" stroke="url(#alloy)" stroke-width="5"/>
+      <circle r="25" fill="none" stroke="#d2d9df" stroke-width="1.6"/>
+      <path d="M0-26L4-2L23 13L0 5L-23 13L-4-2Z" fill="#c9d4de" stroke="#f9fcff" stroke-width="1.4"/>
+      <path d="M0-24V1L4-2ZM-22 13L0 1V5ZM22 13L0 1L4-2Z" fill="#75818c"/>
+    </g>
+    <g id="mbLens">
+      <path d="M5 23Q55 14 128 44L158 78L105 86Q38 80 5 23Z" fill="url(#lamp)" stroke="#0c141d" stroke-width="5"/>
+      <use href="#projector" x="62" y="50"/><use href="#projector" x="102" y="60"/>
+      <path d="M16 27Q65 25 125 49L145 72" fill="none" stroke="#edfaff" stroke-width="6"/>
+      <path d="M14 34L31 39L44 59L30 52Z" fill="#ec8624"/>
+    </g>
+    <g id="mbLenses">
+      <use href="#mbLens"/><use href="#mbLens" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="mbTruckLens">
+      <path d="M8 33L41 19L126 39L145 94L42 84Z" fill="url(#lamp)" stroke="#111721" stroke-width="5"/>
+      <use href="#projector" x="59" y="52"/><use href="#projector" x="97" y="62"/>
+      <path d="M37 37L56 71L78 74M79 44L96 76L125 80" fill="none" stroke="#f3fbff" stroke-width="7"/>
+      <path d="M15 37L28 34L42 71Z" fill="#f1972e"/>
+    </g>
+    <g id="mbTruckLenses">
+      <use href="#mbTruckLens"/><use href="#mbTruckLens" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="mbWing">
+      <path d="M-127 47Q-118 1-83 1H83Q118 1 127 47L107 86Q95 104 63 104H-63Q-95 104-107 86Z"
+        fill="url(#starMesh)" stroke="url(#alloy)" stroke-width="6"/>
+      <path d="M-125 42L0 47L125 42L121 54L0 60L-121 54Z" fill="url(#alloy)"/>
+      <use href="#mbStar" transform="translate(0 52) scale(1.43)"/>
+    </g>
+    <g id="mbBars">
+      <path d="M-134 23Q-132 3-103 2H103Q132 3 134 23L114 86Q105 112 84 112H-84Q-105 112-114 86Z"
+        fill="url(#honeycomb)" stroke="url(#alloy)" stroke-width="7"/>
+      <path d="M-130 25L0 31L130 25L126 38L0 45L-126 38ZM-119 65L0 69L119 65L115 78L0 83L-115 78Z" fill="url(#alloy)"/>
+      <use href="#mbStar" transform="translate(0 56) scale(1.55)"/>
+    </g>
+    <g id="mbIntake">
+      <path d="M15 196Q23 132 57 127L100 147L72 211H30ZM497 196Q489 132 455 127L412 147L440 211H482Z"
+        fill="url(#honeycomb)" stroke="#151b22" stroke-width="7"/>
+      <path d="M81 216Q137 144 212 144H300Q375 144 431 216Z" fill="url(#slats)" stroke="#111720" stroke-width="6"/>
+      <path d="M8 214L89 228H423L504 214L459 248H53Z" fill="url(#valance)"/>
+      <path d="M27 216L96 226H416L485 216" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+    </g>
+    <g id="mbGuard">
+      <path d="M2 198L65 207L126 147H386L447 207L510 198V253H2Z" fill="url(#valance)"/>
+      <path d="M104 211L144 158H368L408 211Z" fill="url(#honeycomb)"/>
+      <path d="M25 126L97 136L68 195L34 189ZM487 126L415 136L444 195L478 189Z" fill="url(#slats)"/>
+      <path d="M42 208L133 218H379L470 208L388 246H124Z" fill="url(#alloy)"/>
+      <path d="M139 223H373L366 231H146Z" fill="#252c36"/>
+    </g>
+    <g id="mbBlackPanel">
+      <path d="M82 39Q256-1 430 39L383 108Q369 126 335 129H177Q143 126 129 108Z"
+        fill="url(#starMesh)" stroke="#15191f" stroke-width="8"/>
+      <path d="M47 31Q256 8 465 31" fill="none" stroke="#effbff" stroke-width="6"/>
+      <use href="#mbStar" transform="translate(256 76) scale(1.34)"/>
+    </g>
+    <g id="mbTail">
+      <path d="M4 20Q108 21 201 49L123 78L51 80L16 57Z" fill="#53141f" stroke="#211a21" stroke-width="4"/>
+      <path d="M10 25Q90 24 184 49L116 72L52 74L21 53Z" fill="url(#red)"/>
+      <path d="M31 33L144 47L102 55H56Z" fill="url(#alloy)"/>
+      <path d="M52 64L109 62L163 51" fill="none" stroke="#ff574c" stroke-width="5"/>
+    </g>
+    <g id="mbTails">
+      <use href="#mbTail"/><use href="#mbTail" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="mbTwin">
+      <path d="M6 19L148 29L192 64L50 76L12 61Z" fill="url(#red)" stroke="#3a111b" stroke-width="5"/>
+      <path d="M31 31L72 35L89 59L44 61ZM87 36L128 40L151 56L108 59Z" fill="url(#lamp)" stroke="#ff5147" stroke-width="6"/>
+    </g>
+    <g id="mbTwins">
+      <use href="#mbTwin"/><use href="#mbTwin" transform="translate(512) scale(-1 1)"/>
+    </g>
+    <g id="mbBoot">
+      <use href="#mbStar" transform="translate(256 32) scale(.48)"/>
+      <path d="M180 55H332L312 63H200Z" fill="url(#alloy)"/>
+      <path d="M27 163L108 168L115 177L42 173ZM485 163L404 168L397 177L470 173Z" fill="#c5172a"/>
+      <path d="M3 219L65 193Q256 173 447 193L509 219V253H3Z" fill="url(#valance)"/>
+      <path d="M36 214L121 217L139 229H373L391 217L476 214" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+      <use href="#twinPipe" transform="translate(77 220) scale(1.42 1)"/>
+      <use href="#twinPipe" transform="translate(435 220) scale(1.42 1)"/>
+    </g>
+    <g id="mbLightBar">
+      <path d="M6 19Q51 4 122 23H390Q461 4 506 19L479 52L398 66L330 39H182L114 66L33 52Z"
+        fill="url(#red)" stroke="#32131e" stroke-width="5"/>
+      <path d="M24 22Q65 18 124 29H388Q447 18 488 22M42 45L111 54L158 36M470 45L401 54L354 36"
+        stroke="#ff5248" stroke-width="5" fill="none"/>
+      <path d="M51 27L65 47M73 29L88 49M95 32L110 52M461 27L447 47M439 29L424 49M417 32L402 52"
+        stroke="#f99e91" stroke-width="4"/>
+      <use href="#mbStar" transform="translate(256 71) scale(.53)"/>
+    </g>
+    <g id="gLamp">
+      <circle r="47" fill="#141920" stroke="#343c43" stroke-width="4"/>
+      <circle r="35" fill="url(#lamp)" stroke="#f2fcff" stroke-width="7"/>
+      <use href="#projector" transform="scale(1.4)"/>
+    </g>
+  </defs>
+  <!-- Sheets 21-35 -->
+  <g transform="translate(0 2048) scale(.5)">
+    <!-- CLA, C-Class, E-Class -->
+    <g transform="translate(1024 768)">
+      <use href="#mbIntake"/><use href="#mbLenses" transform="scale(1 .74)"/>
+      <path d="M37 24Q256 7 475 24" fill="none" stroke="#e8f5ff" stroke-width="6"/>
+      <path d="M121 128Q147 51 256 51Q365 51 391 128L364 154H148Z" fill="url(#starMesh)" stroke="#151820" stroke-width="6"/>
+      <use href="#mbStar" transform="translate(256 100) scale(1.29)"/>
+    </g>
+    <g transform="translate(1536 768)">
+      <use href="#mbLightBar" transform="scale(1 .87)"/><use href="#electricSill"/>
+      <path d="M76 19L79 34L95 44L76 39L59 44L73 34ZM436 19L439 34L453 44L436 39L417 44L433 34Z" fill="#ffa19c"/>
+    </g>
+    <g transform="translate(2048 768)">
+      <use href="#mbLenses"/><use href="#mbIntake"/>
+      <use href="#mbWing" transform="translate(256 29)"/>
+    </g>
+    <g transform="translate(2560 768)">
+      <use href="#mbBoot"/><use href="#mbTails"/>
+      <text x="90" y="106" fill="url(#alloy)" stroke="#323943" font-size="16">C 300</text>
+    </g>
+    <g transform="translate(3072 768)">
+      <path d="M77 29Q256 1 435 29L392 93L353 139H159L120 93Z" fill="#161b21"/>
+      <use href="#mbLenses" transform="translate(0 6)"/><use href="#mbIntake"/>
+      <use href="#mbWing" transform="translate(256 22) scale(1.064 1.063)"/>
+    </g>
+    <g transform="translate(3584 768)">
+      <use href="#mbBoot"/><use href="#mbTails" transform="scale(1 1.07)"/>
+      <path d="M70 29L74 51L97 68L70 59L44 68L65 51ZM131 38L135 53L151 63L131 59L114 66L127 53Z"
+        id="starTails" fill="#fd6d60" stroke="#c7071b" stroke-width="3"/>
+      <use href="#starTails" transform="translate(512) scale(-1 1)"/>
+      <text x="90" y="106" fill="url(#alloy)" stroke="#323943" font-size="16">E 350</text>
+    </g>
+    <!-- S-Class, EQE Sedan, EQS Sedan, GLA -->
+    <g transform="translate(0 1024)">
+      <use href="#mbLenses"/><use href="#mbIntake"/>
+      <path d="M128 54Q128 25 160 24H352Q384 25 384 54L365 125Q360 145 333 145H179Q152 145 147 125Z"
+        fill="url(#slats)" stroke="url(#alloy)" stroke-width="8"/>
+      <path d="M129 49H383M134 74H378M141 99H371M148 124H364M256 25V142" stroke="#adb8c3" stroke-width="5"/>
+      <use href="#mbStar" transform="translate(256 12) scale(.34)"/>
+    </g>
+    <g transform="translate(512 1024)">
+      <use href="#mbBoot"/><use href="#mbTails" transform="scale(1 .87)"/>
+      <path d="M16 17L206 47H306L496 17" fill="none" stroke="url(#alloy)" stroke-width="6"/>
+      <text x="86" y="92" fill="url(#alloy)" stroke="#323943" font-size="16">S 500</text>
+    </g>
+    <g transform="translate(1024 1024)">
+      <use href="#mbBlackPanel"/><use href="#mbLenses"/><use href="#mbIntake"/>
+    </g>
+    <g transform="translate(1536 1024)">
+      <use href="#mbLightBar"/><use href="#electricSill"/>
+      <text x="85" y="100" fill="url(#alloy)" stroke="#323943" font-size="16">EQE 350</text>
+    </g>
+    <g transform="translate(2048 1024)">
+      <use href="#mbBlackPanel" transform="scale(1 1.11)"/>
+      <use href="#mbLenses" transform="translate(0 5) scale(1 .86)"/>
+      <path d="M109 49H205M307 49H403M130 77H195M317 77H382M145 105H210M302 105H367" stroke="#aebac5" stroke-width="4"/>
+      <use href="#mbIntake"/>
+    </g>
+    <g transform="translate(2560 1024)">
+      <path d="M21 9Q256 29 491 9" stroke="#282e39" fill="none" stroke-width="7"/>
+      <use href="#mbLightBar" transform="translate(0 12) scale(1 .87)"/><use href="#electricSill"/>
+      <text x="85" y="106" fill="url(#alloy)" stroke="#323943" font-size="16">EQS 450</text>
+    </g>
+    <g transform="translate(3072 1024)">
+      <use href="#mbLenses" transform="translate(0 6) scale(1 1.1)"/>
+      <use href="#mbWing" transform="translate(256 35) scale(.98 .95)"/>
+      <use href="#mbGuard"/>
+    </g>
+    <g transform="translate(3584 1024)">
+      <use href="#mbBoot"/><use href="#mbTwins" transform="translate(0 8) scale(1 .94)"/>
+      <text x="82" y="109" fill="url(#alloy)" stroke="#323943" font-size="16">GLA 250</text>
+    </g>
+    <!-- GLB, GLC, GLE, GLS -->
+    <g transform="translate(0 1280)">
+      <use href="#mbTruckLenses"/><use href="#mbBars" transform="translate(256 26) scale(.95 .96)"/>
+      <use href="#mbGuard"/>
+    </g>
+    <g transform="translate(512 1280)">
+      <use href="#mbBoot"/><use href="#mbTwins"/>
+      <path d="M36 183L112 177H400L476 183" fill="none" stroke="url(#alloy)" stroke-width="5"/>
+      <text x="82" y="109" fill="url(#alloy)" stroke="#323943" font-size="16">GLB 250</text>
+    </g>
+    <g transform="translate(1024 1280)">
+      <use href="#mbLenses"/><use href="#mbWing" transform="translate(256 26) scale(1.05 1.05)"/>
+      <use href="#mbGuard"/>
+    </g>
+    <g transform="translate(1536 1280)">
+      <path d="M81 24L182 33H330L431 24L348 60H164Z" fill="#171b23"/>
+      <use href="#mbTails"/><use href="#mbBoot"/>
+      <text x="82" y="109" fill="url(#alloy)" stroke="#323943" font-size="16">GLC 300</text>
+    </g>
+    <g transform="translate(2048 1280)">
+      <use href="#mbTruckLenses"/><use href="#mbGuard"/>
+      <use href="#mbWing" transform="translate(256 20) scale(1.11 1.15)"/>
+    </g>
+    <g transform="translate(2560 1280)">
+      <use href="#mbBoot"/><use href="#mbTails" transform="translate(0 5) scale(1 1.05)"/>
+      <path d="M48 23L176 47H336L464 23" stroke="url(#alloy)" stroke-width="5" fill="none"/>
+      <text x="82" y="109" fill="url(#alloy)" stroke="#323943" font-size="16">GLE 350</text>
+    </g>
+    <g transform="translate(3072 1280)">
+      <use href="#mbTruckLenses" transform="scale(1 1.17)"/><use href="#mbGuard"/>
+      <use href="#mbBars" transform="translate(256 17) scale(1.08 1.21)"/>
+    </g>
+    <g transform="translate(3584 1280)">
+      <use href="#mbBoot"/><use href="#mbTwins" transform="scale(1 1.08)"/>
+      <path d="M38 19L159 28H353L474 19M26 166L135 178H377L486 166" fill="none" stroke="url(#alloy)" stroke-width="7"/>
+      <text x="82" y="109" fill="url(#alloy)" stroke="#323943" font-size="16">GLS 450</text>
+    </g>
+    <!-- G-Class, EQB, EQE SUV, EQS SUV -->
+    <g transform="translate(0 1536)">
+      <rect x="125" y="22" width="262" height="119" rx="13" fill="url(#slats)" stroke="#252c35" stroke-width="7"/>
+      <path d="M127 43H385M127 79H385M127 115H385" stroke="#b6bbc5" stroke-width="12"/>
+      <use href="#mbStar" transform="translate(256 79) scale(1.59)"/>
+      <use href="#gLamp" x="67" y="76"/><use href="#gLamp" x="445" y="76"/>
+      <path d="M2 153H510V239H2Z" fill="url(#valance)"/>
+      <path d="M30 165H107V218H30ZM405 165H482V218H405ZM121 169H391V236H121Z" fill="url(#honeycomb)" stroke="#101419" stroke-width="6"/>
+      <path d="M108 207L148 218H364L404 207L381 247H131Z" fill="url(#alloy)"/>
+    </g>
+    <g transform="translate(512 1536)">
+      <path d="M96 3V148H416V3" fill="none" stroke="#202735" stroke-width="4"/>
+      <rect x="118" y="52" width="46" height="12" rx="4" fill="#171f29"/>
+      <path d="M2 144H510V233H2Z" fill="url(#valance)"/>
+      <rect x="26" y="149" width="107" height="35" rx="7" fill="url(#red)" stroke="#10141a" stroke-width="5"/>
+      <rect x="379" y="149" width="107" height="35" rx="7" fill="url(#red)" stroke="#10141a" stroke-width="5"/>
+      <path d="M41 165H113M399 165H471" stroke="#ff6757" stroke-width="6"/>
+      <path d="M75 226H437L422 247H90Z" fill="url(#alloy)"/>
+    </g>
+    <g transform="translate(1024 1536)">
+      <use href="#mbBlackPanel"/><use href="#mbTruckLenses"/><use href="#mbGuard"/>
+    </g>
+    <g transform="translate(1536 1536)">
+      <use href="#mbLightBar" transform="translate(0 5) scale(1 1.1)"/><use href="#electricSill"/>
+      <text x="85" y="116" fill="url(#alloy)" stroke="#323943" font-size="16">EQB 250</text>
+    </g>
+    <g transform="translate(2048 1536)">
+      <use href="#mbBlackPanel" transform="scale(1 1.08)"/><use href="#mbLenses" transform="scale(1 1.11)"/>
+      <use href="#mbGuard"/>
+    </g>
+    <g transform="translate(2560 1536)">
+      <use href="#mbLightBar" transform="translate(0 3)"/><use href="#electricSill"/>
+      <path d="M50 193L116 202L134 220M378 220L396 202L462 193" stroke="#595f68" stroke-width="5" fill="none"/>
+      <text x="85" y="106" fill="url(#alloy)" stroke="#323943" font-size="16">EQE 350</text>
+    </g>
+    <g transform="translate(3072 1536)">
+      <use href="#mbBlackPanel" transform="scale(1 1.16)"/><use href="#mbLenses" transform="translate(0 4)"/>
+      <use href="#mbGuard"/>
+      <path d="M27 101L45 118L71 129M485 101L467 118L441 129" fill="none" stroke="url(#alloy)" stroke-width="7"/>
+    </g>
+    <g transform="translate(3584 1536)">
+      <use href="#mbLightBar" transform="translate(0 12)"/><use href="#electricSill"/>
+      <path d="M55 196L123 205H389L457 196" stroke="url(#alloy)" stroke-width="8" fill="none"/>
+      <text x="85" y="115" fill="url(#alloy)" stroke="#323943" font-size="16">EQS 450</text>
+    </g>
+  </g>
+  <defs>
+    <g id="twinSpoke">
+      <path d="M-8-15L-18-92H-8L-1-15ZM2-15L7-93H17L9-15Z" fill="url(#alloy)" stroke="#39414b" stroke-width="2"/>
+      <circle cy="-19" r="4" fill="#161a22"/>
+    </g>
+    <g id="fiveSpokes">
+      <use href="#twinSpoke"/><use href="#twinSpoke" transform="rotate(72)"/><use href="#twinSpoke" transform="rotate(144)"/>
+      <use href="#twinSpoke" transform="rotate(216)"/><use href="#twinSpoke" transform="rotate(288)"/>
+    </g>
+    <path id="aeroSpoke" d="M-18-15L-43-83Q-10-104 38-87L11-27L15-85L-7-76L0-14Z"
+      fill="url(#alloy)" stroke="#303642" stroke-width="3"/>
+    <g id="fiveAero">
+      <use href="#aeroSpoke"/><use href="#aeroSpoke" transform="rotate(72)"/><use href="#aeroSpoke" transform="rotate(144)"/>
+      <use href="#aeroSpoke" transform="rotate(216)"/><use href="#aeroSpoke" transform="rotate(288)"/>
+    </g>
+  </defs>
+  <g transform="translate(0 2944) scale(.5)">
+    <g transform="translate(128 128)">
+      <use href="#roadTire"/><circle r="96" stroke="url(#alloy)" fill="none" stroke-width="7"/>
+      <use href="#fiveSpokes"/><use href="#bmRoundel"/>
+    </g>
+    <g transform="translate(384 128)">
+      <use href="#roadWheel"/><use href="#bmRoundel"/>
+    </g>
+    <g transform="translate(640 128)">
+      <use href="#roadTire"/><circle r="94" stroke="url(#alloy)" fill="none" stroke-width="6"/>
+      <use href="#fiveSpokes"/><use href="#fiveSpokes" transform="rotate(36)"/><use href="#mbStar" transform="scale(.52)"/>
+    </g>
+    <g transform="translate(896 128)">
+      <use href="#roadTire"/><circle r="93" stroke="url(#alloy)" fill="none" stroke-width="7"/>
+      <use href="#split"/><use href="#split" transform="rotate(72)"/><use href="#split" transform="rotate(144)"/>
+      <use href="#split" transform="rotate(216)"/><use href="#split" transform="rotate(288)"/>
+      <use href="#mbStar" transform="scale(.52)"/>
+    </g>
+    <g transform="translate(1152 128)">
+      <use href="#roadTire"/><circle r="96" stroke="url(#alloy)" fill="#151a24" stroke-width="6"/>
+      <use href="#fiveAero"/><use href="#mbStar" transform="scale(.66)"/>
+    </g>
+    <use href="#mbStar" transform="translate(1408 128) scale(4.18)"/>
+  </g>
+  <rect y="3056" width="2" height="16" fill="#fff"/>
 </svg>
