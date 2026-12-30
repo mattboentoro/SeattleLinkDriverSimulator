@@ -79,6 +79,8 @@ const index = template.replace('<!-- metadata -->', () => metadata)
   .replace('<!-- bundle -->', () => selector);
 const site = join(output, 'site');
 const sitemap = join(site, 'sitemap.xml');
+const verificationFile = 'googlec02203834a8b2794.html';
+const verification = join(site, verificationFile);
 await mkdir(site, { recursive: true });
 await Promise.all([
   writeFile(join(output, 'Link-Driver.html'), page.replace('<!-- metadata -->','')),
@@ -88,6 +90,7 @@ await Promise.all([
   writeFile(join(site, 'station-blocks.js'),`window.stationBlocks=${blocks};`),
   copyFile('src/seattle-metro.webp',join(site,'seattle-metro.webp')),
   ...[poster,'menu-wide.webp','menu-tablet.webp','menu-phone.webp'].map(file => copyFile(`artwork/${file}`,join(site,file))),
+  home ? copyFile(join('src',verificationFile),verification) : rm(verification,{force:true}),
   writeFile(join(site, 'robots.txt'), `User-agent: *\nAllow: /\n${home ? `Sitemap: ${home}sitemap.xml\n` : ''}`),
   home ? writeFile(sitemap, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

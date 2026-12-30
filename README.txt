@@ -362,6 +362,9 @@ game metadata and sitemap.xml. Set PUBLIC_SITE_URL to the public origin
 (including https://) to override it or prepare a manual production build.
 Deploy previews and builds without a public URL are marked noindex and
 omit the sitemap. No server, API keys or build-time map downloads are needed.
+To verify the production site in Google Search Console, use the HTML file
+method. The public build publishes googlec02203834a8b2794.html at the site
+root. Keep it deployed after verification.
 
 Mount Rainier
 The title and driving views share the hand-drawn src\rainier.svg. Its
