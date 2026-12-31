@@ -554,6 +554,11 @@ Copy the diffuse PNG from each corresponding system pack skins\young_*
 folder, using the folder name as the PNG filename (e.g. young_asian_male.png).
 
 Train and lettering
+Standard platform signs and arrival monitors use a condensed setting of
+Noto Sans to approximate the station lettering. Names use medium weight;
+live destinations and times use bold. The font is embedded for offline play.
+https://github.com/notofonts/latin-greek-cyrillic
+
 The two-car model is based on Seattle's Kinkisharyo Series 1 vehicles.
 The interior combines elements of the E-Suite refurbishment with the
 older amber station display. Dimensions and fittings are illustrative.
@@ -961,10 +966,11 @@ src\bellevue.js, src\bellevue-stations.js and src\bellevue-roads.js include data
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 Rail geometry: OpenStreetMap relations 5517060 and 17499740. The game also
-provides a copy of the adapted data in How to Play > Download map data.
+provides a copy of the adapted data in Route Map > Map data > Download map data.
 Roads and water: U.S. Census Bureau, 2025 TIGER/Line.
 https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
 
-Three.js, Inter, Barlow Condensed and Roadgeek are bundled with license notices
-in the exported HTML. The models, textures, interface and sound effects
-run offline; no map server, external images or online accounts are needed.
+Three.js, Inter, Noto Sans, Barlow Condensed and Roadgeek are bundled with
+license notices in the exported HTML. The models, textures, interface and
+sound effects run offline; no map server, external images or online accounts
+are needed.

@@ -1,7 +1,9 @@
 import { initialize, notice } from './app.js';
 import { View } from './view.js';
 import { highwayFont } from './road-guides.js';
+import { PLATFORM_TYPEFACE } from './signs.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import platformFontUrl from '@fontsource-variable/noto-sans/files/noto-sans-latin-standard-normal.woff2';
 import stationBlocks from './station-blocks.json' with { type: 'json' };
 import mountainsUrl from './mountains.webp';
 import aerialUrl from './seattle-metro.webp';
@@ -42,7 +44,11 @@ async function loadGame() {
     await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
   }
   // Rotating the screen during the download can invalidate the active font faces.
-  await Promise.all([loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
+  const platform = new FontFace(PLATFORM_TYPEFACE, `url(${platformFontUrl})`, {
+    weight: '100 900', variationSettings: '"wdth" 68'
+  });
+  await Promise.all([platform.load(), loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
+  document.fonts.add(platform);
   initialize(View, { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, faces, stationBlocks,
     marks: { link, agency, nose } });
 }

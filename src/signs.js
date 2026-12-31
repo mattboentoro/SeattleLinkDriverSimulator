@@ -9,6 +9,8 @@ import { GUIDEWAY, MID } from './roads.js';
 const ink = '#101f30', white = '#fafdff';
 const colors = { 1: '#2fa84c', 2: '#0098d5' };
 const sans = '"Segoe UI",Inter,Arial,sans-serif';
+export const PLATFORM_TYPEFACE = 'Noto Sans Condensed';
+const platformFont = (size, weight = 500) => `${weight} ${size}px "${PLATFORM_TYPEFACE}"`;
 
 function board(paint, width = 1152, height = 240) {
   const map = texture(width, height, (c, w, h) => {
@@ -47,12 +49,13 @@ export function codePill(c, services, number, x, y, h, light = false) {
   c.lineWidth = .042 * h;
   c.stroke();
   c.textAlign = 'center';
-  c.font = `bold ${h * .688}px ${sans}`;
+  const size = h * .688, offset = light ? 0 : h * .04;
+  c.font = light ? `bold ${size}px ${sans}` : platformFont(size, 700);
   for (const [i, line] of services.entries()) {
-    lineBadge(c, line, x + (.51 + .94 * i) * h, y, h * .431, .014 * h);
+    lineBadge(c, line, x + (.51 + .94 * i) * h, y, h * .431, .014 * h + offset);
   }
   c.fillStyle = light ? ink : white;
-  c.fillText(number, x + width - .601 * h, y + .016 * h);
+  c.fillText(number, x + width - .601 * h, y + .016 * h + offset);
   c.restore();
 }
 
@@ -175,9 +178,9 @@ export function nameBoard(stop) {
     const left = width + 69;
     codePill(c, stop.services, stop.code, 32, h / 2, size);
     const avail = w - left - 34;
-    c.font = `600 ${name.length <= 12 ? 125 : 100}px ${sans}`;
-    if (c.measureText(name).width > avail * 1.42) c.font = `600 91px ${sans}`;
-    c.fillText(name, left + avail / 2, h * .49, avail);
+    c.font = platformFont(name.length <= 12 ? 125 : 105);
+    if (c.measureText(name).width > avail * 1.42) c.font = platformFont(91);
+    c.fillText(name, left + avail / 2, h * .52, avail);
     // The enamel wears at the folded edges, not through the lettering.
     const rng = random(stop.code);
     c.fillStyle = '#ffffff36';
@@ -201,17 +204,15 @@ function arrivalBoard(stop, route, opposite) {
   const material = board((c, w, h) => {
     c.fillStyle = black;
     c.fillRect(0, 0, w, h);
+    c.font = platformFont(59, 700);
     for (const y of rows) {
-      c.font = `bold 50px ${sans}`;
-      lineBadge(c, route.line, 51, y, 35);
+      lineBadge(c, route.line, 51, y, 35, 4);
       c.textAlign = 'left';
-      c.font = `600 52px ${sans}`;
       c.fillText(destination.name, 99, y, 435);
     }
   }, 768, 208);
   const canvas = material.map.image, c = canvas.getContext('2d');
   c.textAlign = 'right';
-  c.font = `bold 52px ${sans}`;
   const minutes = seconds => `${Math.ceil(seconds / 60)} min`;
   let last, following;
   function update(d) {
@@ -378,7 +379,7 @@ function directionBoard(stop, north, arrowSide) {
   return board((c, w, h) => {
     arrow(c, arrowSide < 0 ? 68 : w - 68, h / 2, arrowSide);
     const size = rows.length === 1 ? 110 : 84;
-    c.font = `600 ${size * .88}px ${sans}`;
+    c.font = platformFont(size * .88);
     for (const [i, row] of rows.entries()) {
       const cy = h * (i + .5) / rows.length;
       const pill = codeWidth([row.line], size);
@@ -463,7 +464,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
   if (airport) {
     const terminal = board((c, w, h) => {
       airplane(c, 66, h / 2, 86);
-      c.font = `600 62px ${sans}`;
+      c.font = platformFont(62);
       c.fillText('Airport Terminal', w / 2 + 46, h / 2, w - 145);
     }, 692, 118);
     for (const k of [-1, 1]) {

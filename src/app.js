@@ -88,6 +88,7 @@ function selectStop(i) {
 function showMap(filter = 'all') {
   // Browsing the network must not change the line, direction or run origin.
   const routes = drive ? [route] : filter === 'all' ? [makeRoute(1), makeRoute(2)] : [makeRoute(Number(filter))];
+  el('map-credits').open = false;
   el('map-filters').hidden = !!drive;
   for (const button of all('[data-filter]')) button.setAttribute('aria-pressed', button.dataset.filter === filter);
   text(el('map-note'), !drive ? 'Select a station to zoom in.' :

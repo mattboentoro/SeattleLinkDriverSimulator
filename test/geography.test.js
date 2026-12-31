@@ -1769,7 +1769,9 @@ test('long platform names stay on one line beside the line badges and stop code'
   const route = makeRoute(1);
   for (const [code, label] of [[48, 'University of Washington'], [53, "Int'l District / Chinatown"]]) {
     const stop = route.stops.find(st => st.code === code);
-    assert.deepEqual(nameBoard(stop).map.image.labels, ['1', '2', String(code), label]);
+    const board = nameBoard(stop).map.image;
+    assert.deepEqual(board.labels, ['1', '2', String(code), label]);
+    assert.ok(board.fonts.every(font => font.includes('Noto Sans Condensed')));
   }
 });
 
@@ -2065,6 +2067,7 @@ test('platforms retain their live monitors except for the center display at Mary
       const here = screens.filter(face => times(face)[0] === 'Now');
       assert.equal(here.length, screens.length / 2, stop.name);
       assert.deepEqual(times(here[0]), ['Now', '2 min']);
+      assert.ok(here[0].material.map.image.fonts.every(font => font.includes('Noto Sans Condensed')));
       if ((stop.side < 0 && !wallNames) || stop.name === 'SODO') {
         const feeds = faces => faces.map(face => face.material.map.image.labels.join(' ')).sort();
         for (const end of [-1, 1]) {

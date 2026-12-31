@@ -364,7 +364,12 @@ dialog[data-page="map"] { width:min(1050px,calc(100% - 32px)); height:min(856px,
 .map-controls svg { width:18px; }
 #downtown { position:absolute; top:10px; left:10px; height:33px; padding:0 12px; font-size:12px; font-weight:670; }
 #downtown::before { content:""; width:7px; height:7px; background:var(--amber); transform:rotate(45deg); }
-.credit { position:absolute; right:0; bottom:0; padding:3px 7px; color:#cce2ed; background:#0b2032db; font-size:10px; text-decoration:none; border-top-left-radius:6px; }
+.credit { position:absolute; right:0; bottom:0; max-width:min(330px,100%); max-height:100%; overflow:auto;
+  color:#cce2ed; background:#0b2032db; font-size:10px; border-top-left-radius:6px; }
+.credit summary { padding:3px 7px; cursor:pointer; }
+.credit[open] { background:var(--ink); font-size:12px; }
+.credit[open] summary { position:sticky; top:0; background:inherit; padding:8px 12px; }
+.credit p { padding:0 12px 8px; }
 .legend { display:flex; justify-content:center; gap:clamp(8px,2vw,22px); color:#c6d7e4; font-size:11px; margin-top:10px; }
 .legend span { display:flex; align-items:center; gap:6px; }
 .legend span::before { content:""; border:2px solid var(--line); border-radius:50%; width:6px; height:6px; }

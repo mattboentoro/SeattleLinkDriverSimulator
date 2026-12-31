@@ -49,10 +49,17 @@ async function launchFromMenu() {
   await difficulty.getByRole('button', { name: 'Hard' }).click();
   await page.keyboard.press('m');
   assert.ok(await page.isVisible('#map-panel'));
+  assert.ok(await page.isHidden('#download-data'));
+  await page.click('#map-credits summary');
+  assert.ok(await page.isVisible('#download-data'));
+  assert.equal(await page.getAttribute('#download-data','href'),'Link-Driver-map.json');
   await page.keyboard.press('Escape');
   assert.ok(await page.isHidden('#panel') && await page.isVisible('#setup'));
   assert.equal(await selectedLevel(), 'Hard');
   await page.click('#close-setup');
+  await page.click('#home [data-help]');
+  assert.equal(await page.locator('#help-panel a').getAttribute('download'),'Link-Driver.html');
+  await page.click('#understood');
   await page.click('#home .tools [data-audio]');
   await page.click(practice);
   assert.ok(await page.isHidden('#difficulty'));
@@ -61,6 +68,7 @@ async function launchFromMenu() {
   await page.click('[data-terminal="other"]');
   await page.selectOption('#training-origin',{label:'Judkins Park'});
   await page.locator('#setup').getByRole('button',{name:'Route Map',exact:true}).click();
+  assert.ok(await page.isHidden('#download-data'));
   assert.ok(!requests.includes('station-blocks.js'));
   await page.locator('#stop-list button').filter({hasText:'Stadium'}).click();
   await page.waitForFunction(()=>window.stationBlocks?.tiles.length>0);
@@ -133,7 +141,7 @@ async function play(mobile) {
   await page.waitForSelector('#home:visible, #notice:visible');
   assert.ok(await page.isVisible(mainGame) && await page.isVisible(practice), await get('#notice'));
   assert.ok(await page.isHidden('#loading'));
-  assert.ok(await page.evaluate(() => ['Highway Gothic', 'Inter', 'Barlow'].every(name =>
+  assert.ok(await page.evaluate(() => ['Highway Gothic', 'Inter', 'Barlow', 'Noto Sans Condensed'].every(name =>
     [...document.fonts].some(face => face.family.includes(name) && face.status === 'loaded'))));
   assert.ok(await page.isHidden('#setup'));
   const origin = page.locator('#training-origin'), visibility = page.locator('#hud-toggle');
