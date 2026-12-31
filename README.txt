@@ -444,8 +444,10 @@ web stream (G-9FF5NKDBSK). Deploy previews, local builds and both copies
 of the game HTML omit the tag. The tag sends page_view on page load and
 play_click when Start is confirmed, not when the setup dialog opens or
 the game finishes loading. The Play event includes route_id (1 or 2) and
-game_mode (main or practice). No Tag Manager workspace or event setup is
-needed. Verify both events in GA4 Realtime on the production site.
+game_mode (main or practice). Keep play_click marked as a key event in
+GA4 Admin > Events so Google sends it immediately instead of waiting to
+batch it as the browser leaves the home page. No Tag Manager workspace
+is needed. Verify both events in GA4 Realtime on the production site.
 
 Mount Rainier and the Cascades
 The title and driving views use src\mountains.webp, rendered from public
