@@ -176,12 +176,8 @@ export function nameBoard(stop) {
     codePill(c, stop.services, stop.code, 32, h / 2, size);
     const avail = w - left - 34;
     c.font = `600 ${name.length <= 12 ? 125 : 100}px ${sans}`;
-    const cut = name.includes(' / ') ? name.indexOf(' / ') + 2 : name.indexOf(' ', Math.floor(name.length * .38));
-    if (cut > 0 && c.measureText(name).width > avail * 1.42) {
-      c.font = `600 91px ${sans}`;
-      c.fillText(name.slice(0, cut), left + avail / 2, 65, avail);
-      c.fillText(name.slice(cut + 1), left + avail / 2, 166, avail);
-    } else c.fillText(name, left + avail / 2, h * .49, avail);
+    if (c.measureText(name).width > avail * 1.42) c.font = `600 91px ${sans}`;
+    c.fillText(name, left + avail / 2, h * .49, avail);
     // The enamel wears at the folded edges, not through the lettering.
     const rng = random(stop.code);
     c.fillStyle = '#ffffff36';

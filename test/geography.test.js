@@ -22,7 +22,7 @@ import { buildBusBase, busBases } from '../src/bus-bases.js';
 import { lakeCrossing, mast, riverBend } from '../src/scenery.js';
 import { overheadRoads, roadBridge } from '../src/overpasses.js';
 import { stationArchitecture } from '../src/station-architecture.js';
-import { stationSigns } from '../src/signs.js';
+import { nameBoard, stationSigns } from '../src/signs.js';
 import { platformEquipment } from '../src/station-details.js';
 import { stationSite } from '../src/station-sites.js';
 import { buildExtensionRoad, extensionRoads } from '../src/extension-roads.js';
@@ -42,12 +42,12 @@ const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol H
   'Westlake', 'Symphony', 'Pioneer Square', 'International District/Chinatown'];
 
 // Record painted labels, but raycast the real sign and support geometry.
-function signCanvas(t) {
+function signCanvas(t, textWidth = 120) {
   const gradient = () => ({ addColorStop(){} });
   const ctx = { fillRect(){}, clearRect(){}, strokeRect(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){}, setLineDash(){},
     moveTo(){}, lineTo(){}, bezierCurveTo(){}, arc(){}, closePath(){}, fill(){}, clip(){}, drawImage(){},
     translate(){}, scale(){}, rotate(){}, save(){}, restore(){},
-    measureText: () => ({ width: 120 }), createLinearGradient: gradient, createRadialGradient: gradient };
+    measureText: () => ({ width: textWidth }), createLinearGradient: gradient, createRadialGradient: gradient };
   globalThis.document = { createElement() {
     const canvas = { labels: [], fonts: [], getContext: () => c };
     const c = { ...ctx, canvas, fillText(value) {
@@ -1763,6 +1763,15 @@ function assertCabView(root, route, stop, face, delta) {
     assert.ok(ray.intersectObject(root)[0]?.object === face, `${stop.name} obstructed at ${delta}`);
   }
 }
+
+test('long platform names stay on one line beside the line badges and stop code', t => {
+  signCanvas(t, 1150);
+  const route = makeRoute(1);
+  for (const [code, label] of [[48, 'University of Washington'], [53, "Int'l District / Chinatown"]]) {
+    const stop = route.stops.find(st => st.code === code);
+    assert.deepEqual(nameBoard(stop).map.image.labels, ['1', '2', String(code), label]);
+  }
+});
 
 test('Chinatown has one inward-facing name at the center of each platform in both directions', t => {
   signCanvas(t);
