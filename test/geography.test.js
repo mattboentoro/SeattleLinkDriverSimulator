@@ -276,6 +276,104 @@ test('each pantograph touches the rendered contact wire on grades and both track
   }
 });
 
+test('waiting riders shift weight without moving their marks or lifting either sole', async t => {
+  signCanvas(t);
+  const { Riders } = await import('../src/riders.js');
+  const route = makeRoute(1,true), drive = new Drive(route);
+  const root = new Group(), crowd = new Riders(root);
+  setTrack(route);
+  const { s, side } = drive.stop, ground = route.height(s)+.523;
+  const eye = new Vector3(...route.geo.track.point(s,0,ground+1.55));
+  const soles = mesh => {
+    const p = new Vector3(), left = new Box3(), right = new Box3();
+    for (let i=0; i<mesh.geometry.attributes.position.count; i++) {
+      mesh.getVertexPosition(i,p);
+      const foot = p.x<0 ? left : right;
+      p.applyMatrix4(mesh.matrixWorld);
+      assert.ok(p.y>=ground-.001,'Foot below the tiles');
+      if (p.y<ground+.003) foot.expandByPoint(p);
+    }
+    for (const box of [left,right]) {
+      const size = box.getSize(p);
+      assert.ok(size.x*size.z>.02,'Heel and toe must both be planted');
+    }
+    return [left,right];
+  };
+  const poses = [];
+  for (const time of [0,3,6]) {
+    drive.time = time;
+    if (time===6) eye.y+=50;
+    crowd.update(drive,eye);
+    root.updateMatrixWorld(true);
+    const commuters = root.children.filter(o=>o.isSkinnedMesh && o.visible);
+    assert.equal(commuters.length,drive.plan.board.length+7);
+    for (const [i,[at,across]] of [[4,2.51],[6.33,3.031],[8.66,3.552]].entries()) {
+      const target = new Vector3(...route.geo.track.point(s+at,side*across,ground));
+      const mesh = commuters.find(o=>o.position.distanceTo(target)<.004);
+      assert.ok(mesh,`Missing commuter at ${at}`);
+      const feet = soles(mesh), hips = mesh.skeleton.bones[0].position;
+      if (!time) poses.push({ feet, hips:hips.clone(), detail:mesh.geometry.index.count });
+      else {
+        assert.ok(hips.distanceTo(poses[i].hips)>.001);
+        for (const [j,box] of feet.entries()) {
+          const before = poses[i].feet[j].getCenter(new Vector3());
+          assert.ok(box.getCenter(new Vector3()).distanceTo(before)<.003);
+        }
+        if (time===6) assert.ok(mesh.geometry.index.count<poses[i].detail/2);
+      }
+    }
+  }
+  dispose(root);
+});
+
+test('boarding keeps a support foot planted and seated passengers follow the articulated car', async t => {
+  signCanvas(t);
+  const { Riders } = await import('../src/riders.js');
+  const { Train } = await import('../src/train.js');
+  const route = makeRoute(2), drive = new Drive(route,route.stops.findIndex(st=>st.code===53));
+  const root = new Group();
+  const logo = { naturalWidth:1, naturalHeight:1 };
+  setTrack(route);
+  const train = new Train(root,route,{link:logo,agency:logo,nose:logo});
+  const riders = new Riders(root,train), eye = new Vector3(...route.geo.track.point(drive.s,0,1.8));
+  const update = progress => {
+    drive.transfer = progress;
+    train.move(drive.s,drive.platform ? 1 : 0,drive.stop.side);
+    riders.update(drive,eye);
+    root.updateMatrixWorld(true);
+  };
+  const p = new Vector3();
+  let stepped = false;
+  for (let i=0; i<=20; i++) {
+    update(i/20);
+    const slots = drive.plan.board;
+    for (const [j,slot] of slots.entries()) {
+      const next = slots.indexOf(slot+8);
+      if (next<0) continue;
+      const gap = riders.pool[j].position.distanceTo(riders.pool[next].position);
+      assert.ok(gap>.42,`Riders overlap at door ${slot%8} on step ${i}`);
+    }
+    const mesh = riders.pool[0], minimum = [Infinity,Infinity];
+    for (let j=0; j<mesh.geometry.attributes.position.count; j++) {
+      mesh.getVertexPosition(j,p);
+      const k = Number(p.x>0);
+      minimum[k] = Math.min(minimum[k],p.y);
+    }
+    assert.ok(Math.abs(Math.min(...minimum))<.001,`Lost contact at step ${i}`);
+    stepped ||= Math.max(...minimum)>.04;
+  }
+  assert.ok(stepped,'Feet must alternate rather than slide');
+  const relative = (slot,i) => train.segments[Math.floor((slot%8)/2)].pivot.worldToLocal(riders.pool[i].position.clone());
+  const seats = new Map(drive.plan.board.map((slot,i)=>[slot,relative(slot,i)]));
+  drive.completeStop(true);
+  drive.s = route.junction.switchAt+135;
+  update(0);
+  for (const [i,slot] of [...drive.plan.stay,...drive.plan.leave].entries())
+    assert.ok(relative(slot,i).distanceTo(seats.get(slot))<.001,'Passenger moved relative to their car');
+  for (const mesh of riders.pool.slice(seats.size)) assert.equal(mesh.visible,false);
+  dispose(root);
+});
+
 test('station anchors survive distance compression and route reversal', () => {
   for (const line of [1, 2]) {
     const out = makeRoute(line), back = makeRoute(line, true);

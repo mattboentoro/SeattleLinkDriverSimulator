@@ -472,6 +472,27 @@ qubodup, based on a texture by titus.
 https://opengameart.org/content/high-res-tree-textures
 https://opengameart.org/content/leafy-treeplant-branch
 
+Commuters
+In passenger service, people keep their places on the platform while
+shifting their weight or looking at their phones. Steps follow the distance
+to the train doors. Once aboard, passengers move with their section of the
+car. Nearby riders use more detailed faces, hands, hair and clothing.
+
+The head and hand meshes and face colors in src\rider-meshes.json and
+src\rider-faces.webp use MakeHuman's CC0 assets. The clothing, accessories,
+posing and material shaders are built in the game. No external assets are
+downloaded during the build or while playing.
+https://static.makehumancommunity.org/about/license.html
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+https://github.com/makehumancommunity/mpfb2/tree/894957c40086d0751655c05fd75554014d186503/src/mpfb/data
+
+To rebuild the face and hand assets, run python tools\pack_riders.py
+<folder> with numpy and Pillow. In that folder put MPFB's 3dobjs\base.obj,
+rigs\standard\weights.default.json and the uncompressed *-young.target
+files from targets\macrodetails for the four shapes listed in the script.
+Copy the diffuse PNG from each corresponding system pack skins\young_*
+folder, using the folder name as the PNG filename (e.g. young_asian_male.png).
+
 Train and lettering
 The two-car model is based on Seattle's Kinkisharyo Series 1 vehicles.
 The interior combines elements of the E-Suite refurbishment with the

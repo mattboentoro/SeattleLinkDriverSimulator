@@ -272,6 +272,7 @@ export function dispose(root, includingShared = false) {
   const items = new Set();
   root.traverse(o => {
     if (o.isInstancedMesh) items.add(o);
+    if (o.isSkinnedMesh) items.add(o.skeleton);
     if (o.isReflector) items.add(o.getRenderTarget());
     if (o.geometry && (includingShared || !shared.has(o.geometry))) items.add(o.geometry);
     if (o.material && (includingShared || !shared.has(o.material))) {

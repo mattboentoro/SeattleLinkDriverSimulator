@@ -14,6 +14,7 @@ import { busLivery } from './service-vehicles.js';
 import { Train, LENGTH } from './train.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
+import { portraits } from './rider-details.js';
 import { Governor, standard, ultra } from './quality.js';
 
 const passengerEye = 11.93;
@@ -44,6 +45,8 @@ export class View {
     cover.needsUpdate = true;
     trackScans.image = assets.track;
     trackScans.needsUpdate = true;
+    portraits.image = assets.faces;
+    portraits.needsUpdate = true;
     leaves.image = assets.canopies;
     leaves.needsUpdate = true;
     plateAtlas.image = assets.plates;
@@ -94,6 +97,7 @@ export class View {
     detail.dispose();
     cover.dispose();
     trackScans.dispose();
+    portraits.dispose();
     plateAtlas.dispose();
     busAtlas.dispose();
     carAtlas.dispose();
@@ -236,7 +240,6 @@ export class View {
     this.train.move(s, d.slide, d.stop.side);
     this.train.info.update(d);
     const azimuth = this.pan + this.orbitSide * .718;
-    if (!d.training) this.riders.update(d);
     const vibration = Math.sin(s * 1.97) * d.v * .00039 + Math.sin(d.time * 76) * d.shake * .104;
     const wide = c.aspect > 2;
     sightline.value = 0;
@@ -293,6 +296,7 @@ export class View {
       c.position.set(x + dist * Math.sin(a), Math.max(minimum, y + radius * Math.sin(angle)), z - dist * Math.cos(a));
       c.lookAt(x, y, z);
     }
+    if (!d.training) this.riders.update(d,c.position);
     this.world.update(d, this.mode, enclosed, Math.sin(azimuth), underground, c, this.scene.fog.far);
     const [x, y, z] = point(this.mode === 0 ? s + 15 : s - 21);
     this.draw(x, z, this.mode === 3 ? enclosed : underground, y);
