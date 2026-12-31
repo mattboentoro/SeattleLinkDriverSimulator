@@ -380,6 +380,29 @@ async function play(mobile) {
   await click('#pause-btn');
   assert.ok(await page.isVisible('#pause-panel'));
   assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|points/i);
+  await screenshot('pause');
+  assert.ok(await page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const title = box('#panel-title'), resume = box('#resume');
+    const audio = box('#pause-panel [data-audio]'), full = box('#pause-panel [data-full]');
+    const help = box('#pause-panel [data-help]'), home = box('#pause-panel [data-home]');
+    return Math.abs(title.left + title.width / 2 - innerWidth / 2) < 1 &&
+      resume.bottom < audio.top && audio.bottom < help.top && help.top === home.top &&
+      (full.width ? audio.top === full.top && audio.left === help.left && full.left === home.left :
+        audio.width === resume.width);
+  }));
+  const sound = '#pause-panel [data-audio]', full = '#pause-panel [data-full]';
+  await click(sound);
+  assert.equal(await get(sound), 'Sound Off');
+  assert.equal(await page.getAttribute(sound, 'aria-pressed'), 'false');
+  await click(sound);
+  assert.equal(await page.getAttribute(sound, 'aria-pressed'), 'true');
+  if (!mobile && await page.isVisible(full)) {
+    await click(full);
+    await page.waitForSelector(`${full}[aria-pressed="true"]`);
+    await click(full);
+    await page.waitForSelector(`${full}[aria-pressed="false"]`);
+  }
   await click('#pause-panel [data-home]');
   await click(practice);
   assert.equal(await get('#start span'), 'Start Practice Run');

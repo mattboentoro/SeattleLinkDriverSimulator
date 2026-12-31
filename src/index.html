@@ -22,7 +22,7 @@
     <symbol id="mute" viewBox="0 0 24 24"><path d="M11 4 5.8 9H2v6h3.8l5.2 5zM16 9l6 6m0-6-6 6"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8.5 6v12m7-12v12"/></symbol>
-    <symbol id="house" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/></symbol>
+    <symbol id="house" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/></symbol>
     <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 5 1.8c-.95 1-2.3 1.2-2.3 2.5M12 17v-.2"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.5c0-1.7 1.45-2.5 2.86-1.68l12.1 7.49c1.37.84 1.37 2.54 0 3.38l-12.1 7.49C6.45 22 5 21.2 5 19.5Z"/></symbol>
     <symbol id="map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/></symbol>
@@ -279,14 +279,14 @@
       <button class="primary" id="map-done">Done</button>
     </section>
     <section id="pause-panel" class="panel-body" hidden>
-      <button class="primary" id="resume"><svg><use href="#play"/></svg>Resume Driving</button>
+      <button class="primary" id="resume"><svg aria-hidden="true"><use href="#play"/></svg>Resume Driving</button>
       <div class="settings">
-        <button class="secondary" data-help><svg><use href="#help"/></svg>How to Play</button>
-        <button class="secondary" data-home title="End this run and return to the main menu"><svg><use href="#house"/></svg>Main Menu</button>
+        <button data-audio aria-label="Sound" aria-pressed="true"><svg aria-hidden="true"><use href="#sound"/></svg><span>Sound On</span></button>
+        <button data-full aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3h7v7m0-7-7 7M10 21H3v-7m0 7 7-7"/></svg>Full Screen</button>
       </div>
       <div class="settings">
-        <button class="secondary" data-audio><svg><use href="#sound"/></svg><span>Sound On</span></button>
-        <button class="secondary" data-full><svg><use href="#expand"/></svg>Full Screen</button>
+        <button data-help><svg aria-hidden="true"><use href="#help"/></svg>How to Play</button>
+        <button data-home title="End this run and return to the main menu"><svg aria-hidden="true"><use href="#house"/></svg>Main Menu</button>
       </div>
     </section>
     <section id="end-panel" class="panel-body" hidden>

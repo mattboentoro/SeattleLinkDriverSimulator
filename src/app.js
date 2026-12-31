@@ -393,10 +393,13 @@ function camera(mode, hint = true) {
 function audioUI() {
   for (const button of all('[data-audio]')) {
     const desc = sound.enabled ? 'Mute Audio' : 'Enable Audio';
+    const label = button.querySelector('span');
     button.title = desc;
-    button.setAttribute('aria-label', desc);
     button.querySelector('use').setAttribute('href', sound.enabled ? '#sound' : '#mute');
-    if (button.querySelector('span')) text(button.querySelector('span'), sound.enabled ? 'Sound On' : 'Sound Off');
+    if (label) {
+      button.setAttribute('aria-pressed', sound.enabled);
+      text(label, sound.enabled ? 'Sound On' : 'Sound Off');
+    } else button.setAttribute('aria-label', desc);
   }
 }
 
@@ -467,6 +470,9 @@ function wireControls() {
         if (playing()) toast(b.title);
       }
     };
+  });
+  document.addEventListener('fullscreenchange', () => {
+    el('pause-panel').querySelector('[data-full]').setAttribute('aria-pressed', !!document.fullscreenElement);
   });
   all('[data-help]').forEach(b => b.onclick = () => showPage('help'));
   all('[data-home]').forEach(b => b.onclick = home);

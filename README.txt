@@ -343,8 +343,9 @@ Controls
   C / 1-4     Cycle or select cab, chase, passenger, orbit
   H           Hide or show the controls (desktop)
   M / Esc     Map / pause
-From Pause, choose Resume Driving to continue or Main Menu to end the
-current run and choose a mode.
+While paused, you can toggle sound or full screen (where supported).
+Closing How to Play returns you to the pause menu. Choose Resume Driving
+to continue or Main Menu to end the current run and choose a mode.
 
 The Brake and Power pedals are translucent at rest. Hold a pedal or its
 key to build force and see the percentage. With both pedals released, the
