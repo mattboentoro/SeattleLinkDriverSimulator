@@ -3,7 +3,9 @@ LINK SIMULATOR | Seattle
 Play
 Choose Main Game for scored passenger service or Practice Mode for free
 driving. In the setup dialog, choose a line and direction. Main Game
-starts at the terminal. Practice Mode also lets you pick a starting station.
+starts at the terminal and lets you choose Easy, Medium (default) or Hard.
+Drive Again keeps your difficulty. Practice Mode lets you pick a starting
+station instead.
 The website downloads the game only when you start the run. For offline
 play, download Link-Driver.html from How to Play and open it in a browser
 with WebGL 2.
@@ -119,9 +121,10 @@ Between stations, look for the joints in the round tunnel rings, lighted
 walkways and cable trays. The I-90 and Bellevue tunnels have flatter roofs.
 
 Trackside signals and buses
-Each eligible stretch between stations has a 50% chance of a work stop
-or blocked crossing on each run. If several crossings share a stretch,
-only one is picked, at random. The Chinatown switch is always active.
+Each eligible stretch between stations has a chance of a work stop or
+blocked crossing on each run: 25% on Easy, 50% on Medium or in Practice
+Mode, and 75% on Hard. If several crossings share a stretch, only one is
+picked, at random. The Chinatown switch is always active.
 
 On the 1 Line, watch for S Holgate St, S Dakota St or S Columbian Way,
 S Orcas St or S Graham St, and S Rose St or S Cloverdale St.
@@ -367,9 +370,10 @@ of the next marker to stop the clock. Boarding time does not count. The
 clock pauses with the game and disappears at the final platform.
 
 The allowance includes acceleration, speed limits, braking and, for any
-planned red signal, a stop, three-second wait and restart. The game adds
-10 seconds and rounds up to the next 30-second mark. The clock keeps
-running at signals because their delays are already included.
+planned red signal, a stop, three-second wait and restart. Easy adds 30
+seconds, Medium adds 10 and Hard adds none. The game then rounds up to
+the next 30-second mark. The clock keeps running at signals because their
+delays are already included.
 
 The clock uses the line color for previews and times of 30 seconds or more.
 It turns yellow at 0:29 and red below 0:10. With controls hidden, the
@@ -408,7 +412,7 @@ branch. Leave the base directory at the repository root. netlify.toml
 selects Node 22, runs npm run build, and publishes dist/site. The index is
 the main menu, not an extra landing page. It uses a static preview;
 the detailed map layers load on zoom. Start opens Link-Driver.html with
-the selected line, direction, station, training and audio settings.
+the selected line, direction, station, difficulty, training and audio settings.
 Production builds use Netlify's URL for the canonical page, link previews,
 game metadata and sitemap.xml. Set PUBLIC_SITE_URL to the public origin
 (including https://) to override it or prepare a manual production build.

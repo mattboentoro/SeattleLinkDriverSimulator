@@ -50,6 +50,11 @@ function selectRoute(line, reverse = route.reverse) {
   }
 }
 
+function selectDifficulty(difficulty) {
+  for (const button of all('[data-difficulty]'))
+    button.setAttribute('aria-pressed', button.dataset.difficulty === difficulty);
+}
+
 function openSetup(mode) {
   const practice = mode === 'practice';
   setup.dataset.mode = mode;
@@ -57,6 +62,7 @@ function openSetup(mode) {
   text(el('setup-title'), practice ? 'Practice Mode' : 'Main Game');
   text(el('setup-description'), practice ? 'Training & Free Roam' : 'Standard Passenger Service');
   text(el('start').querySelector('span'), practice ? 'Start Practice Run' : 'Start Main Game');
+  el('difficulty').hidden = practice;
   setup.querySelector('.station-choice').hidden = !practice;
   setup.showModal();
   setup.scrollTop = 0;
@@ -215,12 +221,13 @@ function hideEdgeControls() {
   if (hud.hidden) recenter.hidden = true;
 }
 
-function start(training, origin) {
+function start(training, origin, difficulty) {
   setup.close();
   if (!view) {
     if (!el('loading').hidden) return;
     const options = new URLSearchParams({ line:route.line, reverse:+route.reverse, origin,
       training:+training, muted:+!sound.enabled });
+    if (!training) options.set('difficulty', difficulty);
     el('home').hidden = true;
     el('loading').hidden = false;
     location.assign(`Link-Driver.html#${options}`);
@@ -233,7 +240,8 @@ function start(training, origin) {
   document.body.classList.remove('selecting');
   el('home').hidden = true;
   showHud(true);
-  drive = new Drive(route, origin, { training });
+  drive = new Drive(route, origin, { training, difficulty });
+  if (!training) selectDifficulty(drive.difficulty);
   refreshMode();
   document.body.style.setProperty('--run-color', route.color);
   text(el('run-line'), route.line);
@@ -424,9 +432,11 @@ function wireControls() {
   el('close-setup').onclick = () => setup.close();
   el('start').onclick = () => {
     const training = setup.dataset.mode === 'practice';
-    start(training, training ? trainingOrigin.selectedIndex : 0);
+    const difficulty = setup.querySelector('[data-difficulty][aria-pressed="true"]').dataset.difficulty;
+    start(training, training ? trainingOrigin.selectedIndex : 0, difficulty);
   };
-  el('again').onclick = () => start(drive.training, drive.origin);
+  el('again').onclick = () => start(drive.training, drive.origin, drive.difficulty);
+  all('[data-difficulty]').forEach(button => button.onclick = () => selectDifficulty(button.dataset.difficulty));
   all('[data-line]').forEach(button => {
     button.onclick = () => {
       const line = Number(button.dataset.line);
@@ -638,6 +648,6 @@ export function initialize(View, assets) {
   });
   if (!launch) selectRoute(1);
   wireControls();
-  if (launch) start(options.get('training')==='1', first);
+  if (launch) start(options.get('training')==='1', first, options.get('difficulty') ?? undefined);
   else el('home').hidden = false;
 }

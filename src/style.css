@@ -528,7 +528,7 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .mode-card { padding:4.5% 5%; gap:10px; min-height:calc(var(--column)*.46); }
   .mode-copy > span { font-size:12.5px; line-height:1.35; }
 }
-@media(max-width:445px),(max-height:550px) {
+@media(max-width:445px),(max-height:575px) {
   .setup-content { padding:18px; gap:14px; }
   .setup-header { gap:9px; margin-bottom:0; }
   .setup-header .mode-icon { width:36px; height:36px; }
@@ -546,8 +546,7 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   #setup { width:min(680px,calc(100% - var(--left) - var(--right))); max-height:calc(100dvh - 20px); }
   .setup-content { grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px 18px; padding:14px 18px; }
   .setup-header { grid-column:1/-1; }
-  .line-choice { grid-row:span 2; display:flex; flex-direction:column; }
-  #setup[data-mode="practice"] .line-choice { grid-row:span 3; }
+  .line-choice { grid-row:span 3; display:flex; flex-direction:column; }
   #map-button { min-height:28px; }
   .departure { display:flex; flex-direction:column; }
   #setup .departure .label { margin:0; line-height:28px; }

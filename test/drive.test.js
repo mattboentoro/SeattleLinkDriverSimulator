@@ -129,6 +129,20 @@ test('interlocks hold the train and the service reward is paid once, after seali
   assert.equal(d.score, 110);
 });
 
+test('difficulty adjusts the station preview and deadline before rounding to half minutes', () => {
+  const route = makeRoute(2);
+  const lake = route.stops.findIndex(stop => stop.name === 'Judkins Park');
+  for (const [difficulty, first, crossing] of [['easy', 90, 90], ['medium', 60, 90], ['hard', 60, 60]]) {
+    for (const [origin, seconds] of [[0, first], [lake, crossing]]) {
+      const d = new Drive(route, origin, { difficulty });
+      assert.equal(d.stationSeconds, seconds);
+      d.completeStop(true);
+      d.tick(1);
+      assert.equal(d.stationSeconds, seconds - 1);
+    }
+  }
+});
+
 test('the station clock starts on sealing and previews the next leg as soon as the train stops in the zone', t => {
   t.mock.method(Math, 'random', () => .1);
   const d = new Drive(makeRoute(1));
@@ -323,28 +337,44 @@ test('releasing a brake resets its force and lets passengers avoid a jolt', () =
   assert.ok(d.v > 0);
 });
 
-test('the same route can have blocked or clear work sites and crossings on different runs', t => {
-  let roll = .1;
+test('difficulty changes work and crossing chances but never removes the Chinatown stop', t => {
+  let roll;
   t.mock.method(Math, 'random', () => roll);
+  const route = makeRoute(2);
+  for (const [difficulty, chance] of [['easy', .25], ['medium', .5], ['hard', .75]]) {
+    for (const hazard of ['work', 'traffic']) {
+      const index = route.legs.findIndex(leg => leg.hazard === hazard);
+      roll = chance - .001;
+      const blocked = new Drive(route, index, { difficulty });
+      roll = chance;
+      const clear = new Drive(route, index, { difficulty });
+      assert.equal(blocked.stationSeconds, difficulty === 'easy' ? 120 : 90);
+      assert.equal(clear.stationSeconds, difficulty === 'easy' ? 90 : 60);
+      assert.deepEqual(clear.legs.filter(leg => leg.hazard), [route.junction]);
+      for (const d of [blocked, clear]) serve(d);
+      assert.equal(blocked.leg.hazard, hazard);
+      if (hazard === 'traffic') assert.equal(blocked.leg.obstacle, route.legs[index].crossings.at(-1));
+      assert.ok(blocked.red);
+      assert.ok(!clear.leg.hazard && !clear.red);
+      assert.equal(clear.target, clear.distance);
+      clear.s = blocked.leg.obstacle - 1;
+      clear.v = 5;
+      run(clear, 1);
+      assert.ok(clear.s > blocked.leg.obstacle && !clear.crashes);
+      assert.equal(route.legs[index].hazard, hazard);
+    }
+  }
+});
+
+test('Practice ignores Main Game difficulty and keeps the original untimed stop plan', t => {
   const route = makeRoute(1);
-  for (const hazard of ['work','traffic']) {
-    const index = route.legs.findIndex(leg => leg.hazard === hazard);
-    roll = .1;
-    const blocked = new Drive(route,index);
-    roll = .9;
-    const clear = new Drive(route,index);
-    assert.equal(blocked.stationSeconds, 90);
-    assert.equal(clear.stationSeconds, 60);
-    for (const d of [blocked,clear]) serve(d);
-    assert.equal(blocked.leg.hazard,hazard);
-    assert.ok(blocked.red);
-    assert.ok(!clear.leg.hazard && !clear.red);
-    assert.equal(clear.target,clear.distance);
-    clear.s = blocked.leg.obstacle - 1;
-    clear.v = 5;
-    run(clear,1);
-    assert.ok(clear.s > blocked.leg.obstacle && !clear.crashes);
-    assert.equal(route.legs[index].hazard,hazard);
+  let roll;
+  t.mock.method(Math, 'random', () => roll);
+  for (const [difficulty, value] of [['easy', .375], ['hard', .625]]) {
+    roll = value;
+    const practice = new Drive(route, 0, { training: true, difficulty });
+    assert.equal(practice.stationSeconds, null);
+    assert.deepEqual(practice.legs, new Drive(route).legs);
   }
 });
 

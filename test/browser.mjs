@@ -38,14 +38,20 @@ async function launchFromMenu() {
   await page.keyboard.press('Enter');
   assert.equal(await page.textContent('#setup-title'),'Main Game');
   assert.ok(await page.isVisible('#setup') && await page.isHidden('#training-origin'));
-  const mainGap = await startGap('.departure .segments');
+  const difficulty = page.getByRole('group', { name: 'Difficulty' });
+  const selectedLevel = () => difficulty.getByRole('button', { pressed: true }).innerText();
+  assert.equal(await selectedLevel(), 'Medium');
+  const mainGap = await startGap('#difficulty .segments');
+  await difficulty.getByRole('button', { name: 'Hard' }).click();
   await page.keyboard.press('m');
   assert.ok(await page.isVisible('#map-panel'));
   await page.keyboard.press('Escape');
   assert.ok(await page.isHidden('#panel') && await page.isVisible('#setup'));
+  assert.equal(await selectedLevel(), 'Hard');
   await page.click('#close-setup');
   await page.click('#home .tools [data-audio]');
   await page.click(practice);
+  assert.ok(await page.isHidden('#difficulty'));
   assert.equal(await startGap('#training-origin'),mainGap);
   await page.click('[data-line="2"]');
   await page.click('[data-terminal="other"]');
@@ -79,6 +85,13 @@ async function launchFromMenu() {
   await page.click(mainGame);
   assert.ok(await page.isHidden('#training-origin'));
   assert.equal(await page.textContent('#start span'),'Start Main Game');
+  await difficulty.getByRole('button', { name: 'Easy' }).click();
+  await page.click('#start');
+  await page.waitForFunction(()=>!!window.releaseImage);
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('difficulty'), 'easy');
+  await page.evaluate(()=>window.releaseImage());
+  await page.waitForSelector('#station-timer:visible');
+  assert.equal(await page.textContent('#station-time'), '1:30');
   await page.close();
 }
 
@@ -130,9 +143,11 @@ async function play(mobile) {
     assert.equal(await get(button), end === 'other' ? 'Northbound' : mobile ? 'Eastbound' : 'Southbound');
     await click(button);
     assert.equal(await page.getAttribute(button, 'aria-pressed'), 'true');
+    await click(`[data-difficulty="${end === 'other' ? 'easy' : 'medium'}"]`);
     if (end === 'other') await screenshot('main-setup');
     await click('#start');
     assert.equal(await get('#station'), start);
+    assert.equal(await timer.innerText(), end === 'other' ? '1:30' : '1:00');
     await click('#view-button');
     await click('#views button:nth-child(2)');
     await screenshot(`elevated-${end}`);

@@ -17,6 +17,12 @@ const DWELL = 10, FIRST_ARRIVAL = 15;
 const TERMINAL_SPEED = 25 / MPH, SWITCH_COAST_MPH = 14;
 const CLOCK_EPSILON = 1e-8;
 
+const difficulties = {
+  easy:   { extraSeconds: 30, stopChance: .25 },
+  medium: { extraSeconds: 10, stopChance: .50 },
+  hard:   { extraSeconds: 0,  stopChance: .75 }
+};
+
 const goodStop = { points: 5, label: 'Good Stop', color: 0x24ded0 };
 const perfectStop = { points: 10, label: 'Perfect Stop', color: 0x54ef62 };
 
@@ -33,7 +39,7 @@ function timedRun(distance, limit, rolling = 0) {
   return { speed, seconds: fullDistance / speed + speed - rolling };
 }
 
-function stationAllowance({ start, end, slowAt, limit, hazard, stopAt }) {
+function stationAllowance({ start, end, slowAt, limit, hazard, stopAt }, extraSeconds) {
   const cruise = limit / MPH;
   const run = slowAt - (hazard ? stopAt : start), approach = end - slowAt;
   // The speed at the 25 mph board must be reachable from the last stop
@@ -46,7 +52,7 @@ function stationAllowance({ start, end, slowAt, limit, hazard, stopAt }) {
     const signalLimit = hazard === 'switch' ? SWITCH_COAST_MPH / MPH : cruise;
     seconds += timedRun(stopAt - start, signalLimit).seconds + SIGNAL_HOLD + powerRamp;
   }
-  return Math.ceil((seconds + 10) / 30) * 30;
+  return Math.ceil((seconds + extraSeconds) / 30) * 30;
 }
 
 function opposingTimetable({ stops, legs }) {
@@ -125,11 +131,10 @@ function planShower(route, origin) {
 
 // Keep at most one stop between stations. Pick the site once per run,
 // without moving any physical crossings or changing another drive's signals.
-function planLeg(leg) {
+function planLeg(leg, stopChance) {
   if (!leg.crossings && leg.hazard !== 'work') return leg;
-  // Half of the draw leaves the leg clear. Split the other half evenly
-  // among the eligible streets, keeping the usual signal and stop offsets.
-  const draw = Math.random() * 2;
+  // Spread the blocked portion of the draw evenly across eligible streets.
+  const draw = Math.random() / stopChance;
   if (draw >= 1) return { ...leg, hazard: undefined };
   if (leg.hazard === 'work') return leg;
   const obstacle = leg.crossings[Math.floor(draw * leg.crossings.length)];
@@ -138,13 +143,19 @@ function planLeg(leg) {
 }
 
 export class Drive {
-  constructor(route, origin = 0, { training = false } = {}) {
+  constructor(route, origin = 0, { training = false, difficulty = 'medium' } = {}) {
     this.route = route;
     this.training = training;
+    this.difficulty = training ? 'medium' : difficulty;
+    if (!Object.hasOwn(difficulties, this.difficulty)) {
+      console.warn('Unknown difficulty, using Medium:', this.difficulty);
+      this.difficulty = 'medium';
+    }
+    const { extraSeconds, stopChance } = difficulties[this.difficulty];
     this.origin = this.next = origin;
     this.opposingStops = opposingTimetable(route);
-    this.legs = route.legs.map(planLeg);
-    this.allowances = training ? [] : this.legs.map(stationAllowance);
+    this.legs = route.legs.map(leg => planLeg(leg, stopChance));
+    this.allowances = training ? [] : this.legs.map(leg => stationAllowance(leg, extraSeconds));
     this.results = route.stops.map((_, i) => i < origin ? 'before' : 'next');
     this.state = 'driving';
     this.s = route.stops[origin].s;
