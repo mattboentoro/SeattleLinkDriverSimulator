@@ -327,6 +327,11 @@ below 1 mph and 0 only at a full stop. The gauge turns red when the
 overspeed warning is active.
 Both screens stay live even with the controls hidden.
 
+On the HUD, LIMIT shows the current speed limit. The ring around NEXT
+counts down the remaining distance. A lower limit starts orange and turns
+red at 25% remaining. A higher limit stays green. On a station approach,
+the green ring previews the departure limit. Keep to LIMIT until it changes.
+
 Look down in Cab view for the printed Link service map between the
 screens and the indicator lamps. The stacked numbers identify the lines
 and stop code. Both lines share the lower strip from Lynnwood through

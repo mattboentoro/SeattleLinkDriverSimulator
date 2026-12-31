@@ -298,6 +298,65 @@ test('coasting eases down to 15 mph without accelerating a slow or stopped train
   assert.equal(d.jolts, 0);
 });
 
+test('the next limit counts down to the board, including boards moved past crossings', t => {
+  t.mock.method(Math, 'random', () => .9);
+  for (const [name, reverse] of [['Lynnwood City Center', false], ['Spring District', false], ['Overlake Village', true]]) {
+    const route = makeRoute(2, reverse);
+    const d = new Drive(route, route.stops.findIndex(stop => stop.name === name));
+    assert.equal(d.nextLimit, null);
+    serve(d);
+    d.s = d.stop.s - 341;
+    assert.equal(d.nextLimit, null);
+    d.s = d.stop.s - 340;
+    assert.equal(d.nextLimit.remaining, 1);
+    d.s = (d.s + d.leg.slowAt) / 2;
+    const halfway = d.nextLimit;
+    assert.equal(halfway.remaining, .5);
+    assert.ok(halfway.mph < d.limit);
+    run(d, 2);
+    assert.deepEqual(d.nextLimit, halfway);
+    d.s = (d.s + d.leg.slowAt) / 2;
+    assert.equal(d.nextLimit.remaining, .25);
+    d.s = d.leg.slowAt - .5;
+    assert.equal(d.nextLimit.distance, .5);
+    assert.ok(d.nextLimit.remaining > 0 && d.nextLimit.remaining < .01);
+    d.s = d.leg.slowAt;
+    assert.equal(d.limit, halfway.mph);
+    const departure = d.nextLimit;
+    assert.ok(departure.mph > d.limit);
+    assert.equal(departure.remaining, 1);
+    d.s = d.stop.s - departure.distance / 4;
+    assert.equal(d.nextLimit.remaining, .25);
+    d.s = d.stop.s;
+    assert.equal(d.nextLimit, null);
+    serve(d);
+    assert.equal(d.limit, departure.mph);
+  }
+});
+
+test('the final approach has no higher departure limit to preview', () => {
+  const route = makeRoute(1, true);
+  const d = new Drive(route, route.stops.length - 2, { training: true });
+  d.completeStop(false);
+  d.s = d.leg.slowAt;
+  assert.equal(d.nextLimit, null);
+});
+
+test('short approaches start with a full ring at departure or when the switch cue ends', () => {
+  const route = makeRoute(2);
+  for (const name of ['Westlake', 'International District/Chinatown']) {
+    const d = new Drive(route, route.stops.findIndex(stop => stop.name === name), { training: true });
+    d.completeStop(false);
+    if (d.junction) {
+      d.s = d.leg.stopAt;
+      run(d, SIGNAL_HOLD);
+      assert.equal(d.nextLimit, null);
+      d.s = d.junctionCueEnd;
+    }
+    assert.equal(d.nextLimit.remaining, 1);
+  }
+});
+
 test('sustained braking builds force, warns, then jolts passengers once per application', () => {
   const d = new Drive(makeRoute(2));
   serve(d);

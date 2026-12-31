@@ -433,6 +433,21 @@ async function play(mobile) {
     await page.waitForSelector('#signal[data-aspect="green"]');
     assert.match(await get('#target'), /^Platform · \d+ ft$/);
     assert.ok(await page.isHidden('#toast'));
+    const nextLimit = page.getByRole('progressbar', { name: 'Next speed limit' });
+    assert.ok(await nextLimit.isHidden());
+    await page.keyboard.down('Space');
+    await nextLimit.waitFor();
+    assert.equal(await nextLimit.getAttribute('data-tone'), 'caution');
+    assert.match(await nextLimit.innerText(), /^25\s+NEXT$/);
+    assert.ok(await page.locator('.limit-stack :is(b,strong)').evaluateAll(labels =>
+      labels.every(label => getComputedStyle(label).fontFamily.includes('Highway Gothic'))));
+    await screenshot('next-limit');
+    await page.waitForFunction(() => Number(document.querySelector('#slow').getAttribute('aria-valuenow')) <= 25);
+    await page.keyboard.up('Space');
+    assert.equal(await nextLimit.getAttribute('data-tone'), 'danger');
+    await page.waitForFunction(() => document.querySelector('#limit').textContent === '25');
+    assert.equal(await nextLimit.getAttribute('data-tone'), 'safe');
+    assert.equal(await get('#next-limit'), '55');
     await click('#pause-btn');
     await click('#pause-panel [data-home]');
     await click(practice);

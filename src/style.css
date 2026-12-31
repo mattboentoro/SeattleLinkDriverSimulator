@@ -255,7 +255,7 @@ h1 span { color:var(--mint); }
 #score-toast .score { color:white; padding:0 12px 0 0; height:auto; border-radius:0; border-right:1px solid var(--border); }
 #score-toast[data-tone="plus"] { color:var(--mint); }
 #score-toast[data-tone="minus"] { color:#ffada1; }
-.instruments { position:absolute; bottom:var(--bottom); left:var(--left); display:flex; gap:12px; align-items:center; }
+.instruments { position:absolute; bottom:var(--bottom); left:var(--left); display:flex; gap:24px; align-items:center; }
 .dial { width:clamp(142px,13vw,184px); aspect-ratio:1; border:1px solid #9cbdd74d; border-radius:50%; display:flex; flex-direction:column; justify-content:center; align-items:center;
   background:radial-gradient(circle at top,#243d52,#071627f5 70%); position:relative; box-shadow:0 8px 30px #00101c3b; }
 .gauge { width:100%; height:100%; position:absolute; inset:0; }
@@ -265,14 +265,25 @@ h1 span { color:var(--mint); }
 .dial strong { font-size:clamp(44px,4.4vw,64px); letter-spacing:-.075em; line-height:1.05; font-weight:720; font-variant-numeric:tabular-nums; transform:translateX(-.04em); }
 .dial .label { letter-spacing:.17em; font-size:12px; }
 #traction { position:absolute; bottom:8.3%; text-transform:uppercase; color:var(--mint); font-size:11px; letter-spacing:.11em; font-weight:750; }
-.limit-stack { display:grid; gap:6px; justify-items:center; }
-.speed-sign { display:grid; place-items:center; line-height:1.1; padding:4px 7px; color:#0a1d2b; background:#fff; border:2px solid; border-radius:6px; outline:2px solid #fff; box-shadow:0 3px 15px #05142640; }
-.speed-sign b { font-weight:800; font-size:10px; letter-spacing:.03em; }
-.speed-sign strong { font-size:28px; letter-spacing:-.06em; font-weight:800; }
+.limit-stack { display:grid; justify-items:center; flex:none; color:#0a1d2b; text-align:center; font:54px/.65 "Highway Gothic",sans-serif; }
+.limit-stack b,.limit-stack strong { font-weight:400; text-box:trim-both cap alphabetic; }
+.speed-sign,#slow {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; aspect-ratio:1;
+  gap:.08em; background:white; box-shadow:0 3px 15px #05142640;
+}
+.speed-sign { width:1em; border:2px solid; border-radius:6px; outline:2px solid #fff; }
+.speed-sign b { font-size:min(15px,.29em); letter-spacing:.03em; }
+.speed-sign strong { font-size:.6em; letter-spacing:-.04em; }
 .fast .dial strong,.fast #traction { color:var(--red); }
 .fast .gauge #needle { stroke:var(--red); }
 .fast .speed-sign { outline:3px solid #ff725e; }
-#slow { padding:6px 8px; font-size:11px; color:var(--amber); font-weight:700; text-align:center; line-height:1.3; border-radius:8px; max-width:82px; }
+#slow { position:relative; width:.95em; gap:.065em; border-radius:50%; margin-top:-.2em; transform:translateX(.5em); }
+#slow svg { position:absolute; inset:0; width:100%; height:100%; stroke:#e7eaed; stroke-width:5.5; }
+#limit-progress { stroke:#f79324; stroke-linecap:butt; }
+#slow[data-tone="danger"] #limit-progress { stroke:#e13735; }
+#slow[data-tone="safe"] #limit-progress { stroke:#009b58; }
+#slow strong { font-size:min(22px,.42em); letter-spacing:-.03em; }
+#slow b { font-size:min(9px,.21em); letter-spacing:.04em; }
 .action-area { position:absolute; display:grid; gap:9px; justify-items:stretch; bottom:var(--bottom); width:clamp(264px,33vw,374px); left:50%; transform:translateX(-50%); }
 #guide { padding:15px 19px; text-align:center; --tone:#fff; }
 #guide[data-tone="safe"] { --tone:var(--mint); }
@@ -570,16 +581,13 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .dial strong { font-size:min(10vw,48px); }
   .dial .label { font-size:9px; }
   #traction { font-size:8px; }
-  .speed-sign { padding:4px; }
-  .speed-sign b { font-size:8px; }
-  .speed-sign strong { font-size:21px; }
-  #slow { max-width:44px; padding:5px 2px; font-size:10px; }
   .panel-header { padding:16px 17px 12px; }
   .panel-body { padding:2px 17px 19px; }
 }
 @media(max-height:705px) and (orientation:landscape) {
   :root { --gap:13px; }
   .tool { width:40px; height:40px; }
+  .instruments { max-width:calc(32vw - var(--left) - 4px); }
   .dial { width:124px; }
   .dial strong { font-size:38px; }
   #traction { font-size:9px; }
@@ -610,10 +618,6 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .dial .label { font-size:9px; }
   .dial strong { font-size:32px; }
   #traction { font-size:7px; }
-  .speed-sign { padding:3px; }
-  .speed-sign b { font-size:8px; }
-  .speed-sign strong { font-size:19px; }
-  #slow { max-width:47px; font-size:9px; }
   .controller { width:clamp(147px,23vw,182px); gap:5px; }
   .pedal kbd { font-size:9px; padding:1px 3px; }
   .score { height:39px; padding:0 10px; }
@@ -638,6 +642,16 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
 }
 @media(max-width:800px) and (orientation:landscape) {
   #notices { top:auto; max-width:80%; }
+}
+@media(max-width:735px),(max-height:500px) {
+  .limit-stack { font-size:38px; }
+}
+@media(max-width:735px) {
+  .limit-stack { width:38px; }
+  #slow { width:1em; margin-top:5px; transform:none; }
+}
+@media(max-width:350px),(max-width:565px) and (orientation:landscape) {
+  .limit-stack { font-size:32px; }
 }
 @media(max-width:480px) {
   #hud-toggle[aria-expanded="false"] { left:auto; right:var(--right); }

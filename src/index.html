@@ -180,7 +180,13 @@
       </div>
       <div class="limit-stack">
         <div class="speed-sign"><b>LIMIT</b><strong id="limit">25</strong></div>
-        <span class="tile" id="slow" hidden></span>
+        <div id="slow" role="progressbar" aria-label="Next speed limit" hidden>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="19.5"/>
+            <circle id="limit-progress" cx="24" cy="24" r="19.5" pathLength="100" transform="rotate(-90 24 24)"/>
+          </svg>
+          <strong id="next-limit"></strong><b>NEXT</b>
+        </div>
       </div>
     </div>
     <section class="action-area">

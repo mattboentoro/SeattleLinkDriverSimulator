@@ -320,15 +320,23 @@ function draw() {
     stationTimer.dataset.tone = d.platform || seconds >= EARLY_SECONDS ? 'line' : seconds >= 10 ? 'caution' : 'danger';
     text(el('station-time'), seconds === 0 ? 'Late' : formatTime(seconds));
   }
-  const junction = d.junction && d.s < d.leg.signal + 18;
+  const junction = d.junction && d.s < d.junctionCueEnd;
   text(el('limit'), d.limit);
   text(el('speed'), d.speedText);
   text(el('traction'), d.traction);
   el('needle').setAttribute('stroke-dasharray', `${d.mph * 1.25} 100`);
   hud.classList.toggle('fast', d.overspeeding);
-  const nextLimit = !junction && d.leg && d.limit > 25 && d.distance < 340;
-  el('slow').hidden = !nextLimit;
-  if (nextLimit) text(el('slow'), `25 in ${feet(d.leg.slowAt - d.s)}`);
+  const nextLimit = d.nextLimit;
+  const preview = el('slow');
+  preview.hidden = !nextLimit;
+  if (nextLimit) {
+    const percent = nextLimit.remaining * 100;
+    text(el('next-limit'), nextLimit.mph);
+    el('limit-progress').setAttribute('stroke-dasharray', `${percent} 100`);
+    preview.dataset.tone = nextLimit.mph > d.limit ? 'safe' : percent <= 25 ? 'danger' : 'caution';
+    preview.setAttribute('aria-valuenow', Math.ceil(percent));
+    preview.setAttribute('aria-valuetext', `${nextLimit.mph} mph in ${feet(nextLimit.distance)}`);
+  }
   const [guide, color] = d.guidance();
   const side = d.stop.side === 1 ? 'Right' : 'Left';
   text(el('instruction'), guide);

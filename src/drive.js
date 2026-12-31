@@ -1,6 +1,7 @@
 import { terrainAt } from './routes.js';
 
 export const MPH = 2.236936;
+export const APPROACH_LIMIT = 25;
 export const ZONE = 7;
 export const SIGNAL_HOLD = 3;
 export const EARLY_SECONDS = 30;
@@ -14,7 +15,7 @@ export const JOLT_LEVEL = .6;
 const JOLT_SPEED = 2, RELEASE_CUE = .4;
 export const HEADWAY = 120;
 const DWELL = 10, FIRST_ARRIVAL = 15;
-const TERMINAL_SPEED = 25 / MPH, SWITCH_COAST_MPH = 14;
+const TERMINAL_SPEED = APPROACH_LIMIT / MPH, SWITCH_COAST_MPH = 14;
 const CLOCK_EPSILON = 1e-8;
 
 const difficulties = {
@@ -247,11 +248,25 @@ export class Drive {
     if (this.platform) return this.allowances[this.next] ?? null;
     return this.deadline === null ? 0 : Math.ceil(this.deadline - this.time - CLOCK_EPSILON);
   }
-  get limit() { return !this.leg || this.s >= this.leg.slowAt ? 25 : this.leg.limit; }
+  get limit() { return !this.leg || this.s >= this.leg.slowAt ? APPROACH_LIMIT : this.leg.limit; }
+  get nextLimit() {
+    const leg = this.leg;
+    if (!leg || this.platform) return null;
+    // After the approach board, preview the limit that takes effect on departure.
+    const beforeBoard = this.s < leg.slowAt;
+    const mph = beforeBoard ? APPROACH_LIMIT : this.legs[this.next]?.limit;
+    if (mph === undefined || mph === this.limit) return null;
+    const start = beforeBoard ? Math.max(leg.end - 340, this.junctionCueEnd ?? leg.start) : leg.slowAt;
+    const end = beforeBoard ? leg.slowAt : leg.end;
+    if (this.s < start || this.s >= end) return null;
+    const distance = end - this.s;
+    return { mph, distance, remaining: distance / (end - start) };
+  }
   get mph() { return this.v * MPH; }
   get speedText() { return this.stopped ? '0' : String(Math.max(1, Math.round(this.mph))); }
   get overspeeding() { return this.mph > this.limit + 1.5; }
   get junction() { return this.leg?.hazard === 'switch'; }
+  get junctionCueEnd() { return this.junction ? this.leg.signal + 18 : null; }
   get trainingSwitch() { return this.training && this.junction; }
   get target() { return this.red ? this.leg.stopAt - this.s : this.distance; }
   get waitingAtSignal() {
@@ -492,12 +507,12 @@ export class Drive {
       return [this.red ? 'Brake for red signal' : 'Brake now', 'caution'];
     }
     if (this.overspeeding) return [`Slow to ${this.limit} mph`, 'danger'];
-    if (this.limit > 25 && this.mph > 25) {
+    if (this.limit > APPROACH_LIMIT && this.mph > APPROACH_LIMIT) {
       const untilLimit = this.leg.slowAt - this.s;
-      const brakeToLimit = brakeDistance(this.v, this.brakeLevel, 24.5 / MPH, true);
+      const brakeToLimit = brakeDistance(this.v, this.brakeLevel, (APPROACH_LIMIT - .5) / MPH, true);
       if (untilLimit < brakeToLimit + this.v * (this.traction === 'Brake' ? 2.3 : .85))
-        return ['Brake to 25 mph', 'caution'];
-      if (untilLimit < brakeToLimit + this.v * 2.4) return ['Coast · 25 mph ahead', 'caution'];
+        return [`Brake to ${APPROACH_LIMIT} mph`, 'caution'];
+      if (untilLimit < brakeToLimit + this.v * 2.4) return [`Coast · ${APPROACH_LIMIT} mph ahead`, 'caution'];
     }
     if (this.brakeLevel && margin > 10 && this.target < 120) return ['Ease off brake', 'normal'];
     if (margin < this.v * 2.1) return ['Coast · prepare to brake', 'caution'];

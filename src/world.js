@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { SIGNAL_HOLD, ZONE, stopZone } from './drive.js';
+import { APPROACH_LIMIT, SIGNAL_HOLD, ZONE, stopZone } from './drive.js';
 import { terrainAt, trackStep } from './routes.js';
 import { opposingTraffic } from './train.js';
 import { bellevueStop, inAirport, inBellevue, nearBellevue } from './geography.js';
@@ -777,7 +777,7 @@ function switchBlades(root, route) {
 function signals(root, leg, index, route) {
   const b = new Parts(root);
   speedSign(root, b, leg.start + 25, leg.limit);
-  speedSign(root, b, leg.slowAt, 25);
+  speedSign(root, b, leg.slowAt, APPROACH_LIMIT);
   const s = leg.signal;
   const junction = leg.hazard === 'switch';
   const id = `S${String(index + 1).padStart(2, '0')}`;
