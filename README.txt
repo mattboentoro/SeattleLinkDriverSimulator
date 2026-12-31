@@ -298,8 +298,8 @@ the destination. Changing line or direction resets it to the first station.
 Hold Power to depart immediately. Intermediate stops are optional. When stopped within
 23 ft of a marker, you can practice the doors without waiting for boarding.
 Close them before applying power. Signals, speed guidance and collision
-recovery still work, but there are no points, passengers or missed-stop
-penalties. Training ends at the far terminal. Choose Main Game on the
+recovery still work, but there are no points, passengers or station
+deadlines. Training ends at the far terminal. Choose Main Game on the
 main menu to return to passenger service.
 
 On desktop, press H in either mode to hide or show the controls and
@@ -357,6 +357,26 @@ zero. Serve the final station with points left to win. The Game won screen
 shows your score, stations served, passengers boarded, trip time (minutes
 and seconds), missed stops, passenger jolts and crashes. Skipping the final
 station is not a win.
+
+Station timer (Main Game)
+At a station, the clock shows the time allowed to reach the next stop.
+It starts when the doors finish closing. Come to a full stop within 23 ft
+of the next marker to stop the clock. Boarding time does not count. The
+clock pauses with the game and disappears at the final platform.
+
+The allowance includes acceleration, speed limits, braking and, for any
+planned red signal, a stop, three-second wait and restart. The game adds
+10 seconds and rounds up to the next 30-second mark. The clock keeps
+running at signals because their delays are already included.
+
+The clock uses the line color for previews and times of 30 seconds or more.
+It turns yellow at 0:29 and red below 0:10. With controls hidden, the
+clock appears at 0:29 and stays visible through Late until you arrive.
+
+Stop with at least 30 seconds remaining to earn +10 Early. Running out of
+time costs 10 points. These adjustments apply once per station, separate
+from the usual +10 for serving it or -20 for missing it. A missed stop
+starts the next countdown immediately.
 
 Artwork
 artwork\seattle-link-simulator.png is the 1080 x 1080 square logo.

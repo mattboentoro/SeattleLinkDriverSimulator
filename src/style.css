@@ -102,7 +102,7 @@ svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; st
 .eyebrow { display:flex; gap:.5em; align-items:center; font-size:calc(var(--column)*.061);
   padding-left:.16em; text-transform:uppercase; letter-spacing:.127em; font-weight:740; line-height:1; }
 .rails { width:1.88em; height:.94em; stroke:none; fill:var(--mint); }
-h1 { white-space:nowrap; margin:-.06em 0 calc(var(--column)*.126) -.022em; font:italic 800 calc(var(--column)/5.41)/.965 Barlow,Impact,sans-serif;
+h1 { white-space:nowrap; margin:-.06em 0 .4em -.022em; font:italic 800 calc(var(--column)/5.41)/.965 Barlow,Impact,sans-serif;
   letter-spacing:-.027em; word-spacing:-.03em; text-shadow:0 4px 19px #00172913; }
 h1 span { color:var(--mint); }
 .modes { display:grid; gap:calc(var(--column)*.044); grid-auto-rows:1fr; }
@@ -205,20 +205,28 @@ h1 span { color:var(--mint); }
 @media(min-width:1136px) and (min-height:706px) {
   #hud:has(+ #hud-toggle:not([hidden])) #notices { top:53px; }
 }
-.flight { position:absolute; top:var(--top); left:var(--left); right:var(--right); display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.flight { margin:var(--top) var(--right) 0 var(--left); min-height:80px; padding-bottom:10px;
+  display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .route-inset { padding:12px 17px 12px 13px; min-width:268px; max-width:min(425px,49vw); gap:13px; text-align:left; }
 .route-inset svg { color:#b9cbd8; width:19px; margin-left:auto; }
 .run-dest { display:grid; gap:2px; }
 .run-dest strong { font-size:18px; letter-spacing:-.036em; font-weight:710; line-height:1.17; overflow-wrap:anywhere; }
 .run-dest .label { font-size:10px; font-weight:730; letter-spacing:.12em; }
-.subrow { position:absolute; top:calc(var(--top) + 80px); left:var(--left); gap:7px; }
-.subrow .tile,#recenter { display:flex; align-items:center; gap:8px; padding:0 13px; border-radius:30px; font-size:13px; font-weight:650; height:39px; }
-.subrow svg,#recenter svg { width:18px; }
+.subrow { position:relative; width:fit-content; margin:0 var(--right) 8px var(--left); gap:7px; }
+.subrow .count,#view-button,#station-timer,#recenter { display:flex; align-items:center; gap:8px; padding:0 13px; border-radius:30px; font-size:13px; font-weight:650; height:39px; }
+.subrow svg,#station-timer svg,#recenter svg { width:18px; }
+#run-line,#station-timer { background:var(--run-color); }
+#station-timer { justify-content:center; gap:6px; min-width:86px; padding-inline:12px; pointer-events:none;
+  font-size:15px; font-weight:720; font-variant-numeric:tabular-nums; }
+#station-timer[data-tone="caution"] { background:#f6b32b; }
+#station-timer[data-tone="danger"] { background:#cf3635; }
+#hud-toggle ~ #station-timer { position:absolute; left:var(--left); top:var(--top); }
+#hud-toggle ~ #station-timer[data-tone="line"] { display:none; }
 #recenter { color:var(--mint); justify-self:center; width:fit-content; }
 #hud-toggle + #recenter { position:absolute; inset:auto 0 var(--bottom); margin:auto; }
 #view-button .caret { width:15px; }
 #view-button[aria-expanded="true"] .caret { transform:rotate(180deg); }
-#views { position:absolute; z-index:5; top:calc(var(--top) + 127px); left:var(--left); display:grid; padding:6px; gap:2px; width:180px; background:#0a1d30f5; }
+#views { --width:180px; position:absolute; z-index:5; top:calc(100% + 8px); left:max(0px,100% - var(--width)); display:grid; padding:6px; gap:2px; width:var(--width); background:#0a1d30f5; }
 #views button { padding:9px 12px; border-radius:8px; font-size:14px; font-weight:600; justify-content:space-between; }
 #views button[aria-pressed="true"] { background:#215653; color:var(--mint); }
 #door-monitor { position:absolute; right:var(--right); top:calc(var(--top) + 62px); width:clamp(150px,19vw,294px); aspect-ratio:1.6;
@@ -379,7 +387,7 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
 #notice,noscript { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:12; width:min(420px,90%); border-radius:16px; padding:26px; background:#112638; box-shadow:0 0 0 180vmax #031320e8; }
 
 @media(max-width:1135px) {
-  #notices { top:calc(var(--top) + 133px); max-width:46%; }
+  #notices { top:auto; max-width:46%; }
 }
 @media(max-width:1000px) {
   #home { padding-left:max(4.7vw,var(--left)); background:linear-gradient(90deg,#031528fa,#071e35d9 30%,#071d3052 51%,transparent 69%); }
@@ -401,13 +409,11 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   #home { --tool-size:clamp(40px,calc(var(--column)*.108),64px);
     padding:max(164px,calc(var(--top) + 115px)) 0 var(--menu-bottom); justify-content:center;
     background:linear-gradient(transparent calc(var(--hero-height)*.66),var(--ink) var(--hero-height)); }
-  .select-panel { margin-bottom:0; }
+  .select-panel { margin-bottom:min(2.5dvh,20px); }
 }
 @media(max-width:735px) and (orientation:portrait) {
   :root { --gap:13px; }
   #home .tools { gap:7px; }
-  .select-panel { margin-bottom:min(2.5dvh,20px); }
-  h1 { margin-bottom:.4em; }
   .tool,.score { height:41px; }
   .tool { width:41px; }
   .tool svg { width:19px; }
@@ -421,10 +427,10 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .score { padding:0 12px; gap:6px; }
   .score strong { font-size:17px; }
   .score svg { width:16px; }
-  .subrow { top:calc(var(--top) + 81px); }
-  #door-monitor { top:calc(var(--top) + 79px); width:36vw; }
+  .flight { min-height:81px; }
+  #door-monitor { position:relative; inset:auto; margin:0 var(--right) 10px auto; width:36vw; }
   #door-monitor span { font-size:8px; }
-  #notices { top:calc(var(--top) + 128px); width:max-content; max-width:92%; }
+  #notices { width:max-content; max-width:92%; }
   #notices .tile { font-size:12px; }
   .action-area { width:min(410px,calc(100% - 26px)); bottom:calc(var(--bottom) + 150px); gap:7px; }
   #door { min-height:49px; }
@@ -457,8 +463,7 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .route-inset { padding:9px; gap:9px; min-width:210px; }
   .run-dest strong { font-size:15px; }
   .route-inset .badge { height:34px; font-size:19px; }
-  .subrow { top:calc(var(--top) + 66px); }
-  #views { top:calc(var(--top) + 110px); }
+  .flight { min-height:66px; }
   .action-area { width:34vw; gap:6px; }
   #guide { padding:9px 10px; }
   #instruction { font-size:15px; }
@@ -491,7 +496,7 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .route-inset { max-width:39vw; }
   .route-inset>svg,.stats [data-audio] { display:none; }
   #door-monitor { top:calc(var(--top) + 51px); width:23vw; }
-  #views { top:calc(var(--top) + 111px); max-height:calc(100% - 140px); overflow-y:auto; background:#0b2135; }
+  #views { max-height:calc(100dvh - 140px); overflow-y:auto; background:#0b2135; }
   #views button { padding:7px; }
   #notices { top:calc(var(--top) + 53px); max-width:38%; }
   #notices .tile { padding:6px 11px; font-size:11px; }
@@ -503,10 +508,15 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .action-area #recenter { margin-bottom:6px; }
 }
 @media(max-width:800px) and (orientation:landscape) {
-  #notices { top:calc(var(--top) + 116px); max-width:80%; }
+  #notices { top:auto; max-width:80%; }
+}
+@media(max-width:480px) {
+  #hud-toggle[aria-expanded="false"] { left:auto; right:var(--right); }
+  #station-timer:not([hidden],[data-tone="line"]) + #score-toast { top:calc(var(--top) + 47px); }
 }
 @media(max-width:350px) and (orientation:portrait) {
-  #notices { top:calc(var(--top) + 162px); }
+  .subrow { gap:5px; }
+  #view-button,.subrow .count { gap:5px; padding-inline:9px; }
 }
 @media(max-width:565px) and (orientation:landscape) {
   #home { padding-top:calc(var(--top) + 55px); }
@@ -547,7 +557,7 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
 @media(pointer:coarse) {
   #hud kbd { display:none; }
   #views button { min-height:40px; }
-  #views { width:164px; }
+  #views { --width:164px; }
 }
 @media(prefers-reduced-motion:reduce) { * { transition:none!important; } }
 @media(max-width:735px) and (orientation:portrait) {
@@ -561,7 +571,6 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .panel-header h2 { font-size:22px; }
   .map-head b { font-size:14px; }
   #map-note { font-size:11px; }
-  #door-monitor:not([hidden]) ~ #notices { top:calc(var(--top) + 188px); }
   .route-inset>svg { display:block; width:15px; }
 }
 @media(max-height:520px) and (orientation:landscape) {

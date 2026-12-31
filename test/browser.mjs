@@ -113,7 +113,12 @@ async function play(mobile) {
     [...document.fonts].some(face => face.family.includes(name) && face.status === 'loaded'))));
   assert.ok(await page.isHidden('#setup'));
   const origin = page.locator('#training-origin'), visibility = page.locator('#hud-toggle');
-  const scoreToast = page.locator('#score-toast');
+  const scoreToast = page.locator('#score-toast'), timer = page.locator('#station-timer');
+  const timerStyle = () => page.evaluate(() => {
+    const pill = document.getElementById('station-timer');
+    const { fontSize, backgroundColor, color } = getComputedStyle(pill);
+    return { visible: !!pill.offsetWidth, fontSize, backgroundColor, color };
+  });
   assert.ok(await origin.isHidden());
   await screenshot('home');
   const north = 'Lynnwood City Center', far = mobile ? 'Downtown Redmond' : 'Federal Way Downtown';
@@ -186,6 +191,9 @@ async function play(mobile) {
   assert.equal(await page.getAttribute('[data-line][aria-pressed=true]', 'data-line'), mobile ? '2' : '1');
   await click('#start');
   assert.equal(await get('#station'), north);
+  assert.equal(await timer.innerText(), '1:00');
+  const preview = await timerStyle();
+  assert.equal(preview.backgroundColor, await page.locator('#run-line').evaluate(el => getComputedStyle(el).backgroundColor));
   await page.mouse.move(viewport.width / 2, 3);
   if (mobile) {
     await page.keyboard.press('h');
@@ -193,7 +201,7 @@ async function play(mobile) {
   } else {
     await visibility.click();
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
-    assert.ok(await page.isHidden('#hud') && await visibility.isHidden() && await scoreToast.isHidden());
+    assert.ok(await page.isHidden('#hud') && await visibility.isHidden() && await scoreToast.isHidden() && await timer.isHidden());
     await page.keyboard.press('h');
     assert.ok(await page.isVisible('#hud'));
   }
@@ -201,6 +209,12 @@ async function play(mobile) {
   await click('#door');
   await page.waitForFunction(() => Number(document.querySelector('#onboard').textContent) > 3);
   assert.ok(await page.isVisible('#door-monitor'));
+  assert.equal(await timer.innerText(), '1:00');
+  if (mobile) assert.ok(await page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    return box('#station-timer').right < box('.count').left && box('.count').right < box('#view-button').left &&
+      box('#view-button').bottom < box('#door-monitor').top;
+  }));
   await screenshot('transfer');
   await click('#view-button');
   await click('#views button:nth-child(3)');
@@ -223,6 +237,13 @@ async function play(mobile) {
     await page.keyboard.press('4');
     assert.ok(await scoreToast.isVisible() && await page.isHidden('#toast'));
     await screenshot('score-gain');
+  }
+  const countdown = await timerStyle();
+  assert.equal(countdown.visible, mobile, 'At departure the timer is visible only with controls shown');
+  assert.equal(countdown.fontSize, preview.fontSize);
+  assert.equal(countdown.backgroundColor, preview.backgroundColor);
+  assert.equal(countdown.color, 'rgb(255, 255, 255)');
+  if (!mobile) {
     await scoreToast.waitFor({state:'hidden'});
     assert.ok(await page.isHidden('#hud'));
     await page.keyboard.press('h');
@@ -352,6 +373,7 @@ async function play(mobile) {
   assert.ok(await page.isHidden('#hud') && await visibility.isHidden());
   await page.keyboard.press('h');
   assert.ok(await page.isVisible('#training-badge'));
+  assert.ok(await timer.isHidden());
   assert.ok(await page.isHidden('#points'));
   assert.ok(await page.isHidden('#onboard'));
   assert.ok(await page.isEnabled('#power-btn'));

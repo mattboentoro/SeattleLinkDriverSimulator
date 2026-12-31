@@ -129,6 +129,92 @@ test('interlocks hold the train and the service reward is paid once, after seali
   assert.equal(d.score, 110);
 });
 
+test('the station clock starts on sealing and previews the next leg as soon as the train stops in the zone', t => {
+  t.mock.method(Math, 'random', () => .1);
+  const d = new Drive(makeRoute(1));
+  assert.equal(d.stationSeconds, 60);
+  run(d, 75);
+  d.toggleDoors();
+  run(d, 75);
+  assert.equal(d.stationSeconds, 60);
+  d.toggleDoors();
+  d.tick(1.5);
+  assert.equal(d.doors, 'closed');
+  assert.equal(d.stationSeconds, 60);
+  run(d, 59);
+  assert.equal(d.stationSeconds, 1);
+  d.s = d.stop.s - ZONE;
+  d.v = .1;
+  run(d, 1, false, true);
+  assert.ok(d.platform);
+  assert.equal(d.stationSeconds, 90);
+  run(d, 100);
+  assert.equal(d.stationSeconds, 90);
+  assert.equal(d.score, 110);
+  serve(d);
+  assert.equal(d.stationSeconds, 90);
+  d.s = d.leg.stopAt;
+  run(d, SIGNAL_HOLD);
+  assert.ok(!d.red);
+  assert.equal(d.stationSeconds, 90 - SIGNAL_HOLD);
+});
+
+test('a rolling train is late once, even in the zone, and can still earn the service reward', () => {
+  const d = new Drive(makeRoute(2));
+  serve(d);
+  run(d, 59);
+  assert.equal(d.stationSeconds, 1);
+  d.s = d.stop.s - ZONE;
+  d.v = 1;
+  run(d, 1);
+  assert.equal(d.stationSeconds, 0);
+  assert.equal(d.score, 100);
+  run(d, 1);
+  run(d, 2, false, true);
+  assert.deepEqual(d.events.filter(e => e.text === 'Late'), [{ type: 'points', text: 'Late', change: -10 }]);
+  serve(d);
+  assert.equal(d.score, 110);
+  assert.ok(d.stationSeconds > 0);
+});
+
+test('a late miss stacks both penalties, starts a fresh clock and can lose the run on the next deadline', t => {
+  t.mock.method(Math, 'random', () => .9);
+  const d = new Drive(makeRoute(1));
+  serve(d);
+  run(d, 120);
+  assert.equal(d.score, 100);
+  d.s = d.stop.s + ZONE;
+  d.v = 1;
+  d.tick(1 / 60);
+  assert.equal(d.score, 80);
+  assert.equal(d.stationSeconds, 60);
+  d.score = 10;
+  run(d, 60);
+  assert.equal(d.score, 0);
+  assert.equal(d.state, 'lost');
+  assert.equal(d.events.filter(e => e.text === 'Late').length, 2);
+});
+
+test('Early pays once on stopping with at least 30 seconds left, before the separate service reward', () => {
+  const route = makeRoute(2);
+  const origin = route.stops.findIndex(s => s.name === 'Judkins Park');
+  for (const [travel, bonus] of [[59, 10], [60, 10], [60.25, 0]]) {
+    const d = new Drive(route, origin);
+    assert.equal(d.stationSeconds, 90);
+    d.completeStop(true);
+    run(d, travel - .25);
+    d.s = d.stop.s - ZONE;
+    d.v = .1;
+    d.tick(.25, false, true);
+    assert.ok(d.platform);
+    assert.equal(d.score, 110 + bonus);
+    run(d, 100);
+    assert.deepEqual(d.events.filter(e => e.text === 'Early'), bonus ? [{ type: 'points', text: 'Early', change: 10 }] : []);
+    serve(d);
+    assert.equal(d.score, 120 + bonus);
+  }
+});
+
 test('power builds while held, coasts on release and restarts gently', () => {
   const d = new Drive(makeRoute(2));
   serve(d);
@@ -215,6 +301,8 @@ test('the same route can have blocked or clear work sites and crossings on diffe
     const blocked = new Drive(route,index);
     roll = .9;
     const clear = new Drive(route,index);
+    assert.equal(blocked.stationSeconds, 90);
+    assert.equal(clear.stationSeconds, 60);
     for (const d of [blocked,clear]) serve(d);
     assert.equal(blocked.leg.hazard,hazard);
     assert.ok(blocked.red);
@@ -348,6 +436,9 @@ test('a short service wins only after unloading and closing the final doors', ()
   serve(d);
   const passengers = d.onboard;
   d.s = d.stop.s;
+  assert.equal(d.stationSeconds, null);
+  run(d, 90);
+  assert.equal(d.score, 120);
   d.toggleDoors();
   run(d, 10);
   assert.equal(d.onboard, 0);
@@ -356,7 +447,7 @@ test('a short service wins only after unloading and closing the final doors', ()
   assert.equal(d.won, false);
   run(d, 1);
   assert.equal(d.won, true);
-  assert.deepEqual([d.score, d.served, d.missed, d.boarded], [120, 2, 0, passengers]);
+  assert.deepEqual([d.score, d.served, d.missed, d.boarded], [130, 2, 0, passengers]);
   const duration = d.time;
   run(d, 5, true);
   assert.equal(d.time, duration);
@@ -381,9 +472,11 @@ test('speeding costs points and skipping a stop is charged once', () => {
 test('training can pass every station and recover from collisions without a score or passengers', t => {
   t.mock.method(Math, 'random', () => .1);
   const d = new Drive(makeRoute(1), 0, { training: true });
+  assert.equal(d.stationSeconds, null);
   run(d, 1, true);
   assert.ok(d.s > 0);
   assert.equal(d.next, 1);
+  assert.equal(d.stationSeconds, null);
   run(d, 600, true);
   assert.equal(d.state, 'finished');
   assert.equal(d.stop.name, d.route.destination);
@@ -429,7 +522,8 @@ for (const line of [1, 2]) for (const reversed of [false, true]) {
     for (let i = 0; i < n; i++) {
       assert.equal(d.next, i);
       serve(d);
-      assert.equal(d.score, 100 + (i + 1) * 10);
+      const early = d.events.filter(e => e.text === 'Early').length;
+      assert.equal(d.score, 100 + (i + 1 + early) * 10);
       if (i === n - 1) break;
       // React to the same cues as a player, four times a second.
       for (let j = 0; j < 120 * 4 && !d.platform; j++) {

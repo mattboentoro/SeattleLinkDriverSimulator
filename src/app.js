@@ -1,4 +1,4 @@
-import { Drive, JOLT_LEVEL, SIGNAL_HOLD, clamp, feet } from './drive.js';
+import { Drive, EARLY_SECONDS, JOLT_LEVEL, SIGNAL_HOLD, clamp, feet } from './drive.js';
 import { makeRoute, lines, terrainAt } from './routes.js';
 import { RailMap } from './map.js';
 import { basemap, landmarks } from './geography.js';
@@ -7,13 +7,14 @@ import { Sound } from './audio.js';
 const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
+const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const text = (node, value) => {
   if (node.textContent !== String(value)) node.textContent = value;
 };
 const canvas = el('scene'), panel = el('panel'), setup = el('setup'), sound = new Sound();
 const trainingOrigin = el('training-origin'), hud = el('hud'), hudToggle = el('hud-toggle');
 const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
-const recenter = el('recenter'), scoreToast = el('score-toast');
+const recenter = el('recenter'), scoreToast = el('score-toast'), stationTimer = el('station-timer');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const held = { power: new Set(), brake: new Set() };
 let route = makeRoute(1), drive, view, map;
@@ -134,8 +135,7 @@ function showResults() {
   text(el('riders'), drive.boarded);
   text(el('crashes'), drive.crashes);
   text(el('jolts'), drive.jolts);
-  const seconds = Math.floor(drive.time);
-  text(el('trip-time'), `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+  text(el('trip-time'), formatTime(Math.floor(drive.time)));
 }
 
 function showPage(name) {
@@ -180,6 +180,7 @@ function home() {
   document.body.classList.add('selecting');
   el('home').hidden = false;
   hud.hidden = true;
+  stationTimer.hidden = true;
   refreshMode();
   view.menu(route);
 }
@@ -193,11 +194,12 @@ function refreshMode() {
 function showHud(visible) {
   closeViews();
   hud.hidden = !visible;
-  // Dock both overlays outside the hidden HUD without restarting the score timer.
+  // Move the live overlays rather than restarting them when the HUD changes.
   if (visible) {
     el('guide').before(recenter);
+    hud.querySelector('.subrow').prepend(stationTimer);
     el('notices').prepend(scoreToast);
-  } else hudToggle.after(recenter, scoreToast);
+  } else hudToggle.after(recenter, stationTimer, scoreToast);
   recenter.hidden = true;
   hudToggle.setAttribute('aria-expanded', visible);
   text(hudToggle.querySelector('span'), visible ? 'Hide controls' : 'Show controls');
@@ -232,7 +234,7 @@ function start(training, origin) {
   showHud(true);
   drive = new Drive(route, origin, { training });
   refreshMode();
-  el('run-line').style.background = route.color;
+  document.body.style.setProperty('--run-color', route.color);
   text(el('run-line'), route.line);
   toastUntil = scoreUntil = 0;
   clearInputs();
@@ -292,6 +294,12 @@ function draw() {
   if (!d.training) {
     text(el('points'), d.score);
     text(el('onboard'), d.onboard);
+  }
+  const seconds = d.stationSeconds;
+  stationTimer.hidden = seconds === null || d.state !== 'driving';
+  if (!stationTimer.hidden) {
+    stationTimer.dataset.tone = d.platform || seconds >= EARLY_SECONDS ? 'line' : seconds >= 10 ? 'caution' : 'danger';
+    text(el('station-time'), seconds === 0 ? 'Late' : formatTime(seconds));
   }
   const junction = d.junction && d.s < d.leg.signal + 18;
   text(el('limit'), d.limit);

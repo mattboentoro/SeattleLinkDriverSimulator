@@ -3,6 +3,7 @@ import { terrainAt } from './routes.js';
 export const MPH = 2.236936;
 export const ZONE = 7;
 export const SIGNAL_HOLD = 3;
+export const EARLY_SECONDS = 30;
 export const OBSTACLE_BUFFER = 1.8;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 export const feet = m => `${Math.round(Math.abs(m) * 3.28084)} ft`;
@@ -13,18 +14,42 @@ export const JOLT_LEVEL = .6;
 const JOLT_SPEED = 2, RELEASE_CUE = .4;
 export const HEADWAY = 120;
 const DWELL = 10, FIRST_ARRIVAL = 15;
-const TERMINAL_SPEED = 25 / MPH;
+const TERMINAL_SPEED = 25 / MPH, SWITCH_COAST_MPH = 14;
+const CLOCK_EPSILON = 1e-8;
+
+// The timetable accelerates and brakes at 1 m/s². If one end is rolling,
+// extend the ramp to rest, then subtract the extra ramp time.
+function timedRun(distance, limit, rolling = 0) {
+  const fullDistance = distance + rolling ** 2 / 2;
+  const speed = Math.min(limit, Math.sqrt(fullDistance));
+  return { speed, seconds: fullDistance / speed + speed - rolling };
+}
+
+function stationAllowance({ start, end, slowAt, limit, hazard, stopAt }) {
+  const cruise = limit / MPH;
+  const run = slowAt - (hazard ? stopAt : start), approach = end - slowAt;
+  // The speed at the 25 mph board must be reachable from the last stop
+  // and still allow the train to brake to a stop at the platform.
+  const atBoard = Math.min(TERMINAL_SPEED, Math.sqrt(2 * Math.min(run, approach)));
+  const powerRamp = POWER_SECONDS / 2;
+  let seconds = powerRamp + timedRun(run, cruise, atBoard).seconds +
+    timedRun(approach, TERMINAL_SPEED, atBoard).seconds;
+  if (hazard) {
+    const signalLimit = hazard === 'switch' ? SWITCH_COAST_MPH / MPH : cruise;
+    seconds += timedRun(stopAt - start, signalLimit).seconds + SIGNAL_HOLD + powerRamp;
+  }
+  return Math.ceil((seconds + 10) / 30) * 30;
+}
 
 function opposingTimetable({ stops, legs }) {
   const calls = [];
   let arrival = 0;
   for (let i = stops.length - 1; i >= 0; i--) {
     const { s, side } = stops[i], leg = legs[i - 1];
-    // Accelerate and brake at 1 m/s^2, cruising only if the leg is long enough.
-    const speed = leg ? Math.min(leg.limit / MPH, Math.sqrt(leg.length)) : TERMINAL_SPEED;
+    const run = leg && timedRun(leg.length, leg.limit / MPH);
     // The two stopping marks are 24 m either side of the platform midpoint.
-    calls.push({ s: s - 48, side, arrival, departure: arrival + DWELL, speed });
-    if (leg) arrival += DWELL + leg.length / speed + speed;
+    calls.push({ s: s - 48, side, arrival, departure: arrival + DWELL, speed: run?.speed ?? TERMINAL_SPEED });
+    if (run) arrival += DWELL + run.seconds;
   }
   return calls;
 }
@@ -111,6 +136,7 @@ export class Drive {
     this.origin = this.next = origin;
     this.opposingStops = opposingTimetable(route);
     this.legs = route.legs.map(planLeg);
+    this.allowances = training ? [] : this.legs.map(stationAllowance);
     this.results = route.stops.map((_, i) => i < origin ? 'before' : 'next');
     this.state = 'driving';
     this.s = route.stops[origin].s;
@@ -129,6 +155,7 @@ export class Drive {
 
   prepareStop() {
     this.plan = this.training ? null : exchangeFor(this.riders, this.next, this.lastStop);
+    this.deadline = !this.training && this.leg ? this.time + this.allowances[this.next - 1] : null;
     this.holdTime = 0;
     this.clearTime = null;
     this.red = !!this.leg?.hazard;
@@ -153,7 +180,7 @@ export class Drive {
     const phase = opposite ? this.opposingPhase - arrival :
       this.time + arrival - this.opposingStops.at(-1 - this.origin).arrival;
     // A fractional timetable offset must not round an exact arrival up by a second.
-    const elapsed = (phase % HEADWAY + HEADWAY + 1e-8) % HEADWAY;
+    const elapsed = (phase % HEADWAY + HEADWAY + CLOCK_EPSILON) % HEADWAY;
     return elapsed < DWELL ? 0 : Math.ceil(HEADWAY - elapsed);
   }
 
@@ -195,6 +222,11 @@ export class Drive {
   get aligned() { return Math.abs(this.distance) <= ZONE; }
   get stopped() { return this.v === 0; }
   get platform() { return this.stopped && this.aligned; }
+  get stationSeconds() {
+    if (this.training) return null;
+    if (this.platform) return this.allowances[this.next] ?? null;
+    return this.deadline === null ? 0 : Math.ceil(this.deadline - this.time - CLOCK_EPSILON);
+  }
   get limit() { return !this.leg || this.s >= this.leg.slowAt ? 25 : this.leg.limit; }
   get mph() { return this.v * MPH; }
   get speedText() { return this.stopped ? '0' : String(Math.max(1, Math.round(this.mph))); }
@@ -231,6 +263,17 @@ export class Drive {
     this.score = Math.max(0, this.score + change);
     this.emit('points', reason, change);
     if (!this.score) this.state = 'lost';
+  }
+
+  checkDeadline() {
+    if (this.deadline === null) return;
+    // Score the incoming leg once, using actual time rather than the rounded
+    // display (which already previews the next leg when stopped).
+    const remaining = this.deadline - this.time;
+    if (!this.platform && remaining > CLOCK_EPSILON) return;
+    this.deadline = null;
+    if (remaining >= EARLY_SECONDS - CLOCK_EPSILON) this.points(10, 'Early');
+    else if (!this.platform || remaining < -CLOCK_EPSILON) this.points(-10, 'Late');
   }
 
   toggleDoors() {
@@ -371,6 +414,8 @@ export class Drive {
     this.s += .5 * (v0 + this.v) * dt;
     this.signal(dt);
     if (this.state !== 'driving') return;
+    this.checkDeadline();
+    if (this.state !== 'driving') return;
     if (this.shower && this.s >= this.shower.at) this.shower.startTime ??= this.time;
     this.overspeed = this.overspeeding ? this.overspeed + dt : 0;
     if (this.overspeed >= 1.6) {
@@ -429,7 +474,7 @@ export class Drive {
     if (margin < this.v * 2.1) return ['Coast · prepare to brake', 'caution'];
     if (!this.red && this.target < 180 && this.mph > 22) return ['Coast toward platform', 'normal'];
     if (this.red && this.junction) {
-      const coast = this.mph >= 14 || (!this.powerLevel && this.mph >= 10);
+      const coast = this.mph >= SWITCH_COAST_MPH || (!this.powerLevel && this.mph >= 10);
       return [coast ? 'Coast to red signal' : 'Switch ahead · stop on red', 'caution'];
     }
     if (this.red) return [this.leg.hazard === 'traffic' ? 'Crossing blocked ahead' : 'Work truck ahead', 'caution'];
