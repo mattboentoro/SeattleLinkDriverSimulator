@@ -5,12 +5,12 @@ Choose Main Game for scored passenger service or Practice Mode for free
 driving. In the setup dialog, choose a line and direction. Main Game
 starts at the terminal. Practice Mode also lets you pick a starting station.
 The website downloads the game only when you start the run. For offline
-play, download Link-Driver.html from How to play and open it in a browser
+play, download Link-Driver.html from How to Play and open it in a browser
 with WebGL 2.
 The self-contained file includes its own 3D menu. Voice announcements
 use the browser's speech support without pop-up captions.
 
-Tap Route map beside Select line in either setup dialog, or press M.
+Tap Route Map beside Select Line in either setup dialog, or press M.
 Browse all 39 stations or filter by the 1 Line or 2 Line. The badges
 under each name show which lines stop there. Tap a station to zoom in
 without changing your run settings. Tap Seattle for a downtown close-up.
@@ -23,9 +23,9 @@ stop number. At island stations, names appear outside both tracks, leaving
 the middle of the platform clear. Hanging arrows point to destinations.
 The orange 2 marks the two-car stopping area, not the route number.
 Teal and green dots beside the rails mark the stop zone. In Main Game,
-the numbers between the rails show the stop bonuses. Practice Mode shows
-only the dots. The red buffer stop beyond the last platform marks the end
-of your run.
+the numbers between the rails show the stop bonuses after the starting
+station. Practice Mode shows only the dots. The red buffer stop beyond
+the last platform marks the end of your run.
 
 On both lines, a Link train arrives on the opposite track every two
 minutes of simulation time. The first arrival at your starting station
@@ -306,7 +306,7 @@ main menu to return to passenger service.
 
 On desktop, press H in either mode to hide or show the controls and
 door camera. Hover at the top edge with a mouse or trackpad to reveal
-Hide controls or Show controls. Driving, camera, map and pause keys still
+Hide Controls or Show Controls. Driving, camera, map and pause keys still
 work. Training also accepts H in browser device emulation.
 In passenger service, a 2.5-second notification shows how many points you
 gained or lost and why. With controls hidden, it also shows the star and
@@ -338,7 +338,7 @@ Controls
   C / 1-4     Cycle or select cab, chase, passenger, orbit
   H           Hide or show the controls (desktop)
   M / Esc     Map / pause
-From Pause, choose Resume driving to continue or Main menu to end the
+From Pause, choose Resume Driving to continue or Main Menu to end the
 current run and choose a mode.
 
 Touch pedals build force in the same way. With both pedals released, the
@@ -355,7 +355,7 @@ With the controls hidden, hover at bottom center to reveal Recenter.
 Passenger service starts at 100. Complete each exchange and close the doors
 for +10. Watch for lower limits, leave time to coast, and stop before red
 signals. Collisions cost 50 points. Your run ends if your score reaches
-zero. Serve the final station with points left to win. The Game won screen
+zero. Serve the final station with points left to win. The Game Won screen
 shows your score, stations served, passengers boarded, trip time (minutes
 and seconds), missed stops, passenger jolts and crashes. Skipping the final
 station is not a win.
@@ -930,7 +930,7 @@ src\bellevue.js, src\bellevue-stations.js and src\bellevue-roads.js include data
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 Rail geometry: OpenStreetMap relations 5517060 and 17499740. The game also
-provides a copy of the adapted data in How to play > Download map data.
+provides a copy of the adapted data in How to Play > Download map data.
 Roads and water: U.S. Census Bureau, 2025 TIGER/Line.
 https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
 

@@ -126,17 +126,19 @@ test('rail heads follow both track curves and grades through the joins between s
   }
 });
 
-test('the stop dots flank each rail score, with only the dots in Practice', async t => {
+test('stop dots flank each rail score, with dots only at the origin and in Practice', async t => {
   signCanvas(t);
   const { World } = await import('../src/world.js');
   const route = makeRoute(2);
   const index = route.stops.findIndex(st => st.name === 'Mercer Island');
   setTrack(route);
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, .3);
-  for (const training of [false, true]) {
-    const root = new Group(), d = new Drive(route, index - 1, { training });
-    d.completeStop(!training);
-    d.s = d.stop.s - 12;
+  for (const [origin, training] of [[index, false], [index - 1, false], [index - 1, true]]) {
+    const root = new Group(), d = new Drive(route, origin, { training });
+    if (origin !== index) {
+      d.completeStop(!training);
+      d.s = d.stop.s - 12;
+    }
     const world = new World(root, route, new Texture(), {});
     world.stream(d, 0);
     const markers = world.items.get(`stop${index}`).markers;
@@ -158,7 +160,7 @@ test('the stop dots flank each rail score, with only the dots in Practice', asyn
         [teal, teal, teal, green, green, teal, teal, teal]);
     }
     for (const [z, label, color] of [[-5, '5', teal], [0, '10', green], [5, '5', teal]]) {
-      if (training) assert.equal(hit(z), undefined);
+      if (training || origin === index) assert.equal(hit(z), undefined);
       else {
         const { material } = hit(z).object;
         assert.deepEqual(material.map.image.labels, [label]);

@@ -44,9 +44,9 @@
   <!-- scene -->
   <main id="home">
     <nav class="tools" aria-label="Game settings">
-      <button class="tool help" data-help><svg><use href="#help"/></svg>How to play</button>
-      <button class="tool" data-audio title="Mute audio" aria-label="Mute audio"><svg><use href="#sound"/></svg></button>
-      <button class="tool" data-full title="Full screen" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+      <button class="tool help" data-help><svg><use href="#help"/></svg>How to Play</button>
+      <button class="tool" data-audio title="Mute Audio" aria-label="Mute Audio"><svg><use href="#sound"/></svg></button>
+      <button class="tool" data-full title="Full Screen" aria-label="Full Screen"><svg><use href="#expand"/></svg></button>
     </nav>
     <section class="select-panel">
       <div class="eyebrow">
@@ -85,8 +85,8 @@
         </header>
         <div class="line-choice">
           <div class="line-heading">
-            <h3 class="label" id="line-label">Select line</h3>
-            <button id="map-button" title="Route map (M)" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="panel"><svg aria-hidden="true"><use href="#map"/></svg>Route map</button>
+            <h3 class="label" id="line-label">Select Line</h3>
+            <button id="map-button" title="Route Map (M)" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="panel"><svg aria-hidden="true"><use href="#map"/></svg>Route Map</button>
           </div>
           <div class="lines" role="group" aria-labelledby="line-label">
             <button class="line" data-line="1" aria-pressed="true">
@@ -109,10 +109,10 @@
           </div>
         </div>
         <label class="station-choice" hidden>
-          <span class="label">Starting station</span>
+          <span class="label">Starting Station</span>
           <span class="station-picker">
             <svg aria-hidden="true"><use href="#train"/></svg>
-            <small aria-hidden="true">Starting station</small>
+            <small aria-hidden="true">Starting Station</small>
             <select id="training-origin" autocomplete="off"></select>
             <svg class="caret" aria-hidden="true"><use href="#down"/></svg>
           </span>
@@ -124,7 +124,7 @@
 
   <main id="hud" hidden>
     <header class="flight">
-      <button class="route-inset tile" id="stations" title="Route map (M)" aria-label="View route map and progress">
+      <button class="route-inset tile" id="stations" title="Route Map (M)" aria-label="View Route Map and Progress">
         <span id="run-line" class="badge"></span>
         <span class="run-dest"><span class="label" id="stage"></span><strong id="station"></strong></span>
         <svg><use href="#map"/></svg>
@@ -132,14 +132,14 @@
       <div class="stats">
         <div class="score tile" title="Score" data-service><svg><use href="#star"/></svg><strong id="points">100</strong></div>
         <span id="training-badge" class="tile" data-training hidden>Training</span>
-        <button class="tool" data-audio title="Mute audio" aria-label="Mute audio"><svg><use href="#sound"/></svg></button>
+        <button class="tool" data-audio title="Mute Audio" aria-label="Mute Audio"><svg><use href="#sound"/></svg></button>
         <button class="tool" id="pause-btn" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
       </div>
     </header>
     <div class="subrow">
       <div id="station-timer" class="tile" role="timer" aria-label="Time to next station" hidden><svg aria-hidden="true"><use href="#clock"/></svg><span id="station-time"></span></div>
       <div class="tile count" title="Passengers on board" data-service><svg><use href="#people"/></svg><span id="onboard">0</span></div>
-      <button id="view-button" class="tile" aria-expanded="false" aria-controls="views" title="Change camera (C)">
+      <button id="view-button" class="tile" aria-expanded="false" aria-controls="views" title="Change Camera (C)">
         <svg><use href="#camera"/></svg><span id="view-name">Cab</span><svg class="caret"><use href="#down"/></svg>
       </button>
       <div id="views" class="tile" hidden></div>
@@ -168,7 +168,7 @@
       </div>
     </div>
     <section class="action-area">
-      <button id="recenter" class="tile" title="Recenter cab view (1)" aria-label="Recenter cab view" aria-keyshortcuts="1" hidden>
+      <button id="recenter" class="tile" title="Recenter Cab View (1)" aria-label="Recenter Cab View" aria-keyshortcuts="1" hidden>
         <svg><use href="#center"/></svg><span>Recenter</span>
       </button>
       <div id="guide" class="tile">
@@ -176,7 +176,7 @@
         <strong id="instruction"></strong>
         <div class="trackbar"><span id="progress"></span></div>
       </div>
-      <button class="primary" id="door"><svg><use href="#doors"/></svg><span>Open doors</span><kbd>D</kbd></button>
+      <button class="primary" id="door"><svg><use href="#doors"/></svg><span>Open Doors</span><kbd>D</kbd></button>
     </section>
     <section class="controller" aria-label="Train controls">
       <button id="brake-btn" class="pedal tile" aria-label="Brake" aria-keyshortcuts="Backspace" title="Hold Backspace to build braking force">
@@ -192,7 +192,7 @@
   </main>
   <button id="hud-toggle" class="tile" aria-controls="hud" aria-keyshortcuts="H" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/></svg>
-    <span>Hide controls</span><kbd aria-hidden="true">H</kbd>
+    <span>Hide Controls</span><kbd aria-hidden="true">H</kbd>
   </button>
   <dialog id="panel" aria-labelledby="panel-title">
     <div class="panel-header">
@@ -201,14 +201,14 @@
     </div>
     <section id="help-panel" class="panel-body" hidden>
       <div class="help-step"><span>1</span>
-        <div data-service><b>Serve the platform</b><p>Open the doors <kbd>D</kbd>. Let passengers off and on, then close the doors <kbd>D</kbd> for <em>+10 points</em>.</p>
+        <div data-service><b>Serve the Platform</b><p>Open the doors <kbd>D</kbd>. Let passengers off and on, then close the doors <kbd>D</kbd> for <em>+10 points</em>.</p>
           <p>The clock previews your next trip and starts when the doors close. Red-light stops are included. Stop with at least 30 seconds left for <em>+10 Early</em>.</p>
           <p>At each stop after the first, aim for the green center for <em>+10 Perfect Stop</em> or the teal ends for <em>+5 Good Stop</em>. Both the stop bonus and Early are paid when the doors fully open.</p></div>
-        <div data-training hidden><b>Practice at your own pace</b><p>Choose a starting station before the last stop. Hold power to leave immediately. Skip intermediate stops or practice the doors with <kbd>D</kbd> while stopped at a platform.</p></div>
+        <div data-training hidden><b>Practice at Your Own Pace</b><p>Choose a starting station before the last stop. Hold power to leave immediately. Skip intermediate stops or practice the doors with <kbd>D</kbd> while stopped at a platform.</p></div>
       </div>
-      <div class="help-step"><span>2</span><div><b>Drive smoothly</b><p>Hold <kbd>Space</kbd> to build power. Release to coast down to 15 mph. Below that, coasting holds your speed. Use short presses of <kbd>Backspace</kbd> to brake. <span data-service>At speed, reaching the red part of the meter jolts passengers. </span>Release and reapply when prompted. The on-screen pedals work the same way.</p></div></div>
-      <div class="help-step"><span>3</span><div><b>Follow the signals</b><p>At the Chinatown junction, stop at the yellow marker in both directions. Keep the doors closed and wait three seconds for green. Passing this red light resets you at the marker<span data-service> and costs 50 points</span>. Work stops and blocked crossings vary each run. At stations, stop within the colored dots, up to 23 ft from the marker.</p></div></div>
-      <div class="help-step"><span>4</span><div><b>Look around</b><p>Use the camera menu, <kbd>C</kbd> or <kbd>1</kbd>–<kbd>4</kbd>. Drag in the cab, passenger or orbit view. Tap Recenter or press <kbd>1</kbd> to look forward in the cab. Pinch or scroll to zoom in orbit. Tap the station name or press <kbd>M</kbd> for the map. Pause with <kbd>Esc</kbd>.</p>
+      <div class="help-step"><span>2</span><div><b>Drive Smoothly</b><p>Hold <kbd>Space</kbd> to build power. Release to coast down to 15 mph. Below that, coasting holds your speed. Use short presses of <kbd>Backspace</kbd> to brake. <span data-service>At speed, reaching the red part of the meter jolts passengers. </span>Release and reapply when prompted. The on-screen pedals work the same way.</p></div></div>
+      <div class="help-step"><span>3</span><div><b>Follow the Signals</b><p>At the Chinatown junction, stop at the yellow marker in both directions. Keep the doors closed and wait three seconds for green. Passing this red light resets you at the marker<span data-service> and costs 50 points</span>. Work stops and blocked crossings vary each run. At stations, stop within the colored dots, up to 23 ft from the marker.</p></div></div>
+      <div class="help-step"><span>4</span><div><b>Look Around</b><p>Use the camera menu, <kbd>C</kbd> or <kbd>1</kbd>–<kbd>4</kbd>. Drag in the cab, passenger or orbit view. Tap Recenter or press <kbd>1</kbd> to look forward in the cab. Pinch or scroll to zoom in orbit. Tap the station name or press <kbd>M</kbd> for the map. Pause with <kbd>Esc</kbd>.</p>
         <p class="hud-hint">Press <kbd>H</kbd> to hide or show the controls. Hover at the top edge for controls or bottom center for Recenter. <span data-service>With controls hidden, the clock appears at 0:29 and score notifications also show your new total.</span></p>
       </div></div>
       <div class="rules" data-service>
@@ -223,13 +223,13 @@
       <p class="fine">CC0 sky and surface textures: <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky" target="_blank" rel="noopener">Poly Haven</a>. CC0 foliage: <a href="https://opengameart.org/content/high-res-tree-textures" target="_blank" rel="noopener">rubberduck</a> and <a href="https://opengameart.org/content/leafy-treeplant-branch" target="_blank" rel="noopener">qubodup</a> on OpenGameArt. Link and Sound Transit marks belong to Sound Transit. This game is not affiliated with Sound Transit.</p>
       <p class="fine">Highway Gothic lettering: <a href="https://github.com/sammdot/roadgeek-fonts" target="_blank" rel="noopener">Roadgeek 2014 Series EM</a>. Road names and exits: OpenStreetMap contributors, WSDOT and Seattle Department of Transportation.</p>
       <!-- download -->
-      <button class="primary" id="understood">Got it</button>
+      <button class="primary" id="understood">Got It</button>
     </section>
     <section id="map-panel" class="panel-body" hidden>
       <div class="map-head">
         <div class="map-summary"><b id="direction" aria-live="polite"></b><p id="map-note"></p></div>
         <div class="segments" id="map-filters" role="group" aria-label="Filter stations by line" hidden>
-          <button data-filter="all" aria-pressed="true">All stations</button>
+          <button data-filter="all" aria-pressed="true">All Stations</button>
           <button data-filter="1" aria-pressed="false"><span class="badge one">1</span> Line</button>
           <button data-filter="2" aria-pressed="false"><span class="badge two">2</span> Line</button>
         </div>
@@ -238,11 +238,11 @@
         <div class="geo-panel">
           <div class="atlas">
             <canvas id="route-map" aria-label="North-up map showing Link stations, landmarks, and tunnels. Drag to pan, pinch or scroll to zoom."></canvas>
-            <button id="downtown" title="Zoom to central Seattle">Seattle</button>
+            <button id="downtown" title="Zoom to Central Seattle">Seattle</button>
             <div class="map-controls">
-              <button id="zoom-in" aria-label="Zoom in">+</button>
-              <button id="zoom-out" aria-label="Zoom out">−</button>
-              <button id="zoom-fit" aria-label="Fit entire route" title="Fit route"><svg><use href="#expand"/></svg></button>
+              <button id="zoom-in" aria-label="Zoom In">+</button>
+              <button id="zoom-out" aria-label="Zoom Out">−</button>
+              <button id="zoom-fit" aria-label="Fit Entire Route" title="Fit Route"><svg><use href="#expand"/></svg></button>
             </div>
             <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · US Census · USDA NAIP</a>
           </div>
@@ -253,29 +253,29 @@
       <button class="primary" id="map-done">Done</button>
     </section>
     <section id="pause-panel" class="panel-body" hidden>
-      <button class="primary" id="resume"><svg><use href="#play"/></svg>Resume driving</button>
+      <button class="primary" id="resume"><svg><use href="#play"/></svg>Resume Driving</button>
       <div class="settings">
-        <button class="secondary" data-help><svg><use href="#help"/></svg>How to play</button>
-        <button class="secondary" data-home title="End this run and return to the main menu"><svg><use href="#house"/></svg>Main menu</button>
+        <button class="secondary" data-help><svg><use href="#help"/></svg>How to Play</button>
+        <button class="secondary" data-home title="End this run and return to the main menu"><svg><use href="#house"/></svg>Main Menu</button>
       </div>
       <div class="settings">
-        <button class="secondary" data-audio><svg><use href="#sound"/></svg><span>Sound on</span></button>
-        <button class="secondary" data-full><svg><use href="#expand"/></svg>Full screen</button>
+        <button class="secondary" data-audio><svg><use href="#sound"/></svg><span>Sound On</span></button>
+        <button class="secondary" data-full><svg><use href="#expand"/></svg>Full Screen</button>
       </div>
     </section>
     <section id="end-panel" class="panel-body" hidden>
       <p id="end-note"></p>
       <div class="final-score" data-service><svg><use href="#star"/></svg><span id="final"></span><small>points</small></div>
       <div class="results" data-service>
-        <div><b id="served"></b>Stations served</div>
-        <div><b id="riders"></b>Passengers boarded</div>
-        <div><b id="trip-time"></b>Trip time</div>
-        <div><b id="missed"></b>Missed stops</div>
-        <div><b id="jolts"></b>Passenger jolts</div>
+        <div><b id="served"></b>Stations Served</div>
+        <div><b id="riders"></b>Passengers Boarded</div>
+        <div><b id="trip-time"></b>Trip Time</div>
+        <div><b id="missed"></b>Missed Stops</div>
+        <div><b id="jolts"></b>Passenger Jolts</div>
         <div><b id="crashes"></b>Crashes</div>
       </div>
-      <button class="primary" id="again">Drive again</button>
-      <button class="secondary" data-home>Main menu</button>
+      <button class="primary" id="again">Drive Again</button>
+      <button class="secondary" data-home>Main Menu</button>
     </section>
   </dialog>
   <div id="notice" role="alert" hidden></div>

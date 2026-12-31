@@ -85,7 +85,7 @@ function showMap(filter = 'all') {
   text(el('map-note'), !drive ? 'Select a station to zoom in.' :
     drive.training ? 'Training · Intermediate stops are optional.' : `${drive.served} served · ${drive.missed} missed`);
   map.show(routes, drive);
-  text(el('direction'), drive ? `To ${route.destination}` : `${map.stops.length} stations`);
+  text(el('direction'), drive ? `To ${route.destination}` : `${map.stops.length} Stations`);
   el('map-panel').style.setProperty('--line', routes[0].bright);
   if (routes.length > 1) el('map-panel').style.setProperty('--second-line', routes[1].bright);
   const list = el('stop-list');
@@ -150,8 +150,8 @@ function showPage(name) {
   panel.dataset.page = name;
   panel.toggleAttribute('data-win', name === 'end' && drive.won);
   const title = {
-    help: 'How to play', pause: 'Paused', map: drive ? `${route.line} Line · ${route.stops.length} stations` : 'Route map',
-    end: drive?.training ? 'Training complete' : drive?.won ? 'Game won' : drive?.state === 'lost' ? 'Game over' : 'End of the line'
+    help: 'How to Play', pause: 'Paused', map: drive ? `${route.line} Line · ${route.stops.length} Stations` : 'Route Map',
+    end: drive?.training ? 'Training Complete' : drive?.won ? 'Game Won' : drive?.state === 'lost' ? 'Game Over' : 'End of the Line'
   };
   text(el('panel-title'), title[name]);
   for (const section of all('.panel-body')) section.hidden = section.id !== `${name}-panel`;
@@ -203,7 +203,7 @@ function showHud(visible) {
   } else hudToggle.after(recenter, stationTimer, scoreToast);
   recenter.hidden = true;
   hudToggle.setAttribute('aria-expanded', visible);
-  text(hudToggle.querySelector('span'), visible ? 'Hide controls' : 'Show controls');
+  text(hudToggle.querySelector('span'), visible ? 'Hide Controls' : 'Show Controls');
 }
 
 function cabPanned() {
@@ -300,7 +300,7 @@ function draw() {
   const d = drive;
   if (!hud.hidden) recenter.hidden = !cabPanned();
   text(el('station'), d.stop.name);
-  text(el('stage'), `${d.platform ? 'At station' : 'Next stop'} · ${d.next + 1 - d.origin} / ${route.stops.length - d.origin}`);
+  text(el('stage'), `${d.platform ? 'At Station' : 'Next Stop'} · ${d.next + 1 - d.origin} / ${route.stops.length - d.origin}`);
   if (!d.training) {
     text(el('points'), d.score);
     text(el('onboard'), d.onboard);
@@ -336,8 +336,8 @@ function draw() {
   el('progress').style.transform = `scaleX(${clamp(bar, 0, 1)})`;
   door.hidden = !d.platform;
   door.disabled = !['closed', 'ready'].includes(d.doors);
-  text(door.querySelector('span'), { closed: 'Open doors', opening: 'Opening…',
-    boarding: d.plan?.board.length ? 'Boarding…' : 'Unloading…', ready: 'Close doors', closing: 'Closing…' }[d.doors]);
+  text(door.querySelector('span'), { closed: 'Open Doors', opening: 'Opening…',
+    boarding: d.plan?.board.length ? 'Boarding…' : 'Unloading…', ready: 'Close Doors', closing: 'Closing…' }[d.doors]);
   power.disabled = d.blocked;
   showEffort(power, d.powerLevel);
   showEffort(brake, d.brakeLevel);
@@ -383,11 +383,11 @@ function camera(mode, hint = true) {
 
 function audioUI() {
   for (const button of all('[data-audio]')) {
-    const desc = sound.enabled ? 'Mute audio' : 'Enable audio';
+    const desc = sound.enabled ? 'Mute Audio' : 'Enable Audio';
     button.title = desc;
     button.setAttribute('aria-label', desc);
     button.querySelector('use').setAttribute('href', sound.enabled ? '#sound' : '#mute');
-    if (button.querySelector('span')) text(button.querySelector('span'), sound.enabled ? 'Sound on' : 'Sound off');
+    if (button.querySelector('span')) text(button.querySelector('span'), sound.enabled ? 'Sound On' : 'Sound Off');
   }
 }
 

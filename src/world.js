@@ -673,7 +673,7 @@ function stopNumber({ points, color }) {
   return stopNumbers.get(points);
 }
 
-function station(root, st, route, index, ground, training) {
+function station(root, st, route, index, ground, showStopNumbers) {
   const b = new Parts(root, masonry, true);
   const roof = group(root);
   const up = new Parts(roof, lit, true);
@@ -742,7 +742,7 @@ function station(root, st, route, index, ground, training) {
     for (const k of [-1, 1])
       art.beam(point(st.s + .37 * k, side * 1.44, -.041), point(st.s, side * 1.02, -.041), .146, .035, 0xb0ffe2);
   }
-  if (!training) for (const z of [-5, 0, 5]) {
+  if (showStopNumbers) for (const z of [-5, 0, 5]) {
     const s = st.s + z;
     panel(markers, stopNumber(stopZone(z)), ...point(s), .89, 2.5, yaw(s), -PI / 2);
   }
@@ -955,7 +955,8 @@ export class World {
       const margin = st.code===44 ? 345 : this.route.line===1 && [55,58,60,61].includes(st.code) ? 305 :
         st.ramp || st.code===45 ? 245 : st.code===40 || st.code>=65 ? 205 :
         st.name === 'Spring District' ? 170 : st.name === 'South Bellevue' ? 155 : 78;
-      if (st.s-24+margin > start && st.s-24-margin < end) need(`stop${i}`, o => station(o, st, this.route, i, this.ground, d.training));
+      if (st.s-24+margin > start && st.s-24-margin < end)
+        need(`stop${i}`, o => station(o, st, this.route, i, this.ground, !d.training && i > d.origin));
     });
     d.legs.forEach((leg, i) => {
       if (leg.end > start && leg.start < end) need(`signal${i}`, o => signals(o, leg, i, this.route));

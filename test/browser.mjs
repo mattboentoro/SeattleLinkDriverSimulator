@@ -50,7 +50,7 @@ async function launchFromMenu() {
   await page.click('[data-line="2"]');
   await page.click('[data-terminal="other"]');
   await page.selectOption('#training-origin',{label:'Judkins Park'});
-  await page.locator('#setup').getByRole('button',{name:'Route map',exact:true}).click();
+  await page.locator('#setup').getByRole('button',{name:'Route Map',exact:true}).click();
   assert.ok(!requests.includes('station-blocks.js'));
   await page.locator('#stop-list button').filter({hasText:'Stadium'}).click();
   await page.waitForFunction(()=>window.stationBlocks?.tiles.length>0);
@@ -69,7 +69,7 @@ async function launchFromMenu() {
   assert.equal(await page.textContent('#station'),'Judkins Park');
   assert.equal(await page.textContent('#run-line'),'2');
   assert.ok(await page.isVisible('#training-badge') && await page.isHidden('#loading'));
-  assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable audio');
+  assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable Audio');
   await page.click('#stations');
   assert.equal(await page.textContent('#direction'),'To Lynnwood City Center');
   await page.goBack();
@@ -206,9 +206,12 @@ async function play(mobile) {
     assert.ok(await page.isVisible('#hud'));
   }
   await screenshot('platform');
+  const noticeTop = () => page.locator('#notices').evaluate(el => el.getBoundingClientRect().top);
+  const beforeBoarding = await noticeTop();
   await click('#door');
   await page.waitForFunction(() => Number(document.querySelector('#onboard').textContent) > 3);
   assert.ok(await page.isVisible('#door-monitor'));
+  assert.equal(await noticeTop(), beforeBoarding, 'The door camera must not push toasts down');
   assert.equal(await timer.innerText(), '1:00');
   if (mobile) assert.ok(await page.evaluate(() => {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
@@ -396,7 +399,7 @@ async function play(mobile) {
     await recenter.waitFor({state:'hidden'});
     assert.ok(await page.isHidden('#hud'));
     await page.keyboard.press('d');
-    await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close doors');
+    await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close Doors');
     assert.ok(await page.locator('#door-monitor').evaluate(el => el.hidden));
     await page.keyboard.press('h');
     await page.waitForSelector('#door-monitor:visible');
@@ -424,7 +427,7 @@ async function play(mobile) {
   await click('#pause-btn');
   assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|Training|points/i);
   if (mobile) await page.setViewportSize({ width: 568, height: 320 });
-  const mainMenu = page.getByRole('button', { name: 'Main menu', exact: true });
+  const mainMenu = page.getByRole('button', { name: 'Main Menu', exact: true });
   assert.ok(await page.locator('#pause-panel').evaluate(p =>
     p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth));
   if (mobile) await mainMenu.tap();
@@ -469,7 +472,7 @@ async function play(mobile) {
   await page.keyboard.press('4');
   await page.waitForFunction(() => document.querySelector('#view-name').textContent === 'Orbit');
   await click('#door');
-  await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close doors');
+  await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close Doors');
   await screenshot('airport');
   assert.ok(await page.isHidden('#notice'));
   assert.equal(await page.evaluate(() => document.querySelector('#scene').getContext('webgl2').getError()), 0);
