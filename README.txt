@@ -139,7 +139,7 @@ arrival. Articulated buses stay out of intersections. Look for the
 numbered signal beside the track. Red at the top means stop; green at
 the bottom means proceed.
 The junction uses a two-lens LED signal. As soon as the switch clears,
-the cab shows the distance to the next platform or obstacle.
+the bottom bar switches from Intersection Ahead to Platform Ahead.
 
 At a work stop, look for the white WSDOT Incident Response Team pickup.
 In Orbit, look over the bed rails for the tool chest, cones and jugs.
@@ -302,7 +302,7 @@ The dropdown starts at the first station and includes every stop except
 the destination. Changing line or direction resets it to the first station.
 Hold Power to depart immediately. Intermediate stops are optional. When stopped within
 23 ft of a marker, you can practice the doors without waiting for boarding.
-Close them before applying power. Signals, speed guidance and collision
+Close them before applying power. Signals, speed limits and collision
 recovery still work, but there are no points, passengers or station
 deadlines. Training ends at the far terminal. Choose Main Game on the
 main menu to return to passenger service.
@@ -327,10 +327,18 @@ below 1 mph and 0 only at a full stop. The gauge turns red when the
 overspeed warning is active.
 Both screens stay live even with the controls hidden.
 
+White signs beside the track show LIMIT above the speed in Highway Gothic.
 On the HUD, LIMIT shows the current speed limit. The ring around NEXT
 counts down the remaining distance. A lower limit starts orange and turns
 red at 25% remaining. A higher limit stays green. On a station approach,
 the green ring previews the departure limit. Keep to LIMIT until it changes.
+In Main Game, speeding costs 5 points per interval.
+
+The bottom bar tracks your approach. At halfway, a brief message appears
+at the top center. Platform Ahead is green on the 1 Line and blue on the
+2 Line. Intersection Ahead (including the Chinatown switch) and Work Truck
+Ahead are yellow. Hiding the controls hides both the bar and the message.
+When you stop in the platform zone, the door button replaces the bar.
 
 Look down in Cab view for the printed Link service map between the
 screens and the indicator lamps. The stacked numbers identify the lines
@@ -360,8 +368,7 @@ if both pedals are held. Use short applications and release when warned:
 at speed, reaching 60% brake jolts riders and costs 5 points once per
 application in passenger service.
 Drag to look around; pinch to zoom in orbit. After dragging in the cab,
-tap Recenter just above the center of the instruction panel or press 1
-to look forward.
+tap Recenter near the bottom of the screen or press 1 to look forward.
 With the controls hidden, hover at bottom center to reveal Recenter.
 
 Passenger service starts at 100. Complete each exchange and close the doors

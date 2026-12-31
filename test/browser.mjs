@@ -74,7 +74,7 @@ async function launchFromMenu() {
   assert.ok(await page.isVisible('#hud'),await page.textContent('#notice'));
   assert.equal(await page.textContent('#station'),'Judkins Park');
   assert.equal(await page.textContent('#run-line'),'2');
-  assert.ok(await page.isVisible('#training-badge') && await page.isHidden('#loading'));
+  assert.ok(await page.isHidden('#points') && await page.isHidden('#loading'));
   assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable Audio');
   await page.click('#stations');
   assert.equal(await page.textContent('#direction'),'To Lynnwood City Center');
@@ -220,12 +220,13 @@ async function play(mobile) {
     await page.keyboard.press('h');
     assert.ok(await page.isVisible('#hud'));
   }
+  assert.ok(await page.isVisible('#door') && await page.isHidden('#guide'));
   await screenshot('platform');
   const noticeTop = () => page.locator('#notices').evaluate(el => el.getBoundingClientRect().top);
   const beforeBoarding = await noticeTop();
   await click('#door');
   await page.waitForFunction(() => Number(document.querySelector('#onboard').textContent) > 3);
-  assert.ok(await page.isVisible('#door-monitor'));
+  assert.ok(await page.isVisible('#door-monitor') && await page.isHidden('#guide'));
   assert.equal(await noticeTop(), beforeBoarding, 'The door camera must not push toasts down');
   assert.equal(await timer.innerText(), '1:00');
   if (mobile) assert.ok(await page.evaluate(() => {
@@ -238,6 +239,7 @@ async function play(mobile) {
   await click('#views button:nth-child(3)');
   assert.equal(await get('#view-name'), 'Passenger');
   await page.waitForFunction(() => document.querySelector('#door').textContent.includes('Close'));
+  assert.ok(await page.isHidden('#guide'));
   assert.equal(await get('#onboard'), '16');
   await screenshot('riders');
   if (mobile) await click('#door');
@@ -272,6 +274,16 @@ async function play(mobile) {
     assert.ok(await page.isHidden('#hud'));
     await page.keyboard.press('h');
   }
+  assert.ok(await page.isHidden('#door') && await page.isHidden('#target'));
+  const approach = page.locator('#guide');
+  assert.ok(await approach.isVisible());
+  assert.ok(await page.evaluate(() => {
+    const style = selector => getComputedStyle(document.querySelector(selector));
+    const line = style('#run-line').backgroundColor;
+    const bar = document.querySelector('#guide').getBoundingClientRect();
+    return style('#target').color === line && style('#progress').backgroundColor === line &&
+      bar.width > innerWidth * .9 && bar.bottom <= innerHeight && bar.top > document.querySelector('.controller').getBoundingClientRect().bottom;
+  }));
   assert.deepEqual(await page.locator('#views button').allTextContents(), ['Cab1', 'Chase2', 'Passenger3', 'Orbit4']);
   for (const [code, name] of [['2', 'Chase'], ['4', 'Orbit'], ['5', 'Orbit'], ['c', 'Cab']]) {
     await page.keyboard.press(code);
@@ -300,9 +312,8 @@ async function play(mobile) {
   await look(68,0);
   await recenter.waitFor();
   assert.ok(await recenter.getByText('Recenter', { exact:true }).isVisible());
-  const button = await recenter.boundingBox(), guide = await page.locator('#guide').boundingBox();
-  const gap = guide.y - button.y - button.height;
-  assert.ok(Math.abs(button.x + button.width / 2 - viewport.width / 2) < 1 && gap > 0 && gap <= 12);
+  const button = await recenter.boundingBox();
+  assert.ok(Math.abs(button.x + button.width / 2 - viewport.width / 2) < 1 && button.y + button.height < (await approach.boundingBox()).y);
   await look(-68,0);
   await recenter.waitFor({state:'hidden'});
   if (mobile) await page.setViewportSize({ width: 828, height: 408 });
@@ -311,7 +322,7 @@ async function play(mobile) {
   if (mobile) {
     const { x, y, width, height } = await recenter.boundingBox();
     assert.ok(await recenter.locator('span').isVisible());
-    assert.ok(Math.abs(x + width / 2 - 414) < 1 && Math.abs(y + height / 2 - 307) < 2);
+    assert.ok(Math.abs(x + width / 2 - 414) < 1 && y + height < (await approach.boundingBox()).y);
   }
   await click('#recenter');
   await recenter.waitFor({state:'hidden'});
@@ -424,24 +435,33 @@ async function play(mobile) {
     await origin.selectOption({ label: 'International District/Chinatown' });
     await click('#start');
     await page.keyboard.down('Space');
-    await page.getByText('Brake for red signal', { exact: true }).waitFor();
+    await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 13);
     await page.keyboard.up('Space');
     await page.keyboard.down('Backspace');
+    await page.getByText('Intersection Ahead', { exact: true }).waitFor();
+    const pill = await page.locator('#target').boundingBox();
+    assert.ok(Number(await approach.getAttribute('aria-valuenow')) >= 50);
+    assert.ok(Math.abs(pill.x + pill.width / 2 - viewport.width / 2) < 1 && pill.y === (await page.locator('#stations').boundingBox()).y);
     await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
     await page.keyboard.up('Backspace');
-    assert.match(await get('#target'), /^Red signal · \d+ ft$/);
-    await page.waitForSelector('#signal[data-aspect="green"]');
-    assert.match(await get('#target'), /^Platform · \d+ ft$/);
-    assert.ok(await page.isHidden('#toast'));
+    await page.getByRole('progressbar', { name: 'Platform Ahead' }).waitFor();
+    assert.ok(await page.isHidden('#toast') && await page.isHidden('#target'));
     const nextLimit = page.getByRole('progressbar', { name: 'Next speed limit' });
     assert.ok(await nextLimit.isHidden());
     await page.keyboard.down('Space');
     await nextLimit.waitFor();
     assert.equal(await nextLimit.getAttribute('data-tone'), 'caution');
     assert.match(await nextLimit.innerText(), /^25\s+NEXT$/);
+    const limitBox = await page.locator('.speed-sign').boundingBox(), nextBox = await nextLimit.boundingBox();
+    assert.ok(limitBox.width > nextBox.width && limitBox.y + limitBox.height < nextBox.y);
     assert.ok(await page.locator('.limit-stack :is(b,strong)').evaluateAll(labels =>
       labels.every(label => getComputedStyle(label).fontFamily.includes('Highway Gothic'))));
     await screenshot('next-limit');
+    await page.keyboard.press('h');
+    await page.waitForFunction(() => Number(document.querySelector('#guide').getAttribute('aria-valuenow')) >= 50);
+    assert.ok(await approach.isHidden() && await page.isHidden('#target'));
+    await page.keyboard.press('h');
+    assert.ok(await approach.isVisible() && await page.isHidden('#target'));
     await page.waitForFunction(() => Number(document.querySelector('#slow').getAttribute('aria-valuenow')) <= 25);
     await page.keyboard.up('Space');
     assert.equal(await nextLimit.getAttribute('data-tone'), 'danger');
@@ -465,7 +485,8 @@ async function play(mobile) {
   await page.keyboard.press('h');
   assert.ok(await page.isHidden('#hud') && await visibility.isHidden());
   await page.keyboard.press('h');
-  assert.ok(await page.isVisible('#training-badge'));
+  assert.ok(await page.isVisible('#hud'));
+  assert.doesNotMatch(await page.innerText('#hud'), /\bTraining\b/);
   assert.ok(await timer.isHidden());
   assert.ok(await page.isHidden('#points'));
   assert.ok(await page.isHidden('#onboard'));

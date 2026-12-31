@@ -5,6 +5,7 @@ import { basemap, landmarks } from './geography.js';
 import { Sound } from './audio.js';
 
 const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
+const TOAST_SECONDS = 2.15;
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
 const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -16,10 +17,11 @@ const trainingOrigin = el('training-origin'), hud = el('hud'), hudToggle = el('h
 const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const recenter = el('recenter'), scoreToast = el('score-toast'), stationTimer = el('station-timer');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
+const guide = el('guide'), aheadToast = el('target');
 const held = { power: new Set(), brake: new Set() };
 const scoreQueue = [];
 let route = makeRoute(1), drive, view, map;
-let page, backToPause, animation, lastFrame, toastUntil, scoreUntil;
+let page, backToPause, animation, lastFrame, toastUntil, scoreUntil, approach;
 const playing = () => drive?.state === 'driving' && !panel.open;
 // Training also accepts a hardware keyboard in touch emulation.
 const canHideHud = () => playing() && (drive.training || desktop.matches);
@@ -204,10 +206,13 @@ function showHud(visible) {
   hud.hidden = !visible;
   // Move the live overlays rather than restarting them when the HUD changes.
   if (visible) {
-    el('guide').before(recenter);
+    door.before(recenter);
     hud.querySelector('.subrow').prepend(stationTimer);
     el('notices').prepend(scoreToast);
-  } else hudToggle.after(recenter, stationTimer, scoreToast);
+  } else {
+    aheadToast.hidden = true;
+    hudToggle.after(recenter, stationTimer, scoreToast);
+  }
   recenter.hidden = true;
   hudToggle.setAttribute('aria-expanded', visible);
   text(hudToggle.querySelector('span'), visible ? 'Hide Controls' : 'Show Controls');
@@ -320,7 +325,6 @@ function draw() {
     stationTimer.dataset.tone = d.platform || seconds >= EARLY_SECONDS ? 'line' : seconds >= 10 ? 'caution' : 'danger';
     text(el('station-time'), seconds === 0 ? 'Late' : formatTime(seconds));
   }
-  const junction = d.junction && d.s < d.junctionCueEnd;
   text(el('limit'), d.limit);
   text(el('speed'), d.speedText);
   text(el('traction'), d.traction);
@@ -337,23 +341,15 @@ function draw() {
     preview.setAttribute('aria-valuenow', Math.ceil(percent));
     preview.setAttribute('aria-valuetext', `${nextLimit.mph} mph in ${feet(nextLimit.distance)}`);
   }
-  const [guide, color] = d.guidance();
-  const side = d.stop.side === 1 ? 'Right' : 'Left';
-  text(el('instruction'), guide);
-  let target = d.red ? `Red signal · ${feet(Math.max(0, d.target))}` : `Platform · ${feet(d.distance)}`;
-  if (d.platform && d.training) target = `${side} side · ${d.doors === 'closed' ? 'Doors optional' : 'Door practice'}`;
-  else if (d.platform) target = d.doors === 'boarding' ? 'Passenger exchange' : `${side} side · ${d.onboard} aboard`;
-  else if (d.aligned) target = 'Stop zone';
-  text(el('target'), target);
-  el('signal').dataset.aspect = d.red ? 'red' : !junction && color === 'caution' ? 'amber' : 'green';
-  el('guide').dataset.tone = color;
-  const bar = d.platform ? d.doors === 'closing' ? 1 - d.slide : d.doors === 'opening' || d.training ? d.slide : d.transfer :
-    d.holdTime && d.red ? d.holdTime / SIGNAL_HOLD : d.leg ? 1 - d.target / (d.red ? d.leg.stopAt - d.leg.start : d.leg.length) : 0;
-  el('progress').style.transform = `scaleX(${clamp(bar, 0, 1)})`;
+  guide.hidden = d.platform;
   door.hidden = !d.platform;
-  door.disabled = !['closed', 'ready'].includes(d.doors);
-  text(door.querySelector('span'), { closed: 'Open Doors', opening: 'Opening…',
-    boarding: d.plan?.board.length ? 'Boarding…' : 'Unloading…', ready: 'Close Doors', closing: 'Closing…' }[d.doors]);
+  if (d.platform) {
+    approach = null;
+    aheadToast.hidden = true;
+    door.disabled = !['closed', 'ready'].includes(d.doors);
+    text(door.querySelector('span'), { closed: 'Open Doors', opening: 'Opening…',
+      boarding: d.plan?.board.length ? 'Boarding…' : 'Unloading…', ready: 'Close Doors', closing: 'Closing…' }[d.doors]);
+  } else drawApproach(d);
   power.disabled = d.blocked;
   showEffort(power, d.powerLevel);
   showEffort(brake, d.brakeLevel);
@@ -364,6 +360,25 @@ function draw() {
     el('points').parentElement.classList.remove('gain', 'loss');
   }
   el('toast').hidden = d.time >= toastUntil;
+}
+
+function drawApproach(d) {
+  const { leg, red } = d;
+  const end = red ? leg.stopAt : leg.end;
+  if (approach?.end !== end) {
+    // Start a fresh approach when a signal clears, even partway through a leg.
+    approach = { end, distance: d.target, toastUntil: 0 };
+    hud.classList.toggle('hazard', red);
+    text(aheadToast, !red ? 'Platform Ahead' : leg.hazard === 'work' ? 'Work Truck Ahead' : 'Intersection Ahead');
+  }
+  const progress = clamp(red && d.holdTime ? d.holdTime / SIGNAL_HOLD : 1 - d.target / approach.distance, 0, 1);
+  el('progress').style.transform = `scaleX(${progress})`;
+  guide.setAttribute('aria-valuenow', Math.floor(progress * 100));
+  if (progress >= .5 && !approach.toastUntil) {
+    approach.toastUntil = d.time + TOAST_SECONDS;
+    aheadToast.hidden = hud.hidden;
+  }
+  if (d.time >= approach.toastUntil) aheadToast.hidden = true;
 }
 
 function showScoreChange({ change, text: reason, total }) {
@@ -380,7 +395,7 @@ function showScoreChange({ change, text: reason, total }) {
 
 function toast(message) {
   text(el('toast'), message);
-  toastUntil = drive.time + 2.15;
+  toastUntil = drive.time + TOAST_SECONDS;
 }
 
 function closeViews() {
@@ -508,7 +523,6 @@ function wireControls() {
   document.documentElement.addEventListener('pointerleave', hideEdgeControls);
   panel.oncancel = e => { e.preventDefault(); dismiss(); };
   door.onclick = () => drive.toggleDoors();
-  brake.style.setProperty('--jolt', `${JOLT_LEVEL * 100}%`);
   bindPedal(power, 'power');
   bindPedal(brake, 'brake');
   for (const [i, name] of CAMERAS.entries()) {

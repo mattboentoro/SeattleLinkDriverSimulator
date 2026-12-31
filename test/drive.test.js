@@ -578,19 +578,21 @@ test('a short service wins only after unloading and closing the final doors', ()
   assert.equal(d.time, duration);
 });
 
-test('speeding costs points and skipping a stop is charged once', () => {
+test('speeding costs 5 points per interval and skipping a stop is charged once', () => {
   const d = new Drive(makeRoute(2));
   serve(d);
-  d.v = 20;
+  d.v = 22;
   run(d, 2);
-  assert.equal(d.score, 106);
-  assert.equal(d.events.find(e => e.type === 'points' && e.change === -4)?.text, 'Speeding');
+  assert.equal(d.score, 105);
+  run(d, 4);
+  assert.deepEqual(d.events.filter(e => e.text === 'Speeding').map(e => [e.change, e.total]),
+    [[-5, 105], [-5, 100]]);
   d.s = d.stop.s + ZONE;
   d.v = 3;
   run(d, .5);
   assert.equal(d.missed, 1);
   assert.equal(d.next, 2);
-  assert.equal(d.score, 86);
+  assert.equal(d.score, 80);
   assert.equal(d.events.find(e => e.type === 'points' && e.change === -20)?.text, 'Missed Station');
 });
 

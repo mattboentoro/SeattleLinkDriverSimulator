@@ -6,8 +6,8 @@ import { bellevueStop, inAirport, inBellevue, nearBellevue } from './geography.j
 import { airportPlatform } from './airport-stations.js';
 import { airportPierGap, airportSwitches } from './airport-roads.js';
 import { bellevuePlatform, bellevuePortal } from './bellevue-stations.js';
-import { CONTACT_HEIGHT, PI, Parts, dispose, faces, groundPoint, group, keep, lit, panel, place, point, print, random, texture,
-  trackStrip as strip, unlit, yaw } from './gfx.js';
+import { CONTACT_HEIGHT, PI, Parts, dispose, faces, groundPoint, group, keep, lit, panel, place, point, print, random,
+  roundedOutline, texture, trackStrip as strip, unlit, yaw } from './gfx.js';
 import { Buildings, lakeCrossing, mast, riverBend } from './scenery.js';
 import { fir, shrub, stone, tree, verge } from './vegetation.js';
 import { bus, trafficFleet, workCar } from './vehicles.js';
@@ -18,6 +18,7 @@ import { frontagePlot } from './blocks.js';
 import { asphalt, ballast, bridge, masonry, platformDeck, platformEdge, railRust, railSteel, surfaceFinish, tactile } from './surfaces.js';
 import { asphalt as roadColor } from './pavement.js';
 import { entranceIcon, stationSigns } from './signs.js';
+import { highwayFont } from './road-guides.js';
 import { railSignal } from './rail-signal.js';
 import { stationCover, stationFrame } from './district-roads.js';
 import { stationArchitecture } from './station-architecture.js';
@@ -756,11 +757,34 @@ function station(root, st, route, index, ground, showStopNumbers) {
   return { ...district, arrivals };
 }
 
+const speedPlate = keep(new T.ExtrudeGeometry(roundedOutline(.36, .45, .054), {
+  depth: .016, bevelEnabled: false, curveSegments: 5
+}).translate(0, 0, .038));
+const speedFaces = new Map();
 function speedSign(root, b, s, limit) {
+  if (!speedFaces.has(limit)) {
+    const map = keep(texture(240, 300, (c, w, h) => {
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.roundRect(0, 0, w, h, 18);
+      c.fill();
+      c.fillStyle = c.strokeStyle = '#101010';
+      c.lineWidth = 8;
+      c.beginPath();
+      c.roundRect(9, 9, w - 18, h - 18, 10);
+      c.stroke();
+      c.textAlign = 'center';
+      c.font = highwayFont(72);
+      c.fillText('LIMIT', w / 2, 91);
+      c.font = highwayFont(220);
+      c.fillText(limit, w / 2, 245, w - 40);
+    }));
+    speedFaces.set(limit, keep(new T.MeshBasicMaterial({ map, alphaTest: .5 })));
+  }
   const sign = place(group(root), s, 1.84, 2.07);
-  b.cyl(...point(s, 1.84, 1.03), .038, 2.16, night);
-  b.box(...point(s, 1.84, 2.07), .71, .775, .098, night, 0, yaw(s));
-  panel(sign, print(limit, '#142638', '#fdf8e6', 150, 150), 0, 0, .059, .636, .705);
+  b.cyl(...point(s, 1.84, 1.03), .038, 2.16, steel);
+  b.add(speedPlate, ...sign.position, 1, 1, 1, 0xa4adb2, 0, sign.rotation.y);
+  panel(sign, speedFaces.get(limit), 0, 0, .059, .72, .9);
 }
 
 function switchBlades(root, route) {

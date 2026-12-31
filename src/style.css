@@ -236,8 +236,6 @@ h1 span { color:var(--mint); }
   padding:4px 7px; border-radius:0 5px 0 0; letter-spacing:.11em; text-transform:uppercase; }
 #door-monitor span::before { content:""; display:inline-block; background:var(--mint); width:.65em; height:.65em; border-radius:50%; margin-right:6px; }
 .score { height:46px; display:flex; align-items:center; gap:9px; padding:0 17px; border-radius:25px; }
-#training-badge { display:flex; align-items:center; align-self:stretch; padding:0 13px; border-radius:25px;
-  color:var(--mint); font-size:13px; font-weight:690; border-color:#57f1c066; }
 .score svg { color:var(--amber); fill:var(--amber); width:21px; }
 .score strong { font-weight:780; font-size:21px; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
 .score.gain strong { color:var(--mint); }
@@ -246,7 +244,7 @@ h1 span { color:var(--mint); }
 @media(max-width:1000px),(max-height:705px) {
   #hud.passenger #notices { top:46%; }
 }
-#hud #notices:has(#score-toast:not([hidden])) { top:var(--top); z-index:7; }
+#hud #notices:has(#score-toast:not([hidden]),#target:not([hidden])) { top:var(--top); z-index:7; }
 #notices .tile,#score-toast { padding:10px 17px; font-weight:650; font-size:14px; border-radius:24px; }
 #notices .score { display:none; }
 #hud-toggle ~ #score-toast { position:absolute; top:var(--top); left:50%; transform:translateX(-50%); pointer-events:none;
@@ -284,20 +282,19 @@ h1 span { color:var(--mint); }
 #slow[data-tone="safe"] #limit-progress { stroke:#009b58; }
 #slow strong { font-size:min(22px,.42em); letter-spacing:-.03em; }
 #slow b { font-size:min(9px,.21em); letter-spacing:.04em; }
-.action-area { position:absolute; display:grid; gap:9px; justify-items:stretch; bottom:var(--bottom); width:clamp(264px,33vw,374px); left:50%; transform:translateX(-50%); }
-#guide { padding:15px 19px; text-align:center; --tone:#fff; }
-#guide[data-tone="safe"] { --tone:var(--mint); }
-#guide[data-tone="caution"] { --tone:var(--amber); }
-#guide[data-tone="danger"] { --tone:var(--red); }
-.guidance { display:flex; justify-content:center; gap:8px; align-items:center; }
-#signal { width:9px; height:9px; border-radius:50%; background:var(--mint); box-shadow:0 0 12px #69ffc481; }
-#signal[data-aspect="red"] { background:#ff524e; box-shadow:0 0 10px #ff6654b8; }
-#signal[data-aspect="amber"] { background:var(--amber); box-shadow:0 0 10px #ffb25d80; }
-#target { font-size:11px; letter-spacing:.12em; color:#d6e6f3; }
-#instruction { display:block; margin-top:4px; font-size:clamp(16px,1.49vw,21px); color:var(--tone); font-weight:690; line-height:1.24; letter-spacing:-.036em; }
-.trackbar { height:4px; border-radius:4px; overflow:hidden; background:#a7c5dd38; margin-top:12px; }
-.trackbar span { display:block; height:100%; background:var(--tone); transform-origin:left; border-radius:4px; }
-#door { gap:12px; }
+.action-area { position:absolute; inset:auto 0 var(--bottom); display:grid; gap:9px; justify-items:center; }
+#guide,#target { color:var(--run-color); }
+#hud.hazard :is(#guide,#target) { color:#ffca42; }
+#target { background:#030b13ed; white-space:nowrap; }
+#guide {
+  position:absolute; inset:auto var(--right) calc(var(--bottom) - .75 * var(--gap)) var(--left);
+  height:clamp(4px,calc(.3 * var(--gap)),8px); border-radius:8px; background:#07111ba6;
+  box-shadow:inset 0 0 0 1px #ffffff30;
+}
+#progress { display:block; height:100%; border-radius:inherit; background:currentColor; transform-origin:left; box-shadow:0 0 8px currentColor; }
+#door { width:auto; min-height:34px; padding:6px 12px; gap:8px; border-radius:8px; font-size:13px; font-weight:650; letter-spacing:normal; }
+#door svg { width:17px; height:17px; }
+#door kbd { min-width:16px; min-height:16px; padding:0 3px; font-size:10px; border-radius:4px; }
 #door:disabled { background:#1c3d4b; color:#d5ebf6; box-shadow:none; }
 .controller { width:clamp(210px,19vw,275px); display:grid; grid-template-columns:1fr 1fr; gap:9px; position:absolute; right:var(--right); bottom:var(--bottom); }
 .pedal {
@@ -316,7 +313,7 @@ h1 span { color:var(--mint); }
 .pedal.pressed .percent { display:block; }
 .effort { width:87%; height:7px; border-radius:4px; background:#345952; overflow:hidden; }
 .effort::before { content:""; display:block; height:100%; width:var(--effort,0%); background:currentColor; }
-#brake-btn .effort { background:linear-gradient(to right,#655e4c var(--jolt),#f5705b var(--jolt)); }
+#brake-btn .effort { background:#655e4c; color:var(--amber); }
 #power-btn { color:var(--mint); }
 #brake-btn { color:var(--amber); }
 #power-btn.pressed {
@@ -533,8 +530,6 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .controller { width:190px; }
   .instruments { gap:9px; }
   .dial { width:130px; }
-  .action-area { width:32vw; }
-  #guide { padding:11px 12px; }
   .pedal { min-height:116px; padding:4px 5px; }
   .pedal kbd { font-size:10px; padding:2px 3px; }
 }
@@ -571,16 +566,19 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   #door-monitor span { font-size:8px; }
   #notices { width:max-content; max-width:92%; }
   #notices .tile { font-size:12px; }
-  .action-area { width:min(410px,calc(100% - 26px)); bottom:calc(var(--bottom) + 150px); gap:7px; }
-  #door { min-height:49px; }
-  #target { font-size:10px; }
-  .trackbar { margin-top:8px; }
-  .controller { width:48vw; max-width:206px; gap:7px; }
-  .instruments { width:43vw; gap:7px; height:132px; }
-  .dial { width:calc(100% - 47px); max-width:145px; }
+  .action-area { bottom:calc(var(--bottom) + 150px); gap:7px; }
+  #guide { bottom:calc(var(--bottom) - 11px); }
+  #hud { --pedal-width:min(48vw,206px); }
+  .controller { width:var(--pedal-width); gap:7px; }
+  .instruments { right:calc(var(--right) + var(--pedal-width)); gap:0; height:132px; }
+  .dial { width:calc(43vw - 47px); max-width:145px; }
   .dial strong { font-size:min(10vw,48px); }
   .dial .label { font-size:9px; }
   #traction { font-size:8px; }
+  .limit-stack { flex:1; max-width:64px; }
+  .speed-sign { font-size:clamp(38px,11.5vw,48px); }
+  .speed-sign b { font-size:.31em; }
+  .speed-sign strong { font-size:.65em; }
   .panel-header { padding:16px 17px 12px; }
   .panel-body { padding:2px 17px 19px; }
 }
@@ -599,11 +597,7 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .run-dest strong { font-size:15px; }
   .route-inset .badge { height:34px; font-size:19px; }
   .flight { min-height:66px; }
-  .action-area { width:34vw; gap:6px; }
-  #guide { padding:9px 10px; }
-  #instruction { font-size:15px; }
-  .trackbar { margin-top:7px; }
-  #door { min-height:43px; font-size:15px; padding:7px; }
+  .action-area { gap:6px; }
   #notices { top:calc(var(--top) + 70px); }
 }
 @media(max-height:500px) and (orientation:landscape) {
@@ -630,9 +624,6 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   #views button { padding:7px; }
   #notices { top:calc(var(--top) + 53px); max-width:38%; }
   #notices .tile { padding:6px 11px; font-size:11px; }
-  #target { font-size:9px; }
-  #instruction { font-size:13px; }
-  .action-area { width:35vw; }
   #recenter { height:30px; gap:6px; padding-inline:8px; }
   #recenter svg { width:16px; height:16px; }
   .action-area #recenter { margin-bottom:6px; }
@@ -640,8 +631,17 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
 @media(max-height:500px) and (orientation:landscape) and (pointer:coarse) {
   .pedal { min-height:88px; }
 }
+@media(max-width:470px) and (orientation:landscape),
+      (max-width:540px) and (min-height:501px) and (orientation:landscape) {
+  .action-area { bottom:calc(var(--bottom) + 128px); }
+}
 @media(max-width:800px) and (orientation:landscape) {
   #notices { top:auto; max-width:80%; }
+}
+@media(min-width:736px) and (min-height:501px) and (pointer:fine) {
+  .speed-sign { font-size:60px; }
+  .speed-sign b { font-size:18px; }
+  .speed-sign strong { font-size:39px; }
 }
 @media(max-width:735px),(max-height:500px) {
   .limit-stack { font-size:38px; }
@@ -698,6 +698,7 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
 }
 @media(pointer:coarse) {
   #hud kbd { display:none; }
+  #door { min-height:44px; }
   #views button { min-height:40px; }
   #views { --width:164px; }
 }

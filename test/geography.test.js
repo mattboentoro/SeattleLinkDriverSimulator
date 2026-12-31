@@ -925,6 +925,28 @@ test('the WSDOT pickup holds STOP through red, shows SLOW as it pulls away and b
   }
 });
 
+test('trackside LIMIT signs face the cab and show the running and approach limits in Highway Gothic', async t => {
+  signCanvas(t);
+  const { World } = await import('../src/world.js');
+  const route = makeRoute(1), root = new Group(), d = new Drive(route, 0, { training: true });
+  setTrack(route);
+  d.completeStop(false);
+  const world = new World(root, route, new Texture(), {});
+  world.stream(d, 0);
+  const signs = world.items.get('signal0').obj;
+  signs.updateMatrixWorld(true);
+  const at = (s, x) => new Vector3(...route.geo.track.point(s, x, route.height(s) + 2.07));
+  for (const s of [d.leg.start + 25, d.leg.slowAt]) {
+    d.s = s;
+    const eye = at(s - 10, 0);
+    const [hit] = new Raycaster(eye, at(s, 1.84).sub(eye).normalize()).intersectObject(signs);
+    const face = hit?.object.material.map?.image;
+    assert.deepEqual(face?.labels, ['LIMIT', String(d.limit)]);
+    assert.ok(face.fonts.every(font => font.includes('Highway Gothic')));
+  }
+  dispose(root);
+});
+
 test('the cab sees exactly one lit aspect under the visors before and after clearance', () => {
   const ray = new Raycaster();
   for (const line of [1, 2]) for (const reverse of [false, true]) {

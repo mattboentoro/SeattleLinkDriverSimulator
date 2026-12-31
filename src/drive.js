@@ -463,7 +463,7 @@ export class Drive {
     if (this.shower && this.s >= this.shower.at) this.shower.startTime ??= this.time;
     this.overspeed = this.overspeeding ? this.overspeed + dt : 0;
     if (this.overspeed >= 1.6) {
-      this.points(-4, 'Speeding');
+      this.points(-5, 'Speeding');
       this.overspeed = -2;
       if (this.state === 'lost') return;
     }
