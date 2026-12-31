@@ -44,7 +44,6 @@
   <main id="home">
     <nav class="tools" aria-label="Game settings">
       <button class="tool help" data-help><svg><use href="#help"/></svg>How to play</button>
-      <button class="tool" id="map-button" title="Route map (M)" aria-label="Route map" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="panel"><svg aria-hidden="true"><use href="#map"/></svg></button>
       <button class="tool" data-audio title="Mute audio" aria-label="Mute audio"><svg><use href="#sound"/></svg></button>
       <button class="tool" data-full title="Full screen" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
     </nav>
@@ -84,7 +83,10 @@
           <button id="close-setup" aria-label="Close"><svg><use href="#x"/></svg></button>
         </header>
         <div class="line-choice">
-          <h3 class="label" id="line-label">Select line</h3>
+          <div class="line-heading">
+            <h3 class="label" id="line-label">Select line</h3>
+            <button id="map-button" title="Route map (M)" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="panel"><svg aria-hidden="true"><use href="#map"/></svg>Route map</button>
+          </div>
           <div class="lines" role="group" aria-labelledby="line-label">
             <button class="line" data-line="1" aria-pressed="true">
               <span class="badge one">1</span>

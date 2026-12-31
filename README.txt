@@ -10,8 +10,8 @@ with WebGL 2.
 The self-contained file includes its own 3D menu. Voice announcements
 use the browser's speech support without pop-up captions.
 
-Tap the map icon between How to play and Sound, or press M on the main
-menu. Browse all 39 stations or filter by the 1 Line or 2 Line. The badges
+Tap Route map beside Select line in either setup dialog, or press M.
+Browse all 39 stations or filter by the 1 Line or 2 Line. The badges
 under each name show which lines stop there. Tap a station to zoom in
 without changing your run settings. Tap Seattle for a downtown close-up.
 While driving, tap the station name for your location and history.

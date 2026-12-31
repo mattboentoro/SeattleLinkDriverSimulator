@@ -485,7 +485,7 @@ function wireControls() {
   });
   window.addEventListener('keydown', e => {
     if (!el('loading').hidden || e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
-    if (e.code === 'KeyM' && !setup.open && !e.repeat && (!panel.open || page === 'map')) {
+    if (e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {
       if (panel.open) dismiss();
       else showPage('map');
       return;

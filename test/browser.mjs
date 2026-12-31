@@ -32,25 +32,30 @@ async function launchFromMenu() {
   await page.goto(menu);
   assert.ok(await page.isVisible('#home') && await page.isHidden('#loading'));
   assert.deepEqual(requests,['index.html','menu-tablet.webp']);
+  assert.ok(await page.isHidden('#map-button'));
+  const startGap = selector => page.locator(selector).evaluate(control =>
+    document.getElementById('start').getBoundingClientRect().top - control.getBoundingClientRect().bottom);
   await page.keyboard.press('Enter');
   assert.equal(await page.textContent('#setup-title'),'Main Game');
   assert.ok(await page.isVisible('#setup') && await page.isHidden('#training-origin'));
+  const mainGap = await startGap('.departure .segments');
   await page.keyboard.press('m');
-  assert.ok(await page.isHidden('#panel'));
+  assert.ok(await page.isVisible('#map-panel'));
   await page.keyboard.press('Escape');
-  await page.click('#home .tools [data-help] + #map-button + [data-audio]');
+  assert.ok(await page.isHidden('#panel') && await page.isVisible('#setup'));
+  await page.click('#close-setup');
+  await page.click('#home .tools [data-audio]');
   await page.click(practice);
+  assert.equal(await startGap('#training-origin'),mainGap);
   await page.click('[data-line="2"]');
   await page.click('[data-terminal="other"]');
   await page.selectOption('#training-origin',{label:'Judkins Park'});
-  await page.click('#close-setup');
-  assert.equal(await page.textContent('#map-button'),'');
-  await page.getByRole('button',{name:'Route map',exact:true}).click();
+  await page.locator('#setup').getByRole('button',{name:'Route map',exact:true}).click();
   assert.ok(!requests.includes('station-blocks.js'));
   await page.locator('#stop-list button').filter({hasText:'Stadium'}).click();
   await page.waitForFunction(()=>window.stationBlocks?.tiles.length>0);
   await page.click('#map-done');
-  await page.click(practice);
+  assert.ok(await page.isVisible('#setup'));
   assert.equal(await page.textContent('#setup-title'),'Practice Mode');
   assert.equal(await page.locator('#training-origin option:checked').textContent(),'Judkins Park');
   assert.ok(!requests.includes('Link-Driver.html'));
@@ -135,6 +140,7 @@ async function play(mobile) {
     await click('#pause-btn');
     await click('#pause-panel [data-home]');
   }
+  await click(mainGame);
   await click('#map-button');
   const stationNames = () => page.locator('#stop-list button > span:not(.pin)').allTextContents();
   const network = await stationNames();
@@ -175,7 +181,7 @@ async function play(mobile) {
   assert.ok((await get('#stop-list .current')).startsWith(station));
   await screenshot('station-map');
   await click('#map-done');
-  await click(mainGame);
+  assert.ok(await page.isVisible('#setup'));
   assert.equal(await page.getAttribute('[data-terminal="north"]', 'aria-pressed'), 'true');
   assert.equal(await page.getAttribute('[data-line][aria-pressed=true]', 'data-line'), mobile ? '2' : '1');
   await click('#start');
@@ -425,13 +431,13 @@ async function play(mobile) {
   await screenshot('stadium-district');
   await click('#pause-btn');
   await click('#pause-panel [data-home]');
+  await click(practice);
   await click('#map-button');
   const airport = page.locator('#stop-list button').filter({ hasText: 'SeaTac/Airport' });
   if (mobile) await airport.tap();
   else await airport.click();
   await screenshot('airport-map');
   await click('#map-done');
-  await click(practice);
   if (mobile) await click('[data-line="1"]');
   await click(`[data-terminal="${mobile ? 'other' : 'north'}"]`);
   assert.equal(await origin.inputValue(), '0');

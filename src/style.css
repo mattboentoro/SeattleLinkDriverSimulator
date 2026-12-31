@@ -151,6 +151,10 @@ h1 span { color:var(--mint); }
 #close-setup { color:#add0df; align-self:flex-start; flex:none; margin:-9px -9px 0 auto; width:40px; height:40px; border-radius:50%; }
 #close-setup svg { stroke-width:1.55; }
 #setup .label { display:block; margin-bottom:9px; font-size:13px; font-weight:590; letter-spacing:.01em; color:#bfd2dc; line-height:1.24; }
+.line-heading { display:flex; align-items:center; justify-content:space-between; }
+#setup .line-heading .label { margin:0; }
+#map-button { min-height:34px; gap:6px; color:var(--accent); font-size:13px; font-weight:620; }
+#map-button svg { width:17px; height:17px; }
 .lines { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px; }
 .line {
   position:relative; width:100%; min-height:146px; flex-direction:column; text-align:center;
@@ -180,8 +184,8 @@ h1 span { color:var(--mint); }
   background:#061c2ec7; border:1px solid #c6e3fa52; border-radius:10px; color:white;
 }
 #start { margin-top:5px; min-height:50px; font-size:17px; border-radius:10px; }
-#setup[data-mode="practice"] #start { margin-top:0; }
 @media(hover:hover) {
+  #map-button:hover { color:white; }
   .mode-card:hover { transform:translateY(-2px); box-shadow:0 8px 32px #03182b55; }
   .mode-card:hover .mode-action,#start:hover { background:#83ffd6; box-shadow:0 5px 24px #10eab859; }
   .line[aria-pressed="false"]:hover,.segments button[aria-pressed="false"]:hover,#close-setup:hover { background:#42739259; border-color:#e9ffff76; }
@@ -534,8 +538,11 @@ dialog[data-win] #panel-title { color:var(--mint); font-size:32px; }
   .setup-header { grid-column:1/-1; }
   .line-choice { grid-row:span 2; display:flex; flex-direction:column; }
   #setup[data-mode="practice"] .line-choice { grid-row:span 3; }
-  .lines { flex:1; }
-  #start { min-height:44px; align-self:end; margin-top:0; font-size:15px; }
+  #map-button { min-height:28px; }
+  .departure { display:flex; flex-direction:column; }
+  #setup .departure .label { margin:0; line-height:28px; }
+  .lines,.departure .segments { flex:1; }
+  #start { min-height:44px; font-size:15px; }
 }
 @media(pointer:coarse) {
   #hud kbd { display:none; }
