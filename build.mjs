@@ -63,12 +63,13 @@ const metadata = `<meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   ${links}
   <script type="application/ld+json">${JSON.stringify(game)}</script>`;
-const tagManager = CONTEXT === 'production' ? `<script>
-    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-TTXKFJBC');
+const measurementId = 'G-9FF5NKDBSK';
+const analytics = CONTEXT === 'production' ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${measurementId}"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { window.dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', '${measurementId}');
   </script>` : '';
 const template = html.replace('ICON_DATA', Buffer.from(icon).toString('base64'))
   .replace('LOGO_DATA', Buffer.from(logo).toString('base64'))
@@ -81,7 +82,7 @@ const page = template.replace('<!-- analytics -->', '')
   .replace('id="loading" role="status" hidden','id="loading" role="status"')
   .replace('id="home"','id="home" hidden')
   .replace('<!-- bundle -->', () => code);
-const index = template.replace('<!-- analytics -->', () => tagManager)
+const index = template.replace('<!-- analytics -->', () => analytics)
   .replace('<!-- metadata -->', () => metadata)
   .replace('<!-- scene -->','<div id="scene" class="preview" role="img" aria-label="Link train on the Seattle waterfront"></div>')
   .replace('id="download-data"', 'id="download-data" href="Link-Driver-map.json"')

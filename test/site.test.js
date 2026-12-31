@@ -13,7 +13,7 @@ test('only production advertises the public home page, even when a preview reuse
   const read = name => readFile(site(name),'utf8');
   const origin = 'https://simulator.example';
   const verificationFile = 'googlec02203834a8b2794.html';
-  const analytics = /GTM-TTXKFJBC|googletagmanager\.com/;
+  const analytics = /G-9FF5NKDBSK|googletagmanager\.com/;
   const build = (context,override='') => promisify(execFile)(process.execPath,['build.mjs',output],{
     env: { ...process.env, URL:origin, CONTEXT:context, PUBLIC_SITE_URL:override }
   });
@@ -26,10 +26,9 @@ test('only production advertises the public home page, even when a preview reuse
   assert.ok(index.includes('data-line="1"') && index.includes('data-line="2"'));
   assert.ok(index.includes('Start Main Game') && index.includes('Start Practice Mode'));
   assert.ok(index.includes('<dialog id="setup"') && index.includes('id="map-filters"'));
-  const firstScript = index.match(/<script>([\s\S]*?)<\/script>/)[1];
-  assert.match(firstScript,/googletagmanager\.com\/gtm\.js\?id=/);
-  assert.match(firstScript,/event:'gtm\.js'/);
-  assert.equal(index.match(/GTM-TTXKFJBC/g).length,1);
+  assert.equal(index.match(/googletagmanager\.com\/gtag\/js\?id=G-9FF5NKDBSK/g)?.length,1);
+  assert.equal(index.match(/gtag\('config', 'G-9FF5NKDBSK'\)/g)?.length,1);
+  assert.doesNotMatch(index,/googletagmanager\.com\/gtm\.js|GTM-TTXKFJBC/);
   const data = JSON.parse(index.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(data['@type'],'VideoGame');
   assert.equal(data.url,`${origin}/`);
