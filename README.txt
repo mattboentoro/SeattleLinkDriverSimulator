@@ -346,7 +346,8 @@ Controls
 From Pause, choose Resume Driving to continue or Main Menu to end the
 current run and choose a mode.
 
-Touch pedals build force in the same way. With both pedals released, the
+The Brake and Power pedals are translucent at rest. Hold a pedal or its
+key to build force and see the percentage. With both pedals released, the
 train loses 1 mph per second down to 15 mph. At or below 15 mph it holds
 its speed. Use the brake to slow further or stop. Braking takes priority
 if both pedals are held. Use short applications and release when warned:

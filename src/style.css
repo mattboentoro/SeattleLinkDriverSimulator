@@ -289,22 +289,32 @@ h1 span { color:var(--mint); }
 #door { gap:12px; }
 #door:disabled { background:#1c3d4b; color:#d5ebf6; box-shadow:none; }
 .controller { width:clamp(210px,19vw,275px); display:grid; grid-template-columns:1fr 1fr; gap:9px; position:absolute; right:var(--right); bottom:var(--bottom); }
-.pedal { padding:12px 7px; min-height:134px; gap:5px; flex-direction:column; font-size:16px; font-weight:710; touch-action:none; box-shadow:inset 0 -4px 0 #020f2099,0 4px 12px #07162520; }
-.pedal svg,.pedal .percent { height:1.7rem; line-height:1.7rem; }
-.pedal svg { width:1.7rem; }
-.pedal kbd { margin-top:3px; font-size:11px; padding:3px 7px; }
-.pedal .percent { display:none; font-weight:780; font-size:1.34em; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.pedal {
+  display:grid; grid-template:1.2em 1.45em / 1fr; align-content:center; justify-items:center; gap:.2em;
+  padding:10px 7px; min-height:134px; font-size:16px; font-weight:710; touch-action:none;
+  -webkit-backdrop-filter:none; backdrop-filter:none; text-shadow:0 1px 2px #06131e;
+  box-shadow:inset 0 -4px 0 #020f2099,0 4px 12px #07162520;
+  transition:background-color 90ms ease-out,border-color 90ms ease-out,box-shadow 90ms ease-out;
+}
+#hud .pedal { background-color:rgba(24,30,33,.45); border:1px solid rgba(255,255,255,.18); transform:none; }
+.pedal svg { width:1.7rem; height:1.7rem; }
+.pedal:not(.pressed) svg { grid-row:span 2; }
+.pedal.pressed svg { width:1.2em; height:1.2em; }
+.pedal kbd { margin-top:3px; min-height:0; line-height:1; padding:3px 7px; opacity:1; }
+.pedal .percent { display:none; font-weight:780; font-size:1.34em; line-height:1; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
 .pedal.pressed .percent { display:block; }
-.pedal.pressed svg { display:none; }
-.effort { width:87%; height:7px; border-radius:4px; background:#f0ffff30; overflow:hidden; }
+.effort { width:87%; height:7px; border-radius:4px; background:#345952; overflow:hidden; }
 .effort::before { content:""; display:block; height:100%; width:var(--effort,0%); background:currentColor; }
-#brake-btn .effort { background:linear-gradient(to right,#fff4c532 var(--jolt),#f5705b var(--jolt)); }
-#power-btn { background:#083832ed; color:var(--mint); border-color:#47dbb77a; }
-#brake-btn { color:var(--amber); border-color:#f8cc7459; background:#352d24ef; }
-#power-btn.pressed { background:#0d5448; border-color:var(--mint); transform:translateY(2px); }
-#brake-btn.pressed { background:#554022; border-color:var(--amber); transform:translateY(2px); }
+#brake-btn .effort { background:linear-gradient(to right,#655e4c var(--jolt),#f5705b var(--jolt)); }
+#power-btn { color:var(--mint); }
+#brake-btn { color:var(--amber); }
+#power-btn.pressed {
+  background-color:rgba(10,36,32,.9); border:1.5px solid rgba(20,200,140,.8);
+  box-shadow:0 0 12px rgba(20,200,140,.32);
+}
+#brake-btn.pressed { background:#554022; border-color:var(--amber); }
 #brake-btn.risk { color:#ffae9f; background:#582d2c; border-color:var(--red); }
-#power-btn:disabled { opacity:.6; }
+#power-btn:disabled { opacity:1; color:var(--muted); }
 kbd { display:inline-flex; justify-content:center; align-items:center; font:650 11px Inter,Arial,sans-serif; min-width:20px; min-height:19px; padding:2px 4px; color:inherit; border:1px solid currentColor; border-radius:5px; opacity:.73; }
 #flash { position:absolute; inset:0; box-shadow:inset 0 0 105px 32px #ed432d77; opacity:0; transition:opacity .2s; }
 
@@ -478,8 +488,8 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .dial { width:130px; }
   .action-area { width:32vw; }
   #guide { padding:11px 12px; }
-  .pedal { min-height:116px; padding:9px 5px; }
-  .pedal kbd { font-size:10px; padding:2px 5px; }
+  .pedal { min-height:116px; padding:4px 5px; }
+  .pedal kbd { font-size:10px; padding:2px 3px; }
 }
 @media(max-aspect-ratio:1/1) {
   :root {
@@ -538,9 +548,9 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .dial { width:124px; }
   .dial strong { font-size:38px; }
   #traction { font-size:9px; }
-  .pedal { min-height:101px; padding:6px 4px; gap:3px; font-size:14px; }
-  .pedal svg,.pedal .percent { height:24px; line-height:24px; }
-  .pedal kbd { font-size:10px; padding:2px 4px; }
+  .pedal { min-height:101px; padding:3px 4px; font-size:14px; }
+  .pedal svg { height:24px; }
+  .pedal kbd { margin-top:0; font-size:10px; padding:2px 4px; }
   .controller { width:175px; gap:6px; }
   .route-inset { padding:9px; gap:9px; min-width:210px; }
   .run-dest strong { font-size:15px; }
@@ -570,7 +580,6 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .speed-sign strong { font-size:19px; }
   #slow { max-width:47px; font-size:9px; }
   .controller { width:clamp(147px,23vw,182px); gap:5px; }
-  .pedal { min-height:88px; }
   .pedal kbd { font-size:9px; padding:1px 3px; }
   .score { height:39px; padding:0 10px; }
   .score strong { font-size:17px; }
@@ -588,6 +597,9 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   #recenter { height:30px; gap:6px; padding-inline:8px; }
   #recenter svg { width:16px; height:16px; }
   .action-area #recenter { margin-bottom:6px; }
+}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse) {
+  .pedal { min-height:88px; }
 }
 @media(max-width:800px) and (orientation:landscape) {
   #notices { top:auto; max-width:80%; }

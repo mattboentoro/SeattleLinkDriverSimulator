@@ -334,6 +334,16 @@ async function play(mobile) {
   await pedal('power', true);
   await page.waitForFunction(() => parseInt(document.querySelector('#power-btn .percent').textContent) > 20);
   assert.equal(await get('#traction'), 'Power');
+  assert.ok(await page.isVisible('#power-btn svg') && await page.isVisible('#power-btn .percent'));
+  assert.equal(await page.isVisible('#power-btn kbd'), !mobile);
+  const [brake, power] = await page.locator('.pedal').evaluateAll(buttons => buttons.map(button => {
+    const { backgroundColor, backdropFilter, opacity } = getComputedStyle(button);
+    return { backgroundColor, backdropFilter, opacity };
+  }));
+  assert.equal(brake.backdropFilter, 'none');
+  assert.equal(brake.opacity, '1');
+  assert.equal(power.opacity, '1');
+  assert.notEqual(power.backgroundColor, brake.backgroundColor);
   await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 18);
   assert.equal(await page.getByText(/^Next stop:/i).count(), 0);
   assert.equal(await get('#power-btn .percent'), '100%');
@@ -360,6 +370,10 @@ async function play(mobile) {
   assert.equal(await scoreToast.innerText(), '−5 Hard Breaking');
   await screenshot('jolt');
   await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
+  // Braking effort drops to zero at a stop, even with the control held.
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#brake-btn')).backgroundColor ===
+    getComputedStyle(document.querySelector('#power-btn')).backgroundColor);
+  assert.ok(await page.isHidden('#brake-btn .percent'));
   await pedal('brake', false);
   assert.equal(await get('#points'), '105');
   assert.equal(page.url(), url);
