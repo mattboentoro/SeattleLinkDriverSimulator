@@ -297,7 +297,7 @@ function frame(now) {
     sound.event(event);
     if (['next', 'arrive'].includes(event.type)) {
       sound.announce(`${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`);
-    } else if (event.type === 'warning' || (event.type === 'clear' && !drive.junction)) toast(event.text);
+    } else if (event.type === 'warning') toast(event.text);
   }
   drive.events.length = 0;
   // Door opening can earn both a stop bonus and Early in the same frame.

@@ -642,6 +642,12 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .speed-sign { font-size:60px; }
   .speed-sign b { font-size:18px; }
   .speed-sign strong { font-size:39px; }
+  #door {
+    width:min(30vw,240px); min-height:clamp(48px,6vw,54px);
+    font-size:clamp(15px,2vw,18px); gap:.55em; border-radius:12px;
+  }
+  #door svg { width:1.3em; height:1.3em; }
+  #door kbd { min-width:20px; min-height:20px; font-size:.7em; }
 }
 @media(max-width:735px),(max-height:500px) {
   .limit-stack { font-size:38px; }
