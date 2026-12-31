@@ -261,12 +261,12 @@ async function play(mobile) {
   await page.waitForFunction(() => document.querySelector('#points').textContent === '105');
   if (!mobile) {
     assert.ok(await scoreToast.isVisible() && await page.isHidden('#points'));
-    assert.match(await scoreToast.innerText(), /105\s*−5\s+Hard Braking · Passengers Jolted/);
+    assert.match(await scoreToast.innerText(), /^105\s*−5\s+Hard Breaking$/);
     await page.keyboard.press('h');
   }
   assert.ok(await page.isVisible('#points') && await scoreToast.isVisible() && await page.isHidden('#toast'));
   assert.ok(await scoreToast.locator('.score').isHidden());
-  assert.equal(await scoreToast.innerText(), '−5 Hard Braking · Passengers Jolted');
+  assert.equal(await scoreToast.innerText(), '−5 Hard Breaking');
   await screenshot('jolt');
   await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
   await pedal('brake', false);
@@ -274,6 +274,7 @@ async function play(mobile) {
   assert.equal(page.url(), url);
   await click('#pause-btn');
   assert.ok(await page.isVisible('#pause-panel'));
+  assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|points/i);
   await click('#pause-panel [data-home]');
   assert.ok(await page.isVisible('#start'));
   await click('#training');
@@ -359,7 +360,7 @@ async function play(mobile) {
   assert.doesNotMatch(await page.innerText('#map-panel'), /served|missed|\+10/i);
   await click('#map-done');
   await click('#pause-btn');
-  assert.doesNotMatch(await get('#pause-note'), /points/i);
+  assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|Training|points/i);
   if (mobile) await page.setViewportSize({ width: 568, height: 320 });
   const mainMenu = page.getByRole('button', { name: 'Main menu', exact: true });
   assert.ok(await page.locator('#pause-panel').evaluate(p =>

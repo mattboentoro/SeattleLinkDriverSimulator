@@ -368,6 +368,7 @@ test('speeding costs points and skipping a stop is charged once', () => {
   d.v = 20;
   run(d, 2);
   assert.equal(d.score, 106);
+  assert.equal(d.events.find(e => e.type === 'points' && e.change === -4)?.text, 'Speeding');
   d.s = d.stop.s + ZONE;
   d.v = 3;
   run(d, .5);

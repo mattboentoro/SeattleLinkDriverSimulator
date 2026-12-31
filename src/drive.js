@@ -349,7 +349,7 @@ export class Drive {
       if (before < JOLT_LEVEL && this.brakeLevel >= JOLT_LEVEL && this.v > JOLT_SPEED && this.riders.length) {
         this.jolt = 1;
         this.jolts++;
-        this.points(-5, 'Hard Braking · Passengers Jolted');
+        this.points(-5, 'Hard Breaking');
         if (this.state === 'lost') return;
       }
     } else if (power && !brake && !this.blocked) {
@@ -374,7 +374,7 @@ export class Drive {
     if (this.shower && this.s >= this.shower.at) this.shower.startTime ??= this.time;
     this.overspeed = this.overspeeding ? this.overspeed + dt : 0;
     if (this.overspeed >= 1.6) {
-      this.points(-4, `Speeding · ${this.limit} MPH Limit`);
+      this.points(-4, 'Speeding');
       this.overspeed = -2;
       if (this.state === 'lost') return;
     }

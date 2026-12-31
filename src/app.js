@@ -158,10 +158,6 @@ function showPage(name) {
     listStops();
     map.show(route, drive, drive ? drive.next : origin);
   }
-  if (name === 'pause') {
-    const status = drive.training ? 'Training' : `${drive.score} points`;
-    text(el('pause-note'), `${route.line} Line to ${route.destination} · ${status}`);
-  }
   if (name === 'end') showResults();
   el(`${name}-panel`).scrollTop = 0;
 }
