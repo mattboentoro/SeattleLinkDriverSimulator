@@ -28,7 +28,8 @@ const i90 = { number:90, lanes:4, offset:0, slope:0, stretch:1, median:INNER, ed
 export const EAST_CHANNEL = {
   water:-8.65, soffit:-1.95, spans:[[-i90.edge,GUIDEWAY.width/2],[i90.median,i90.edge+2.97]]
 };
-export const RAINIER_AVE = 5255;
+// Both Rainier landings are west of the Judkins Park platform crossing.
+export const RAINIER_AVE = 5221;
 export const RIZAL = 5160;
 // South garage, 112th Ave SE and north garage, in outbound platform meters.
 export const SOUTH_BELLEVUE = { center:6595, entries:[[31,-42],[39.25,-8],[29,54]], end:6700 };

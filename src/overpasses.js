@@ -1,9 +1,9 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { PI, Parts, faces, group, stairs } from './gfx.js';
+import { PI, Parts, faces, group, panel, print, stairs } from './gfx.js';
 import { platformAt } from './geography.js';
 import { MID, SOUTH_BELLEVUE, STREET_Y, freewayEdge, roadCenter, roadReservation, sr599Edge, streetSeam } from './roads.js';
 import { bridgeCover, roadHalfWidth, roadNetwork, trackCoordinates, trackFrame } from './district-roads.js';
-import { asphalt, bridge, glazing, railSteel, surfaceFinish } from './surfaces.js';
+import { asphalt, bridge, glazing, railSteel, stationGlass, surfaceFinish } from './surfaces.js';
 import { CURB, LANE, MOUTH, asphalt as roadColor, carriageway, flared } from './pavement.js';
 import { gantry, streetBlade } from './wayside.js';
 import { shrub, tree } from './vegetation.js';
@@ -324,6 +324,13 @@ export function bridgeSigns(crossing,district) {
     streetBlade(b,'1st Ave NE',-77.42,3.01,-19.71,-PI/2);
   } else {
     const {deck,name,half,marker} = crossing;
+    if ([5322,5959,6031].includes(marker)) {
+      const dir = marker===5959 ? 1 : -1, z = dir*(half+.26);
+      const station = marker===5322 ? 'JUDKINS PARK' : 'MERCER ISLAND';
+      b.box(0,deck+3.37,z,3.82,.69,.15,steel);
+      panel(district.root,print(`${station} STATION`,'#edf4ef','#43505a',768,120),
+        0,deck+3.37,z-dir*.081,3.72,.59,dir>0 ? PI : 0);
+    }
     for (const k of [-1,1]) {
       const x = k*((k > 0 ? crossing.left : crossing.right)-(crossing.plaza ? 5.5 : 0));
       const y = crossing.plaza ? .15 : deck;
@@ -508,7 +515,7 @@ export function roadBridge(parent, route, crossing) {
   for (const k of [-1,1]) {
     const z = k*(half+.65);
     for (let x = 8-right; x < left; x+=23) {
-      if (opening(x,k)) continue;
+      if (opening(x,k) || entry && marker!==974 && k===dir && Math.abs(x)<2.2) continue;
       metal.cyl(x,deck+3.86,z,.082,7.62,steel);
       metal.beam([x,deck+7.61,z],[x,deck+8,z-k*1.69],.12,.11,steel);
       metal.box(x,deck+7.92,z-1.79*k,.39,.103,.86,white);
@@ -518,7 +525,8 @@ export function roadBridge(parent, route, crossing) {
     b.box((left-right)/2,deck-1.07,i,left+right,.34,.46,0x878e8c);
     metal.box((left-right)/2,deck-1.26,i,left+right,.087,.66,0x657476);
   }
-  if (entry) streetEntry(b,route.height(s)-STREET_Y,0,dir,marker === 974,0xb75d3a,deck,half+.42);
+  if (marker===974) streetEntry(b,route.height(s)-STREET_Y,0,dir,0xb75d3a,deck,half+.42);
+  else if (entry) medianHall(b,route.height(s)-STREET_Y,dir,deck,half,marker);
   const walls = faces(root,cheeks,Array(cheeks.length/9).fill(0x969a92));
   surfaceFinish(walls.material,'bridge');
   b.finish();
@@ -527,9 +535,9 @@ export function roadBridge(parent, route, crossing) {
 
 // Build the elevator, headhouse and stairs with the same batch as the
 // crossing so the landing cannot disappear independently of the span.
-export function streetEntry(b,h,z,dir,sidePlatforms,accent,deck,edge) {
-  for (const k of sidePlatforms ? [-1,1] : [1]) {
-    const x = sidePlatforms ? k*7 : 0, pos = z+dir*(edge+2.34);
+export function streetEntry(b,h,z,dir,accent,deck,edge) {
+  for (const k of [-1,1]) {
+    const x = k*7, pos = z+dir*(edge+2.34);
     b.box(x,deck-.16,pos,3.66,.57,4.96,concrete);
     b.layer(glazing).box(x+.74,(h+.56+deck+3.67)/2,pos,1.21,deck+3.11-h,3.75,0x597d8a);
     for (const edge of [-1,1]) b.box(x+.74+edge*.62,(h+.56+deck+3.67)/2,pos,.14,deck+3.11-h,3.87,accent);
@@ -537,6 +545,70 @@ export function streetEntry(b,h,z,dir,sidePlatforms,accent,deck,edge) {
     b.box(x,deck+3.76,pos,3.54,.24,5.72,silver,0,0,.13);
     for (const end of [-1,1]) b.box(x-1.6,deck+1.94,pos+end*2.07,.13,3.75,.14,steel);
     stairs(b,x-.73,pos+dir*2.44,deck+.11-h-.54,1.41,dir,h+.54);
+  }
+}
+
+function medianHall(b,h,dir,deck,half,marker) {
+  const park = marker===5322, glass = b.layer(stationGlass), metal = b.layer(railSteel);
+  const lift = dir*(half+2.76), head = lift+dir*2.44, floor = h+.523;
+  const rise = deck+.11-floor, run = rise*1.63, roof = deck+4.16;
+  const at = t => head+dir*run*t, start = lift-dir*2.48;
+  const length = run+4.92, mid = (start+at(1))/2;
+  b.box(0,deck-.16,lift,3.66,.54,4.96,concrete);
+  // Keep the view of the under-bridge monitor past the two 23rd Ave lifts.
+  for (const v of park ? [lift-.87,lift+.87] : [lift]) {
+    const x = park ? .4 : 0, depth = park ? 1.66 : 3.31, trim = park ? 0xab824d : white;
+    b.layer(glazing).box(x,(floor+roof)/2,v,1.02,roof-floor,depth,0x536f7c);
+    for (const k of [-1,1]) {
+      for (const dz of [-.48,0,.48]) metal.box(x+k*.52,(floor+roof)/2,v+depth*dz,.084,roof-floor,.098,trim);
+      for (let y=floor+.3; y<roof; y+=1.17) metal.box(x+k*.52,y,v,.1,.084,depth,trim);
+      for (const y of [floor,deck+.11]) {
+        metal.box(x,y+1.19,v+k*depth/2,1.03,2.36,.069,steel);
+        for (const side of [-1,1]) metal.box(x+side*.225,y+1.11,v+k*(depth/2+.04),.432,2.21,.048,silver);
+      }
+    }
+  }
+  stairs(b,0,head,rise,1.44,dir,floor);
+  b.beam([0,deck-.13,head],[0,floor-.24,at(1)],1.56,.36,concrete);
+  const bays = Math.round(run/2.4), sill = floor+2.77;
+  for (const k of [-1,1]) {
+    const x = k*1.64;
+    metal.box(k*1.31,roof,mid,1.39,.22,length+.62,white);
+    metal.box(x,roof-.14,mid,.23,.29,length+.76,steel);
+    glass.box(x,deck+2.12,lift,.057,4.03,4.92,0xa0cdd7);
+    for (const z of [start,lift]) metal.box(x,deck+2.1,z,.135,4.03,.139,white);
+    metal.box(k*.76,(floor+roof)/2,at(1),.12,roof-floor,.17,white);
+    glass.box(x,(sill+roof)/2,at(.5),.064,roof-sill,run,0xaccdd4);
+    for (const y of [sill,deck,roof-.44]) metal.box(x,y,at(.5),.138,.104,run,white);
+    metal.box(x,(sill+roof)/2,at(1),.129,roof-sill,.14,white);
+    for (let i=0; i<bays; i++) {
+      const a = i/bays, c = (i+1)/bays;
+      metal.box(x,(sill+roof)/2,at(a),.129,roof-sill,.14,white);
+      metal.beam([x,sill,at(i%2 ? c : a)],[x,roof-.19,at(i%2 ? a : c)],.111,.136,steel);
+      if (k>0) metal.box(0,roof-.14,at(c),3.44,.18,.132,white);
+    }
+  }
+  metal.box(0,sill,at(1),3.42,.18,.19,silver);
+  glass.box(0,roof,mid,1.26,.095,length+.62,0x9ac6ce);
+  if (park) return;
+  // Suspended lake motifs in the glass stair halls: amber paddles
+  // above the west stair, a blue ribbed hull above the east stair.
+  const z = at(.53), y = deck+1.36;
+  metal.rod([0,y,z-3],[0,y,z+3],.059,steel);
+  for (const k of [-1,1]) metal.rod([0,y,z+2.61*k],[0,roof,at(k<0 ? .33 : .67)],.028,steel);
+  for (let i=-6; i<=6; i++) {
+    const v = z+i*.43;
+    if (marker===5959) {
+      const k = i%2 ? -1 : 1;
+      metal.rod([-.94*k,y+1.12,v],[.94*k,y-1.12,v],.043,0x945332);
+      metal.ball(.97*k,y-1.19,v,.165,.51,.105,0xe29332,0,0,k*.68);
+    } else {
+      const w = 1.07-.019*i*i;
+      for (const k of [-1,1]) {
+        metal.rod([0,y,v],[w*.74*k,y+.32,v],.071,0x22459a);
+        metal.rod([w*.74*k,y+.32,v],[w*k,y+1,v],.071,0x2c62b4);
+      }
+    }
   }
 }
 
@@ -613,9 +685,19 @@ export function trailBridge(frame, stop) {
       metal.beam([x,y,edge],[u,v,edge],arch ? .42 : .19,arch ? .63 : .23,color);
       if (!arch) {
         metal.beam([x,h+.14,edge],[u,v,edge],.08,.091,color);
-        for (let j = 1; j < 5; j++) {
-          const topY = y+(v-y)*j/5;
-          metal.box(x+(u-x)*j/5,(h+topY)/2,edge,north ? .036 : .125,topY-h,.12,color);
+        const slats = north ? 5 : 10;
+        for (let j = 1; j < slats; j++) {
+          const topY = y+(v-y)*j/slats, pos = x+(u-x)*j/slats;
+          if (north) metal.box(pos,(h+topY)/2,edge,.036,topY-h,.12,color);
+          else {
+            // Overlake's green fins change from dark to bright as the
+            // camera turns past the SR 520 trail bridge.
+            const band = 1.45+.47*Math.sin(pos*.64)+.56*Math.cos(pos*1.92);
+            metal.box(pos,(h+topY)/2,edge,.082,topY-h,.29,0x203d4e,0,side*.48);
+            metal.box(pos,h+band/2,edge,.107,band,.25,j%3 ? 0x276543 : 0x509648,0,side*.48);
+            metal.box(pos,(h+band+topY)/2,edge,.108,topY-h-band,.25,
+              j%4 ? 0xaccb39 : 0x679c44,0,side*.48);
+          }
         }
       }
     }
@@ -657,8 +739,8 @@ export function trailBridge(frame, stop) {
     landing.finish();
   } else {
     // 152nd Ave: the stairs and bike loop share the southeast landing.
-    b.box(mid,h+3.63,z,length,.18,width+.43,0x475855);
-    for (let x = a+1; x < end; x+=3) metal.box(x,h+3.44,z,.157,.21,width,steel);
+    b.box(mid,h+3.63,z,length,.18,width+.43,0xbac5c3);
+    for (let x = a+1; x < end; x+=.75) metal.box(x,h+3.49,z,.103,.12,width,white);
     b.box(a-2,h-.21,z,4.18,.42,5.02,concrete);
     stairs(b,a-2,z-2.5,h-.12,2.7,-1,.12);
     pad(a-2,z-16,6,5.77);

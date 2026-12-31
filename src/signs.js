@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { PI, TAU, group, panel, place, point, random, texture, yaw } from './gfx.js';
+import { PI, TAU, group, panel, place, point, print, random, texture, yaw } from './gfx.js';
 import { HEADWAY } from './drive.js';
 import { paintedSteel } from './surfaces.js';
 import { displayCase, displayGlass } from './transit-display.js';
@@ -448,7 +448,7 @@ const signCeilings = {
   Othello: 5.02, 'Rainier Beach': 5.02, 'Tukwila International Boulevard': 8.57,
   'SeaTac/Airport': 4.88, 'Angle Lake': 4.35, 'Judkins Park': 4.36,
   'South Bellevue': 4.66, 'East Main': 4.32, 'Bellevue Downtown': 4.94,
-  Wilburton: 4.86, 'Redmond Technology': 4.36
+  Wilburton: 4.86, BelRed: 4.32, 'Overlake Village': 4.32, 'Redmond Technology': 4.36
 };
 
 export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
@@ -481,6 +481,16 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
   const island = stop.side < 0;
   const trackside = island && !stop.underground && !judkins && stop.name !== 'Mercer Island';
   const clearHalf = distance => stop.ramp.foot - stop.s + stop.ramp.direction * distance;
+  if (stop.name === 'BelRed') {
+    const pay = print('Pay To Enter', '#202932', '#ffbd37', 512, 108);
+    for (const x of platforms) for (const end of [-1,1]) {
+      const s = stop.s - 24 + end * 38.34;
+      const entry = place(group(roof), s, x, 3.39);
+      casework.box(...point(s,x,3.39),2.16,.47,.095,0x182430,0,yaw(s));
+      for (const k of [-1,1]) canopy.cyl(...point(s,x+k*.78,3.86),.035,.55,steel);
+      panel(entry,pay,0,0,-end*.052,2.11,.44,end>0 ? PI : 0);
+    }
+  }
   // Put matching names beyond both tracks, leaving the island clear.
   // Underground and I-90 stations already have names on both outer walls.
   if (trackside) {
@@ -543,7 +553,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
     };
     // Keep Chinatown's center plaque clear on approach and the Technology screen beyond the ramp.
     if (!marymoor) hang(stop.ramp ? clearHalf(16) : stop.code === 53 ? -32 : -28, true);
-    const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 :
+    const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 : stop.name === 'Mercer Island' ? 8 :
       stop.name === 'Stadium' || stop.name === 'SODO' ? 8.5 : 10;
     const arrows = stop.ramp ? [7, 26].map(clearHalf) : stop.underground ? [-37, -13] : [-24 - bay, -24 + bay];
     for (const offset of arrows) hang(offset, false);
@@ -563,7 +573,7 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
       const end = stop.name === 'Angle Lake' ? 33 : 32;
       for (const side of [-1, 1]) hang(-24 + side * end, true);
     } else if (judkins) {
-      // Between the Rainier lifts and under the 23rd Ave bridge, respectively.
+      // At the Rainier end of the shelter and under the 23rd Ave bridge.
       hang(-24 - dir * 29.5, true);
       hang(-24 + dir * 37, true, { ceiling: 6.82 });
     }

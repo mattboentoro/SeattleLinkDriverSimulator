@@ -1,11 +1,24 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PI, TAU, Parts, keep, panel, print, roundedOutline, texture, unlit } from './gfx.js';
+import { CONTACT_HEIGHT, PI, TAU, Parts, keep, panel, print, roundedOutline, texture, unlit } from './gfx.js';
 import { reflective } from './daylight.js';
 import { paintedSteel, railSteel, stationGlass } from './surfaces.js';
 
 const graphite = 0x293943, silver = 0xb4bec1, steel = 0x62717a;
 const diffuser = new T.Color(0xfff5db).multiplyScalar(2.4);
+
+export function medianMast(b,h,z) {
+  const clamp = h+CONTACT_HEIGHT+.04;
+  b.cyl(0,h+3.62,z,.128,7.24,0x45545d);
+  b.cyl(0,h+.39,z,.178,.78,steel);
+  b.rod([0,h+7.21,z],[0,h+7.86,z-.23],.082,0x55787c);
+  b.box(0,h+6.17,z,7.96,.075,.081,silver);
+  for (const k of [-1,1]) {
+    b.rod([0,h+4.88,z],[k*3.26,h+6.17,z],.047,silver);
+    b.rod([k*1.71,clamp,z],[k*3.55,clamp,z],.026,steel);
+    for (const x of [1.83,1.93,2.03]) b.cyl(k*x,clamp,z,.066,.043,steel,0,0,PI/2);
+  }
+}
 
 export function stripLight(b,x,y,z,length) {
   b.box(x,y+.047,z,.162,.115,length,graphite);
@@ -191,15 +204,17 @@ function railing(b,x,y,z,length) {
 export function platformEquipment(frame,stop,h) {
   const b = new Parts(frame,paintedSteel,true), floor = h+.523;
   const beacon = stop.name==='Beacon Hill', island = stop.side<0;
+  const street = !island && stop.level==='At grade' && stop.services[0]===2;
+  if (street) for (const z of [-26,0,26]) medianMast(b,h,z);
   const short = stop.name==='Stadium' || stop.name==='Rainier Beach';
   const ends = stop.ramp ? [1] : [-1,1];
   const help = stop.underground || stop.code===42 ? 12 :
     stop.name==='Judkins Park' || stop.name==='Mount Baker' ? 15 :
     stop.name==='Mercer Island' ? 34 :
-    stop.ramp || stop.name==='Rainier Beach' ? 24 : island ? 22.8 :
+    stop.ramp || ['Rainier Beach','Wilburton','South Bellevue'].includes(stop.name) ? 24 : island ? 22.8 :
     stop.name==='Spring District' ? 23.4 : stop.name==='SODO' ? 27.8 : 30.4;
   // Leave tapping room on both sides of each post, clear of the end
-  // lights at 37 m and beyond the Wilburton canopy columns at 36 m.
+  // lights at 37 m and beyond the Wilburton canopy columns.
   const reader = stop.underground ? 20.9 : stop.ramp || stop.name==='Wilburton' ? 37.6 :
     stop.name==='Angle Lake' ? 34.5 : stop.area==='street' ? 36 : 36.4;
   for (const k of island && !beacon ? [0] : [-1,1]) {
@@ -213,14 +228,15 @@ export function platformEquipment(frame,stop,h) {
         // Open access from the ends, with a short rail beside each landing.
         for (const side of [-1,1]) railing(b,side*1.18,floor,end*38.55,2.58);
       } else if (stop.name!=='Star Lake' && stop.name!=='Mount Baker' && stop.level!=='Open cut') {
-        railing(b,k*8.5,floor,end*37.48,4.71);
+        if (street && (k<0 || stop.name==='BelRed')) railing(b,k*8.77,floor,end*38.54,2.61);
+        else railing(b,k*8.5,floor,end*37.48,4.71);
       }
     }
     if (beacon) {
       for (const z of [-17,17]) bench(b,k*.795,floor,z,-k);
-    } else if (island && !stop.underground && stop.name!=='Mercer Island') {
+    } else if (island && !stop.underground && stop.name!=='Mercer Island' && stop.name!=='Judkins Park') {
       const glass = b.layer(stationGlass);
-      for (const end of stop.name==='Judkins Park' ? [0] : ends) {
+      for (const end of ends) {
         const v = end*(stop.name==='SeaTac/Airport' ? 26 : stop.ramp ? 5.3 :
           stop.name==='Wilburton' && end<0 ? 11.5 : short ? 13.7 : 15.3);
         glass.box(0,floor+1.21,v,.046,2.13,2.46,0x96c2ce);

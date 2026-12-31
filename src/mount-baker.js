@@ -2,7 +2,7 @@ import { PI, Parts, panel, stairs, unlit } from './gfx.js';
 import { stationCover } from './district-roads.js';
 import { INNER } from './roads.js';
 import { paintedSteel, stationGlass, stationTile } from './surfaces.js';
-import { columnHardware, downspout, stripLight } from './station-details.js';
+import { columnHardware, downspout, medianMast, stripLight } from './station-details.js';
 
 const steel = 0x252c31, silver = 0xaeb9bb, stone = 0xb7b6af, brick = 0x9b503b;
 const plaza = .09;
@@ -16,17 +16,7 @@ function median(base,h) {
   }
   for (let i=1; i<=9; i++) b.box(0,h+.12*i,0,.051,i===9 ? .069 : .022,78,steel);
   // The center poles carry both contact wires, independently of the roofs.
-  for (const z of [-32,0,32]) {
-    b.cyl(0,h+3.62,z,.128,7.24,0x45545d);
-    b.cyl(0,h+.39,z,.178,.78,steel);
-    b.rod([0,h+7.21,z],[0,h+7.86,z-.23],.082,0x55787c);
-    b.box(0,h+6.17,z,7.96,.075,.081,silver);
-    for (const k of [-1,1]) {
-      b.rod([0,h+4.88,z],[k*3.26,h+6.17,z],.047,silver);
-      b.rod([k*1.71,h+5.55,z],[k*3.55,h+5.55,z],.026,steel);
-      for (const x of [1.83,1.93,2.03]) b.cyl(k*x,h+5.55,z,.066,.043,steel,0,0,PI/2);
-    }
-  }
+  for (const z of [-32,0,32]) medianMast(b,h,z);
 }
 
 function glazing(b,x,bottom,top,start,end) {

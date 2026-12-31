@@ -327,11 +327,12 @@ function eastMain(parent, route, cutaways) {
   for (let z = -98; z < 56; z += 7.5) {
     if (Math.abs(Math.abs(z)-36) > 6) tree(b,-29.5,0,z,5+rng()*2.1,rng());
     (rng() < .62 ? fir : tree)(b,14+rng()*2,0,z,7+rng()*9,rng());
-    shrub(b,10.35,.89,z,1.55,1.43,3.65,rng()>.5);
+    const light = rng()>.5;
+    if (Math.abs(z)<40 || Math.abs(z)>51) shrub(b,10.35,.89,z,1.55,1.43,3.65,light);
   }
   for (let z = -87; z < 52; z += 26) lamp(b,-27.45,0,z,1);
   for (let z = -94; z < 47; z += 3) {
-    if (Math.abs(Math.abs(z)-36) < 5) continue;
+    if (Math.abs(z)>30 && Math.abs(z)<50) continue;
     b.box(9.56,1.26,z,.33,2.66,3,0xafa794);
     b.box(9.56,1.27,z+1.39,.51,2.77,.18,0x8d9990);
     b.box(-10.04,.79,z,.11,1.48,2.96,0x955436);
@@ -347,11 +348,11 @@ function eastMain(parent, route, cutaways) {
   for (const k of [-1,1]) {
     const far = k < 0 ? -12 : 22;
     green.box((10.4*k+far)/2,4.09,71,Math.abs(far)-10.4,8.45,30,0x959d85);
-    const a = [7.11*k,7.87,56], c = [9.56*k,.02,43], d = [far,.02,43], e = [far,8.31,56];
+    const a = [7.11*k,7.87,56], c = [9.56*k,.02,49], d = [far,.02,49], e = [far,8.31,56];
     faces(hill,[...a,...c,...d,...a,...d,...e],[0x61854a,0x6f9655]);
     for (let i = 0; i < 10; i++) {
       const x = k*(9.8+rng()*(Math.abs(far)-10.2));
-      shrub(green,x,i*.83+.45,43+i*1.37,1.18,1.25,1.29,i%3===0);
+      shrub(green,x,i*.83+.45,49+i*.74,1.18,1.25,1.29,i%3===0);
     }
   }
   for (let j = 0; j < 33; j++) {

@@ -6,7 +6,7 @@ import { bellevueStop, inAirport, inBellevue, nearBellevue } from './geography.j
 import { airportPlatform } from './airport-stations.js';
 import { airportPierGap, airportSwitches } from './airport-roads.js';
 import { bellevuePlatform, bellevuePortal } from './bellevue-stations.js';
-import { PI, Parts, dispose, faces, groundPoint, group, lit, panel, place, point, print, random,
+import { CONTACT_HEIGHT, PI, Parts, dispose, faces, groundPoint, group, lit, panel, place, point, print, random,
   trackStrip as strip, unlit, yaw } from './gfx.js';
 import { Buildings, lakeCrossing, mast, riverBend } from './scenery.js';
 import { fir, shrub, stone, tree, verge } from './vegetation.js';
@@ -172,12 +172,13 @@ function otherDeck(route) {
   };
 }
 
-function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, route, overpass, length) {
+function tracks(body, deck, bed, rails, walls, terrain, s, crossing, route, overpass, length) {
   const { area, station, elevated, flyover, cut, eastChannel } = terrain;
   const height = route.height(s);
   const at = route.geo.outbound(s + length/2);
   const sodo = route.line === 1 && area !== 'tunnel' && at >= 5020 && at < 5192;
   const busTunnel = station?.underground && station.side === 1;
+  const raisedIsland = station?.name === 'South Bellevue' || station?.name === 'Wilburton';
   const paved = busTunnel || (route.line === 1 && !elevated && at >= 6570 && at < 7680) ||
     station?.level === 'At grade' && (station.area === 'street' || station.name === 'SODO');
   const run = (x, y, w, h, c) => strip(body, s - .025, s + length + .025, x, y, w, h, c);
@@ -205,7 +206,14 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
         body.box(...point(s + j, x, -.033), 3.42, .011, .034, 0x6c655e, 0, yaw(s + j));
         for (const k of [-1, 1]) body.box(...point(s + j + .12, x + k * .49, -.03), .085, .016, .11, steel, 0, yaw(s + j));
       }
-    } else if (eastChannel || station?.name === 'Mount Baker') {
+    } else if (eastChannel || raisedIsland || station?.name === 'Mount Baker') {
+      if (raisedIsland) {
+        const outer = x === 0 ? 1 : -1;
+        run(x,-.185,.79,.095,0xa8a9a6);
+        for (const offset of [1.61,1.76,1.91]) run(x+outer*offset,-.083,.115,.114,steel);
+        for (let j=0; j<length; j+=2)
+          body.box(...point(s+j,x+outer*1.76,-.021),.49,.04,.095,0xaab3b5,0,yaw(s+j));
+      }
       for (const k of [-1,1]) {
         const rail = x+k*.72;
         run(rail,-.174,.51,.137,0x8b8c89);
@@ -226,11 +234,11 @@ function tracks(body, deck, bed, rails, overhead, walls, terrain, s, crossing, r
       strip(rust, s, s + length, rail, -.058, .065, .086, 0x80695a, along);
       strip(rails, s, s + length, rail, -.01, .085, .041, 0xbac2c6, along);
     }
-    const wires = area === 'tunnel' ? overhead : body;
-    strip(wires, s, s + length, x, 5.55, .035, .031, 0x303540, along);
+    // The contact wire stays with the train when Orbit cuts away a tunnel roof.
+    strip(body, s, s + length, x, CONTACT_HEIGHT, .035, .031, 0x303540, along);
     if (area !== 'tunnel') {
-      strip(wires, s, s + length, x, 6.17, .021, .022, 0x324451, along);
-      wires.cyl(...along(s, x, 5.86), .013, .64, steel);
+      strip(body, s, s + length, x, 6.17, .021, .022, 0x324451, along);
+      body.cyl(...along(s, x, 5.86), .013, .64, steel);
     }
   }
   if (area === 'lake') {
@@ -526,7 +534,7 @@ function neighborhood(root, route, start, junctions, ground, guides, overpasses)
     const { area } = terrain;
     const crossing = junctions.find(j => Math.abs(j.s-mid) <= (j.freeway ? 18 : j.wide ? 16 : 11));
     const overhead = overpasses.find(o => Math.abs(o.s-mid) < o.half+7);
-    tracks(b, deck, bed, rails, top, walls, terrain, s, crossing, route, overhead,step);
+    tracks(b, deck, bed, rails, walls, terrain, s, crossing, route, overhead,step);
     if (route.line === 1) freightYard(b, route, s);
     if (terrain.station?.underground) continue;
     if (area === 'tunnel') {
@@ -665,6 +673,17 @@ function station(root, st, route, index, ground) {
   const {name, arrivals} = stationSigns(root, roof, b, up, st, route, platforms);
   const frame = stationFrame(root,route,st);
   platformEquipment(frame,st,route.height(st.s)-STREET_Y);
+  const eastLink = route.line===2 && st.code>=54 && st.code<=62 && st.code!==58;
+  if (eastLink && side<0) {
+    // The island occupies the median. Carry the wires from outside the
+    // tracks, between the nameboards, independently of canopy cutaways.
+    for (const z of [-22,0,22]) {
+      b.transform = local(st.s-24+z);
+      mast(b,2.33,0);
+      mast(b,OTHER-2.33,0,-1);
+    }
+    b.transform = null;
+  }
   if (airport) airportPlatform(root, roof, route, st, name);
   else if (bellevue) bellevuePlatform(root, route, st, name);
   else if (st.underground) district = { clock:undergroundStation(root,route,st,name) };
@@ -674,14 +693,23 @@ function station(root, st, route, index, ground) {
   }
   const slabs = b.layer(platformDeck), domes = b.layer(tactile), edges = b.layer(platformEdge);
   const baker = st.name === 'Mount Baker';
+  const eastSide = eastLink && side>0;
+  const singleEdge = side > 0 && (st.underground || baker || eastSide || st.name==='Star Lake');
   for (const x of platforms) {
     const dir = x > 0 ? 1 : -1;
+    const boardingEdges = singleEdge ? [-dir] : [-1,1];
+    // Flexible yellow end markers stand beyond the last usable doorway.
+    if (eastLink) for (const edge of boardingEdges) for (const z of [-34.5,34.5]) {
+      const at = st.s-24+z;
+      for (const dz of [-.17,0,.17]) b.box(...point(at+dz,x+edge*1.73,.84),.079,.61,.136,yellow,0,yaw(at));
+    }
     for (let s = st.s - 64; s < st.s + 16; s += 8) {
       const run = (xx, y, w, h, c) => strip(b, s - .014, s + 8.014, xx, y, w, h, c);
       strip(edges,s-.014,s+8.014,x,-.11,3.84,1.23,concrete);
-      strip(slabs,s,s+8,x,.496,3.87,.054,baker ? 0x999c9e : st.underground ? 0xc9c8c3 : 0xbbb9b0);
+      strip(slabs,s,s+8,x,.496,3.87,.054,baker || eastSide ? 0x999c9e : st.underground ? 0xc9c8c3 : 0xbbb9b0);
       if (baker) run(x+.54*dir,.524,.122,.008,0xd9d2bf);
-      for (const edge of (st.underground || baker || st.name==='Star Lake') && side > 0 ? [-dir] : [-1, 1]) {
+      if (eastSide) run(x+.59*dir,.524,.17,.009,0xdad9d2);
+      for (const edge of boardingEdges) {
         strip(domes,s,s+8,x+edge*1.72,.535,.355,.04,0xffffff);
         run(x + edge * 1.472, .535, .061, .026, 0xeee9df);
         run(x+edge*1.92,.449,.053,.062,0x706e61);

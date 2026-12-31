@@ -3,6 +3,7 @@ import { MID, STREET_Y } from './roads.js';
 import { stationCover, stationFrame } from './district-roads.js';
 import { glazing, masonry, paintedSteel, stationGlass } from './surfaces.js';
 import { bench, columnHardware, downspout, stripLight } from './station-details.js';
+import { eastSidePlatforms, raisedIsland } from './east-stations.js';
 
 const graphite = 0x263c49, silver = 0xb8c8ce, white = 0xf3f4ed, buff = 0xd7bb91, red = 0xe64a2d, concrete = 0xbcbdb4;
 
@@ -19,10 +20,12 @@ export function bellevuePortal(top, walls, s, entrance, route) {
     wall.beam(pos(edge,0,-1.15),pos(edge,6.44,-1.15),.35,.43,graphite);
     wall.beam(pos(edge,4.96,-1.19),pos(edge-k*1.38,6.41,-1.19),.38,.43,graphite);
     if (!downtown) {
+      // Flare into the park bank beyond the north foot crossing at East Main.
       for (let i = 0; i < 5; i++) {
         const u = 7.13 + i * .36 + .04 * i * i, h = 6.63 - i * 1.12;
-        wall.box(...pos(u*k,h/2-.1,-2.37-i*2.37),.56,h,2.66,0xc9c6b4,0,yaw(s)-inside*k*.21);
-        wall.box(...pos(u*k,h-.05,-2.37-i*2.37),.73,.18,2.69,white,0,yaw(s)-inside*k*.21);
+        const z = -1.76-i*1.25, angle = yaw(s)-inside*k*Math.atan((.36+.08*i)/1.25);
+        wall.box(...pos(u*k,h/2-.1,z),.56,h,1.54,0xc9c6b4,0,angle);
+        wall.box(...pos(u*k,h-.05,z),.73,.18,1.57,white,0,angle);
       }
     }
   }
@@ -34,52 +37,6 @@ function cover(frame, build) {
   build(up, windows);
   up.finish();
   windows.finish();
-}
-
-function eastMain(frame, b, h, name) {
-  for (const k of [-1,1]) {
-    const x = 6.94*k;
-    cover(frame, (up, windows) => {
-      for (const z of [-17,17]) {
-        windows.box(x,h+4.31,z,4.05,.107,30,0xace2db,0,0,-k*.09);
-        up.box(x,h+4.29,z,1.49,.13,30,0xa3d8d7,0,0,-k*.09);
-        for (const edge of [-1,1]) {
-          up.box(x+k*edge*2,h+4.31-edge*.18,z,.18,.26,30.3,silver);
-          stripLight(up,x+k*edge*1.78,h+4.15-edge*.16,z,29.7);
-        }
-        for (let i = -15; i <= 15; i += 2.5) {
-          const a = z+i, outer = x+k*1.33;
-          up.box(x,h+4.32,a,4.09,.168,.097,white,0,0,-k*.09);
-          if ((i+15) % 5) continue;
-          up.box(outer,h+2.35,a,.16,3.72,.19,silver);
-          columnHardware(up,outer,h+.523,a,h+3.36);
-          if (i===-10) downspout(up,outer+.18*k,h+.523,a,h+4.15);
-          up.beam([outer,h+3.36,a],[x-k*1.86,h+4.39,a],.13,.16,silver);
-          if (i < 15) {
-            windows.box(8.76*k,h+2.31,a+2.5,.06,3.5,4.95,0xa4e1e2);
-            up.box(8.74*k,h+1.53,a+2.5,.087,.092,5,silver);
-          }
-        }
-      }
-    });
-    for (const z of [-37,0,37]) {
-      b.box(8.42*k,h+2.48,z,.125,3.97,.14,silver);
-      b.box(7.84*k,h+4.45,z,1.35,.16,.26,white);
-    }
-    for (const z of [-14.5,14.5]) bench(b,7.98*k,h+.523,z);
-    b.box(7.91*k,h+1.55,25,.52,2.06,1.38,0x66879a);
-    b.box(7.64*k,h+1.83,25,.04,.82,.76,0x17324c);
-    for (const z of [-36,36]) {
-      b.box(10.9*k,h+.18,z,4.45,.33,7.6,0xc4bda8);
-      b.box(10.9*k,h+3.87,z,4.77,.31,7.96,red);
-      for (const dz of [-3.45,3.45]) {
-        b.box(12.4*k,h+2.06,z+dz,.21,3.61,.23,graphite);
-        b.box(9.48*k,h+2.06,z+dz,.23,3.61,.23,red);
-        for (let i = 0; i < 7; i++) b.box((9.66+i*.25)*k,h+1.98,z+dz,.087,3.23,.11,0xc64227);
-      }
-      panel(frame,name,13.31*k,h+3.43,z,4.35,.92,k*PI/2);
-    }
-  }
 }
 
 function downtown(frame, b, h, name) {
@@ -162,61 +119,38 @@ function downtown(frame, b, h, name) {
 }
 
 function wilburton(frame, b, h, name) {
-  cover(frame, up => {
-    for (const [start,end] of [[-38,-23],[-18,37]]) {
-      // Taper the upturned aerofoil at both ends of each shelter.
-      const edge = (z,k) => {
-        const t = Math.max(0,1-Math.min(z-start,end-z)/5);
-        return [k*(2.22-.29*t*t),h+4.91+.57*t*t,z];
-      };
-      for (let z = start; z < end; z++) {
-        const a = edge(z,1), c = edge(z+1,1);
-        up.beam(edge(z,0),edge(z+1,0),a[0]+c[0],.28,white);
-        for (const k of [-1,1]) up.beam(edge(z,k),edge(z+1,k),.13,.36,silver);
-        if ((z-start)%7 === 3) {
-          // Leave the end display bays clear between the upturned tips.
-          const support = Math.abs(z)>=34 ? Math.sign(z)*36 : z===6 ? 8 : z;
-          const top = edge(support,0)[1];
-          up.box(0,(h+.51+top)/2,support,.26,top-h-.51,.49,white);
-          columnHardware(up,0,h+.523,support,h+3.6);
-          if (z===start+3) downspout(up,.21,h+.523,support,top-.1);
-          for (const k of [-1,1]) up.beam([0,h+3.6,support],edge(support,k),.15,.19,silver);
-        }
-      }
-      for (const k of [-1,1]) {
-        up.box(k*1.53,h+4.74,(start+end)/2,.24,.18,end-start-5,graphite);
-        stripLight(up,k*1.53,h+4.59,(start+end)/2,end-start-6);
-      }
-    }
-  });
-  for (const z of [-25.6,10,24.6]) bench(b,0,h+.523,z);
+  const entries = [-22,20];
+  raisedIsland(frame,b,h,entries,true);
   b.box(0,.06,0,26,.24,79,0xc3c1b0);
-  for (const z of [-22,20]) {
+  for (const z of entries) {
     b.layer(glazing).box(0,3.88,z,8.6,7.53,9.4,0x486876);
     for (const k of [-1,1]) {
       b.box(4.39*k,2.15,z,.31,4.02,9.74,red);
       b.box(5.52*k,4.32,z,3.51,.31,11.48,red);
+      stripLight(b,6.32*k,4.06,z,10.98);
       b.box(4.58*k,1.84,z,.125,3.39,6.02,0x375667);
+      for (const v of [-2.85,-1.45,0,1.45,2.85]) b.box(4.67*k,1.84,z+v,.092,3.45,.084,silver);
       panel(frame,name,4.84*k,3.72,z,4.63,.98,k*PI/2);
       for (const t of [-4,-2,0,2,4]) b.box(4.74*k,3.92,z+t,.116,7.55,.14,silver);
       for (const t of [-4.94,4.94]) b.box(6.69*k,2.09,z+t,.22,4.26,.22,red);
     }
   }
   stairs(b,-3.27,15,7.41,2.42,-1,.19);
-  // Segmented reflective light column on the eastern forecourt.
-  b.cyl(-10.4,.48,-26,1.17,.88,graphite);
-  for (let i = 0; i < 21; i++) {
-    const y = 1.16 + .79*i;
-    b.cyl(-10.4,y,-26,.66,.78,[0x86bacc,0xd1e4e4,0x89a8b3,0xa2d1d9][i%4]);
-    b.cyl(-10.4,y+.366,-26,.675,.08,0xfff4da);
-    b.box(-11.04,y,-26,.06,.78,.18,0xf1ffff);
+  // Four mirrored fins around the light column on the eastern forecourt.
+  b.box(-10.4,.32,-26,1.52,.32,1.52,graphite);
+  for (const angle of [PI/4,-PI/4]) {
+    b.layer(glazing).box(-10.4,6.56,-26,1.77,12.16,.18,0xb8d0d4,0,angle);
+    for (const k of [-1,1]) for (let i=0; i<16; i++) {
+      b.box(-10.4+k*.64,.86+.76*i,-26-k*Math.sin(angle)*.91,.063,.737,.195,
+        [0x88baca,0xe9f4ed,0xbcd4d3,0x8db3b9][i%4],0,angle);
+    }
   }
 }
 
 export function bellevuePlatform(root, route, stop, name) {
   const frame = stationFrame(root,route,stop), b = new Parts(frame,masonry,true);
   const h = route.height(stop.s) - STREET_Y;
-  if (stop.code === 57) eastMain(frame,b,h,name);
+  if (stop.code === 57) eastSidePlatforms(frame,b,h,stop,name);
   if (stop.code === 58) downtown(frame,b,h,name);
   if (stop.code === 59) wilburton(frame,b,h,name);
   b.finish();

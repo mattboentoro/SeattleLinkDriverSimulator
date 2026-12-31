@@ -9,7 +9,7 @@ import { pinehurstParks } from './pinehurst.js';
 import { sodoBlocks, valleyBlocks, beachBlocks } from './south-seattle.js';
 import { Buildings, fir, parkedBus, parkingRow, tree } from './scenery.js';
 import { MID, RAINIER_AVE, SOUTH_BELLEVUE, SPRING, roadCenter, stationCrossings, streetSeam } from './roads.js';
-import { asphalt, bridge, glazing, masonry, surfaceFinish } from './surfaces.js';
+import { asphalt, bridge, glazing, masonry, stationGlass, surfaceFinish } from './surfaces.js';
 import { asphalt as paving, paint } from './pavement.js';
 import { shrub, stone, verge } from './vegetation.js';
 import { parkedExpress, vehicle } from './vehicles.js';
@@ -116,6 +116,19 @@ function rainierEntrance(frame,route,stop) {
       }
     }});
   b.box(0,-.6,z,52.56,1.15,20.82,sidewalk);
+  // The walk between the two Rainier sidewalks is north of both tracks.
+  // It ends at the level crossing, not in the middle of the island.
+  const hall = new Parts(stationCover(frame),bridge,true);
+  const west = z-10.36, east = -48.1, mid = (west+east)/2;
+  b.box(7.82,.039,mid,3.89,.3,east-west,sidewalk);
+  for (const x of [5.94,9.7]) {
+    for (let i=0; i<=12; i++) b.box(x,.75,west+i*(east-west)/12,.074,1.18,.077,steel);
+    for (const y of [.45,.91,1.32]) b.box(x,y,mid,.079,.065,east-west,steel);
+    hall.box(x,4.35,z,.19,.31,21.23,steel);
+    for (let j=-5; j<=5; j++) hall.box(x,2.32,z+2*j,.106,4.26,.105,pale);
+  }
+  hall.box(7.82,4.39,z,4.33,.18,21.45,pale);
+  hall.layer(stationGlass).box(5.94,2.65,z,.054,3.19,20,0xb1d1d2);
   for (const k of [-1,1]) {
     b.box(k*26.32,.18,z,.31,.57,21.08,sidewalk);
     b.box(k*26.32,.92,z,.106,.12,21.08,steel);
@@ -125,17 +138,21 @@ function rainierEntrance(frame,route,stop) {
       b.box(k*15.41,-1.4,z+side*7.94,20.75,.68,1.66,concrete);
       b.box(k*26.41,-1.39,z+side*7.94,.36,1.55,2.17,steel);
     }
-    b.box(0,-3.61,z+k*8.31,3.61,6.21,2.67,0x556d7b);
-    b.box(0,1.84,z+k*8.31,2.51,3.96,2.67,0x405966);
-    b.box(0,3.92,z+k*8.31,2.88,.24,3.25,pale);
-    b.layer(glazing).box(0,1.98,z+k*6.93,2.32,2.99,.13,0x668b95);
-    for (const dx of [-1,1]) {
-      b.layer(glazing).box(dx*1.26,2.17,z+k*8.31,.095,2.9,2.39,0x607c88);
-      b.box(dx*1.24,2.17,z+k*8.31,.12,3.09,.14,pale);
+    const lift = z+k*8.31;
+    b.box(8.58,-3.35,lift,2.07,6.64,2.61,0x556d7b);
+    b.layer(glazing).box(7.51,-5.45,lift,.1,2.44,2.22,0x567989);
+    hall.box(8.58,2.24,lift,2.07,4.11,2.61,0x405966);
+    hall.layer(glazing).box(7.51,1.92,lift,.095,3.42,2.51,0x63838d);
+    for (let i=-5; i<=5; i++) {
+      hall.box(9.65,2.24,lift+i*.239,.125,4.08,.143,i%3 ? 0xaf8751 : 0xdec68a,0,k*.52);
     }
+    hall.box(8.58,4.62,lift,2.36,.28,3.07,pale);
+    hall.beam([5.94,1.33,z+k*6],[5.94,4.34,z+k*2],.13,.126,steel);
+    hall.beam([5.94,1.33,z+k*2],[5.94,4.34,z+k*6],.13,.126,steel);
     b.cyl(k*27.31,2.11,z+9.67,.092,4.32,steel);
     streetBlade(b,'Rainier Ave S',k*27.31,3.7,z+9.77,0);
   }
+  hall.finish();
   b.finish();
   return {root:frame,paths,vehicles:traffic(),marker:RAINIER_AVE};
 }
@@ -201,6 +218,16 @@ function southGarage(frame, route, stop, site) {
     const edge = (y,w,h,tint) => b.beam([x,y,z],[u,y,v],w,h,tint);
     const bays = Math.ceil(Math.hypot(u-x,v-z)/3.7);
     edge(top+.22,.32,.64,0xb0aea0);
+    // A green screen follows the bend on the platform side, above the drives.
+    if (x>-25 && u>-25 && z-v>4) {
+      const count = Math.ceil((z-v)/.51);
+      for (let j=0; j<count; j++) {
+        const a = mix(x,u,(j+.5)/count)+.28, t = mix(z,v,(j+.5)/count);
+        const line = 9.4+1.37*Math.sin(t*.29)+.71*Math.cos(t*.71);
+        b.box(a,(line+4)/2,t,.13,line-4,.43,j%3 ? 0x567d6d : 0x769769,0,.19);
+        b.box(a,(line+top)/2,t,.13,top-line,.43,j%4 ? 0x96b598 : 0x83a596,0,.19);
+      }
+    }
     for (let level=1; level<5; level++) {
       const y = 3*level;
       edge(y+.12,.33,.49,0xcac6b8);
@@ -1198,6 +1225,11 @@ export function stationSite(frame, route, stop, ground) {
       walk(-38,-4,33);
       plaza(-29,-1,14,41,0xdab890);
       for (let i = -18; i < 21; i+=4) b.box(-29,.065,i,14,.021,1.1,sidewalk);
+      for (let z=-42; z<=42; z+=4) b.box(-9.95,.132,z,2.18,.016,1.09,0xdab890);
+      for (const z of [-23,-13,-3,7,17,27]) {
+        b.box(-10.17,.189,z,1.36,.122,2.43,0x626963);
+        tree(b,-10.17,.25,z,4.82+.66*Math.sin(z),.49);
+      }
       greenway(12.67,-44,21);
       grove(-52,42,17,29,16,.64);
       grove(51,51,4,24,12,.6);

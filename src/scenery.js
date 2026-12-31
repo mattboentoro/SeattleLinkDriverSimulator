@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { PI, TAU, Parts, faces, group, keep, mix, panel, random, texture } from './gfx.js';
+import { CONTACT_HEIGHT, PI, TAU, Parts, faces, group, keep, mix, panel, random, texture } from './gfx.js';
 import { mountainLight, skyDome } from './daylight.js';
 import { masonry as concrete, ballast, glazing, railSteel, siding, surfaceFinish } from './surfaces.js';
 import { vehicle } from './vehicles.js';
@@ -515,11 +515,12 @@ export function mast(b, x, z, sign = 1) {
   const end = x - 3.82 * sign;
   b.box(x, 3.18, z, .135, 6.96, .176, 0x526573);
   b.box(x, .065, z, .39, .64, .36, 0x8d9ca2);
-  b.rod([x, 6.24, z], [end, 5.91, z], .047, 0x576575);
-  b.rod([x, 5.01, z], [end + sign * 1.1, 5.97, z], .039, 0x465364);
-  b.rod([end + .93 * sign, 5.96, z], [end + 1.14 * sign, 5.56, z], .027, 0x516477);
-  b.box(end + .96 * sign, 5.57, z, 1.12, .03, .041, 0x383d44);
-  for (let i = 0; i < 5; i++) b.cyl(x - .46 * sign, 6.26 + i * .055, z, .076, .034, 0x3c5169);
+  // Support the messenger from above the collector's swept width.
+  b.rod([x, 6.46, z], [end, 5.98, z], .047, 0x576575);
+  b.rod([x, 5.44, z], [end + sign * 1.1, 6.11, z], .039, 0x465364);
+  b.rod([end + .93 * sign, 6.1, z], [end + 1.14 * sign, CONTACT_HEIGHT + .03, z], .027, 0x516477);
+  b.box(end + .96 * sign, CONTACT_HEIGHT + .025, z, 1.12, .03, .041, 0x383d44);
+  for (let i = 0; i < 5; i++) b.cyl(x - .46 * sign, 6.41 + i * .055, z, .076, .034, 0x3c5169);
 }
 
 export function titleScene(parent) {
@@ -597,9 +598,9 @@ export function titleScene(parent) {
     rail.rod([0, 5.98, z + 13], [0, 6.37, z + 26], .014, navyWire);
   }
   for (let i = -4; i < 28; i++) {
-    rail.rod([0, 6.14, i * 4], [0, 5.55, i * 4], .013, navyWire);
+    rail.rod([0, 6.14, i * 4], [0, CONTACT_HEIGHT, i * 4], .013, navyWire);
   }
-  rail.box(0, 5.557, 39, .039, .029, 150, navyWire);
+  rail.box(0, CONTACT_HEIGHT, 39, .039, .029, 150, navyWire);
   rail.box(0, 6.147, .01, .026, .026, 32, navyWire);
   rail.finish();
   bed.finish();

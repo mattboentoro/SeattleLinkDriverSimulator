@@ -2,6 +2,7 @@ import * as T from 'three';
 
 export const PI = Math.PI;
 export const TAU = 2 * PI;
+export const CONTACT_HEIGHT = 5.55;
 let alignment, height;
 export function setTrack(route) {
   alignment = route.geo.track;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, random, texture, unlit, yaw } from './gfx.js';
+import { CONTACT_HEIGHT, PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, random, texture, unlit, yaw } from './gfx.js';
 import { reflective } from './daylight.js';
 import { PassengerInfo, passengerCabin } from './interior.js';
 import { HALF, cabPanels, doorCenters, opposingTrack, sidePanel } from './carbody.js';
@@ -249,6 +249,8 @@ function cabPartition(b) {
   b.box(.31, 1.33, 2.455, .045, .22, .065, silver);
 }
 
+const hinge = 4.05, shoeZ = 11.3, reach = CONTACT_HEIGHT - hinge;
+
 function equipment(b) {
   b.box(0, 3.554, 7.3, 2.28, .13, 10.48, 0x828e9c);
   for (const z of [3.31, 7.9]) {
@@ -263,14 +265,23 @@ function equipment(b) {
     for (const z of [3.53,6.54,9.56,12.48]) b.box(1.23*k,3.586,z,.264,.169,.012,silver);
   }
   b.box(0, 3.74, 11.05, 1.58, .23, 2.44, navy);
+  const arm = group(b.parent);
+  arm.name = 'Pantograph';
+  arm.position.set(0, hinge, shoeZ);
+  const collector = new Parts(arm, lit, true);
   for (const side of [-1, 1]) {
     b.cyl(.56 * side, 3.93, 11.54, .125, .28, 0x904e32);
-    b.rod([.56 * side, 4.05, 11.54], [.25 * side, 4.83, 9.89], .048, 0x31414e);
-    b.rod([.25 * side, 4.83, 9.89], [.35 * side, 5.47, 11.3], .036, 0x324451);
-    b.rod([.31 * side, 4.12, 11.5], [.31 * side, 4.68, 10.14], .025, 0x672d23);
-    b.rod([.92 * side, 5.53, 11.3], [1.1 * side, 5.31, 11.3], .027, rubber);
+    const knee = [.25 * side, .78, -1.41];
+    collector.rod([.56 * side, 0, .24], knee, .052, 0x31414e);
+    collector.rod(knee, [.35 * side, reach - .09, 0], .044, 0x324451);
+    collector.rod([.31 * side, 0, .24], knee, .025, 0x672d23);
+    collector.rod([.92 * side, reach - .04, 0], [1.1 * side, reach - .24, 0], .032, rubber);
   }
-  b.box(0, 5.5, 11.3, 1.85, .082, .17, rubber);
+  b.cyl(0, hinge, 11.54, .065, 1.22, navy, 0, 0, PI / 2);
+  collector.cyl(0, .78, -1.41, .082, .65, silver, 0, 0, PI / 2);
+  collector.box(0, reach - .092, 0, 1.73, .061, .19, silver);
+  collector.box(0, reach - .032, 0, 1.87, .064, .16, rubber);
+  collector.finish();
 }
 
 function buildHalf(route, info, marks) {
@@ -377,6 +388,23 @@ function runningPosition(obj, s, offset, rear) {
   obj.rotation.set(pitch(at) * (rear ? -1 : 1), yaw(at) + (rear ? PI : 0), 0, 'YXZ');
 }
 
+const probe = new T.Object3D(), inverse = new T.Quaternion();
+function followWire(arm, pivot, position, s, offset, rear) {
+  // Project the wire into this half-car's frame. Pitch moves the shoe
+  // along the track, so resample at the corrected distance. On a bend
+  // the wire slides across the carbon strip, not the whole roof mount.
+  inverse.copy(pivot.quaternion).invert();
+  const z = shoeZ - HALF / 2;
+  let distance = z;
+  for (let i = 0; i < 2; i++) {
+    position(probe, s, offset + (rear ? -distance : distance), rear);
+    probe.position.y += CONTACT_HEIGHT;
+    probe.position.sub(pivot.position).applyQuaternion(inverse);
+    distance += z - probe.position.z;
+  }
+  arm.scale.y = (probe.position.y - hinge) / reach;
+}
+
 export class Train {
   constructor(parent, route, marks, source) {
     this.root = group(parent);
@@ -407,7 +435,8 @@ export class Train {
         }
         if (!unit && !rear) this.cab = body;
         const cabin = body.getObjectByName('Passenger cabin');
-        this.segments.push({ pivot, rear, leaves, cabin, offset: base + (rear ? CAR - HALF / 2 : HALF / 2) });
+        const arm = body.getObjectByName('Pantograph');
+        this.segments.push({ pivot, rear, leaves, cabin, arm, offset: base + (rear ? CAR - HALF / 2 : HALF / 2) });
       }
     }
     this.straighten();
@@ -433,8 +462,9 @@ export class Train {
   }
 
   move(s, slide, platformSide, position = runningPosition) {
-    for (const { pivot, rear, leaves, offset } of this.segments) {
+    for (const { pivot, rear, leaves, offset, arm } of this.segments) {
       position(pivot, s, offset, rear);
+      followWire(arm, pivot, position, s, offset, rear);
       for (const { obj, dir, side } of leaves) {
         obj.position.z = platformSide === side ? dir * .734 * ease(slide) : 0;
       }

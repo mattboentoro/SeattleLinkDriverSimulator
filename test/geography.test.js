@@ -19,7 +19,7 @@ import { MetroGround } from '../src/metro.js';
 import { StationBlocks, frontagePlot, southBellevueBlocks } from '../src/blocks.js';
 import { asphalt, gold, paint, sidewalk } from '../src/pavement.js';
 import { buildBusBase, busBases } from '../src/bus-bases.js';
-import { lakeCrossing, riverBend } from '../src/scenery.js';
+import { lakeCrossing, mast, riverBend } from '../src/scenery.js';
 import { overheadRoads, roadBridge } from '../src/overpasses.js';
 import { stationArchitecture } from '../src/station-architecture.js';
 import { stationSigns } from '../src/signs.js';
@@ -45,7 +45,8 @@ const trunk = ['Roosevelt', 'U District', 'University of Washington', 'Capitol H
 function signCanvas(t) {
   const gradient = () => ({ addColorStop(){} });
   const ctx = { fillRect(){}, clearRect(){}, strokeRect(){}, strokeText(){}, beginPath(){}, roundRect(){}, stroke(){}, setLineDash(){},
-    moveTo(){}, lineTo(){}, arc(){}, closePath(){}, fill(){}, clip(){}, translate(){}, scale(){}, rotate(){}, save(){}, restore(){},
+    moveTo(){}, lineTo(){}, bezierCurveTo(){}, arc(){}, closePath(){}, fill(){}, clip(){}, drawImage(){},
+    translate(){}, scale(){}, rotate(){}, save(){}, restore(){},
     measureText: () => ({ width: 120 }), createLinearGradient: gradient, createRadialGradient: gradient };
   globalThis.document = { createElement() {
     const canvas = { labels: [], fonts: [], getContext: () => c };
@@ -223,6 +224,55 @@ test('opposing cars face back along the other rail and stay coupled through bend
       assert.ok(facing.set(0, 0, -1).applyQuaternion(front.quaternion).dot(along) > .99);
       assert.ok(facing.set(0, 0, -1).applyQuaternion(rear.quaternion).dot(along) < -.99);
     }
+  }
+});
+
+test('each pantograph touches the rendered contact wire on grades and both tracks of the flyover', async t => {
+  signCanvas(t);
+  const { Train } = await import('../src/train.js');
+  const { World } = await import('../src/world.js');
+  const logo = { naturalWidth: 1, naturalHeight: 1 };
+  for (const reverse of [false, true]) {
+    const route = makeRoute(2, reverse), root = new Group(), d = new Drive(route);
+    setTrack(route);
+    const world = new World(root, route, new Texture(), {});
+    const train = new Train(root, route, { link: logo, agency: logo, nose: logo });
+    const other = opposingTrack(route), ray = new Raycaster();
+    const support = new Group(), parts = new Parts(support);
+    train.root.updateMatrixWorld(true);
+    const shoe = train.segments[0].arm, z = shoe.getWorldPosition(new Vector3()).z;
+    mast(parts, 2.33, z);
+    parts.finish();
+    support.updateMatrixWorld(true);
+    for (const x of [.65, .8, .92, 1]) {
+      ray.far = 1;
+      ray.set(new Vector3(x, 6, z), new Vector3(0, -1, 0));
+      const surface = ray.intersectObject(shoe)[0].point;
+      ray.set(surface.add(new Vector3(0, 0, -.5)), new Vector3(0, 0, 1));
+      assert.equal(ray.intersectObject(support).length, 0, `Mast clips the collector at ${x}`);
+    }
+    dispose(support);
+    d.s = route.junction.switchAt;
+    world.stream(d, 0);
+    world.root.updateMatrixWorld(true);
+    const spans = [...world.items].filter(([key]) => key.startsWith('world')).map(([, item]) => item.obj);
+    for (const position of [undefined, other]) for (const distance of [-16, 37, 108, 192]) {
+      const s = d.s + (reverse ? -distance : distance);
+      train.move(s, 0, -1, position);
+      train.root.updateMatrixWorld(true);
+      for (const { arm, offset } of train.segments) {
+        ray.far = 3;
+        ray.ray.origin.copy(arm.localToWorld(new Vector3(0, 3, 0)));
+        ray.ray.direction.set(0, -1, 0).transformDirection(arm.matrixWorld);
+        const top = ray.intersectObject(arm)[0].point;
+        // Sight along the actual top face, not the nominal rail height.
+        ray.ray.direction.set(1, 0, 0).transformDirection(arm.matrixWorld);
+        ray.ray.origin.copy(top).addScaledVector(ray.ray.direction, -.8);
+        ray.far = 1.6;
+        assert.ok(ray.intersectObjects(spans).length, `Lost contact at ${s}, half ${offset}, opposing ${!!position}`);
+      }
+    }
+    dispose(root);
   }
 });
 
@@ -1838,7 +1888,7 @@ test('the cab sees the right-hand station names and the island information board
   signCanvas(t);
   const cases = [[1, 'Federal Way Downtown'], [1, 'SeaTac/Airport'], [1, 'Stadium'], [1, 'SODO'],
     [1, 'Angle Lake'], [2, 'Lynnwood City Center'], [2, 'Mountlake Terrace'], [2, 'Redmond Technology'],
-    [2, 'Judkins Park'], [2, 'Wilburton'], [2, 'Marymoor Village'], [2, 'Downtown Redmond']];
+    [2, 'Judkins Park'], [2, 'South Bellevue'], [2, 'Wilburton'], [2, 'Marymoor Village'], [2, 'Downtown Redmond']];
   for (const reverse of [false, true]) for (const [line, station] of cases) {
     const route = makeRoute(line, reverse), stop = route.stops.find(st => st.name === station);
     const root = new Group(), frame = stationFrame(root, route, stop);
@@ -1890,14 +1940,16 @@ test('the cab sees the right-hand station names and the island information board
 test('ORCA readers leave room to tap from either side of a platform entrance', t => {
   signCanvas(t);
   const ray = new Raycaster(), matrix = new Matrix4();
-  for (const [line, station] of [[1,'Mount Baker'],[1,'Columbia City'],[2,'Wilburton'],[2,'Judkins Park'],[2,'Redmond Technology']]) {
+  for (const [line, station] of [[1,'Mount Baker'],[1,'Columbia City'],[2,'Wilburton'],[2,'Judkins Park'],
+    [2,'South Bellevue'],[2,'East Main'],[2,'BelRed'],[2,'Overlake Village'],[2,'Redmond Technology']]) {
     const route = makeRoute(line), stop = route.stops.find(st => st.name === station);
     const root = new Group(), frame = stationFrame(root, route, stop);
     platformEquipment(frame, stop, route.height(stop.s) - STREET_Y);
     const readers = frame.children.find(o => o.material?.map?.image.labels?.includes('ORCA'));
     assert.ok(readers, station);
-    if (station === 'Wilburton') bellevuePlatform(root, route, stop, new MeshBasicMaterial());
-    else stationArchitecture(frame, route, stop, new MeshBasicMaterial());
+    const board = new MeshBasicMaterial();
+    if (station === 'Wilburton' || station === 'East Main') bellevuePlatform(root, route, stop, board);
+    else stationArchitecture(frame, route, stop, board, board);
     root.updateMatrixWorld(true);
     for (let i = 0; i < readers.count; i++) {
       readers.getMatrixAt(i, matrix);
@@ -2125,6 +2177,78 @@ test('Mount Baker shelters the platforms but not the tracks, with stairs down to
       }
       assert.ok(Math.abs(last-plaza)<.02);
     }
+    dispose(root);
+  }
+});
+
+test('East Link shelters and glazed entrances leave both cars and their collectors clear', t => {
+  signCanvas(t);
+  const ray = new Raycaster();
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse);
+    setTrack(route);
+    for (const stop of route.stops.filter(st => [54,55,56,57,59,60,61,62].includes(st.code))) {
+      const root = new Group(), frame = stationFrame(root,route,stop);
+      const h = route.height(stop.s)-STREET_Y, board = new MeshBasicMaterial();
+      platformEquipment(frame,stop,h);
+      if (stop.code===57 || stop.code===59) bellevuePlatform(root,route,stop,board);
+      else stationArchitecture(frame,route,stop,board,board);
+      if (stop.code<=55) for (const bridge of overheadRoads(route)) {
+        if (Math.abs(bridge.s-stop.s+24)<40) roadBridge(root,route,bridge);
+      }
+      root.updateMatrixWorld(true);
+      const cast = (x,y,z,dx,dy,dz,far) => {
+        ray.ray.origin.copy(frame.localToWorld(new Vector3(x,h+y,z)));
+        ray.ray.direction.set(dx,dy,dz).transformDirection(frame.matrixWorld);
+        ray.far = far;
+        return ray.intersectObject(root);
+      };
+      const roof = (x,z) => cast(x,3.87,z,0,1,0,2).length>0;
+      for (const k of [-1,1]) {
+        for (const [y,width] of [[.28,1.44],[3.75,1.44],[4.24,1.1],[5.55,1.1]]) {
+          for (const dx of [-width,0,width]) {
+            const x = k*3.45+dx;
+            assert.equal(cast(x,y,-40,0,0,1,80).length,0,`${stop.name} blocked at ${x}, ${y}`);
+          }
+        }
+        if (stop.level==='Elevated') {
+          assert.ok(roof(1.45,k*32) && !roof(1.45,k*20) && roof(1.45,k*8),stop.name);
+        } else if (stop.side>0) {
+          assert.ok(!roof(k*6.35,-23) && !roof(k*6.35,23),`${stop.name} needs open end bays`);
+          if (stop.level==='At grade') assert.ok(roof(k*6.35,3),stop.name);
+        } else if (stop.code===55 || k>0) {
+          assert.ok(cast(0,5.4,k*19,1,0,0,2).some(hit => hit.object.material===stationGlass),
+            `${stop.name} stair hall missing on end ${k}`);
+        }
+      }
+      dispose(root);
+    }
+  }
+});
+
+test('the Rainier Avenue walk meets the Judkins island across just the north track', t => {
+  signCanvas(t);
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.5);
+  for (const reverse of [false,true]) {
+    const route = makeRoute(2,reverse), stop = route.stops.find(st=>st.code===54);
+    const root = new Group(), frame = stationFrame(root,route,stop);
+    stationSite(frame,route,stop);
+    stationArchitecture(frame,route,stop,new MeshBasicMaterial());
+    root.updateMatrixWorld(true);
+    const floor = (x,z) => {
+      ray.ray.origin.copy(frame.localToWorld(new Vector3(x,1.4,z)));
+      return ray.intersectObject(root)[0]?.point.y;
+    };
+    for (let z=-73; z<=-47; z+=.25) assert.ok(Math.abs(floor(6.75,z))<.03,`Broken approach at ${z}`);
+    for (const x of [0,2.5,3.45,4.5,6.75]) assert.ok(Math.abs(floor(x,-46.8))<.03);
+    for (const x of [-3.45,2.73,4.17]) assert.equal(floor(x,-46.8),undefined);
+    let last = .523;
+    for (let z=-40.06; z>=-45.8; z-=.12) {
+      const step = floor(0,z);
+      assert.ok(step<=last+.01 && last-step<.03,`Broken ramp at ${z}`);
+      last = step;
+    }
+    assert.ok(Math.abs(last)<.02);
     dispose(root);
   }
 });

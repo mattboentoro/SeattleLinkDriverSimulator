@@ -13,6 +13,8 @@ also lets you begin at an intermediate station. On smaller screens, scroll
 down for more options and the Start button. Tap Seattle on the map for a
 downtown close-up. While driving, tap the station name for your location and history.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
+In Orbit, look along the roof to see the pantographs follow the lower
+contact wire through curves and changes of grade on both tracks.
 Look to the right of the cab for the station name, serving lines and local
 stop number. At island stations, names appear outside both tracks, leaving
 the middle of the platform clear. Hanging arrows point to destinations.
@@ -32,9 +34,9 @@ station scenery; no fare or payment is required.
 Exploring the stations
 In Orbit (4), zoom out and drag around the train to follow a bridge to
 both landings. At Northgate, follow the John Lewis Memorial Bridge toward
-the college. At Judkins Park, Rainier Avenue passes below the platform
-and 23rd Avenue crosses above it. At Spring District, the stairs lead up
-to the plaza on NE Spring Boulevard. The camera cuts away an obstructing
+the college. At Judkins Park, follow the walk above Rainier Avenue across
+the north track to the island. The glass stair hall at the other end
+leads up to 23rd Avenue. The camera cuts away an obstructing
 span and its approaches together when they would hide the train.
 
 Mount Baker has separate glass canopies over the side platforms, with
@@ -229,6 +231,8 @@ sign for E Mercer Way. In Orbit (4), zoom out and lower the camera to
 see the two decks on their concrete piers. The approach from the shore
 stays open to 80th Ave SE, the first overpass at the station. The floating
 bridge is on the other side of Mercer Island, toward Judkins Park.
+The glass halls above the stairs frame the island's central skylight.
+Look for amber paddles at 77th Avenue SE and blue boat ribs at 80th.
 
 Bellevue
 Select South Bellevue on the 2 Line map to see Bellevue Way SE, the
@@ -245,6 +249,13 @@ the right as the train crosses NE 8th. Look ahead as the tracks turn west
 over I-405. In Orbit (4), drag to face east for the Cascade Range.
 Look for the service garages, car lots, planted median and fuel canopies
 along 116th and NE 8th. Zoom the map for buildings and access roads.
+
+South Bellevue and Wilburton have three roof sections with glass lift
+enclosures between them. East Main, BelRed and Overlake Village have
+short central shelters, separate fare areas and ramps to track crossings.
+At Spring District, look down from the central plaza for the turquoise
+lighting strips and dark metal ribbons along the tiled platform walls.
+At Overlake Village, green louvers line the bridge across SR 520.
 
 Highway and street signs
 To see the eastbound I-90 signs, start the 2 Line from Mercer Island toward
@@ -763,6 +774,18 @@ https://aiawa.org/portfolio/bellevue-downtown-station-sound-transit/
 https://lmnarchitects.com/project/wilburton-station-sound-transit
 https://www.atkn.com/our-work/projects/i-405-ne4th-ne6th
 https://www.nwprogressive.org/weblog/2024/04/get-an-operators-view-of-every-new-east-link-line-2-light-rail-station.html
+
+East Link platforms and public art
+The windscreens, metalwork and suspended forms are original, stylized
+interpretations. Current station and opening-day photographs supplement
+satellite and street views that predate the completed stations.
+https://www.soundtransit.org/ride-with-us/stops-stations/judkins-park-station
+https://seattletransitblog.com/2026/03/27/a-sneak-peek-at-the-crosslake-connection/
+https://www.soundtransit.org/blog/platform/crossing-culture-creativity-art-arrives-with-2-line-crosslake-connection
+https://lmnarchitects.com/project/east-main-station-sound-transit
+https://lmnarchitects.com/project/spring-district-station-sound-transit
+https://www.soundtransit.org/blog/platform/art-our-stations-swirling-dragon-phoenix-greet-new-2-line-riders
+https://www.soundtransit.org/blog/platform/new-bike-pedestrian-bridges-connect-eastside-neighborhoods-to-2-line
 
 Airport corridor
 Coming from Rainier Beach, Link crosses the Duwamish and follows SR 599
