@@ -126,6 +126,51 @@ test('rail heads follow both track curves and grades through the joins between s
   }
 });
 
+test('the stop dots flank each rail score, with only the dots in Practice', async t => {
+  signCanvas(t);
+  const { World } = await import('../src/world.js');
+  const route = makeRoute(2);
+  const index = route.stops.findIndex(st => st.name === 'Mercer Island');
+  setTrack(route);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, .3);
+  for (const training of [false, true]) {
+    const root = new Group(), d = new Drive(route, index - 1, { training });
+    d.completeStop(!training);
+    d.s = d.stop.s - 12;
+    const world = new World(root, route, new Texture(), {});
+    world.stream(d, 0);
+    const markers = world.items.get(`stop${index}`).markers;
+    markers.updateMatrixWorld(true);
+    const hit = (offset, x = 0) => {
+      ray.ray.origin.set(...route.geo.track.point(d.stop.s + offset, x, route.height(d.stop.s) + .1));
+      return ray.intersectObject(markers)[0];
+    };
+    const dot = (offset, side) => {
+      const { object, instanceId } = hit(offset, side * 1.23);
+      const color = new Color();
+      object.getColorAt(instanceId, color);
+      return color.getHex();
+    };
+    const teal = dot(-5, 1), green = dot(-1, 1);
+    assert.notEqual(teal, green);
+    for (const side of [-1, 1]) {
+      assert.deepEqual([-7, -5, -3, -1, 1, 3, 5, 7].map(z => dot(z, side)),
+        [teal, teal, teal, green, green, teal, teal, teal]);
+    }
+    for (const [z, label, color] of [[-5, '5', teal], [0, '10', green], [5, '5', teal]]) {
+      if (training) assert.equal(hit(z), undefined);
+      else {
+        const { material } = hit(z).object;
+        assert.deepEqual(material.map.image.labels, [label]);
+        assert.equal(material.color.getHex(), color);
+        assert.ok(material.transparent && material.opacity > 0 && material.opacity < 1);
+        assert.ok(hit(z + .5).uv.y > hit(z - .5).uv.y, 'Numbers must face the approaching cab');
+      }
+    }
+    dispose(root);
+  }
+});
+
 test('both Stadium tracks connect to the East Link flyover outside the Chinatown portal', t => {
   signCanvas(t);
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, .24);

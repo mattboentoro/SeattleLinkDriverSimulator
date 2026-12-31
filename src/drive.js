@@ -17,6 +17,14 @@ const DWELL = 10, FIRST_ARRIVAL = 15;
 const TERMINAL_SPEED = 25 / MPH, SWITCH_COAST_MPH = 14;
 const CLOCK_EPSILON = 1e-8;
 
+const goodStop = { points: 5, label: 'Good Stop', color: 0x24ded0 };
+const perfectStop = { points: 10, label: 'Perfect Stop', color: 0x54ef62 };
+
+export function stopZone(distance) {
+  const offset = Math.abs(distance);
+  return offset <= 2 ? perfectStop : offset <= ZONE ? goodStop : null;
+}
+
 // The timetable accelerates and brakes at 1 m/s². If one end is rolling,
 // extend the ramp to rest, then subtract the extra ramp time.
 function timedRun(distance, limit, rolling = 0) {
@@ -156,6 +164,7 @@ export class Drive {
   prepareStop() {
     this.plan = this.training ? null : exchangeFor(this.riders, this.next, this.lastStop);
     this.deadline = !this.training && this.leg ? this.time + this.allowances[this.next - 1] : null;
+    this.early = false;
     this.holdTime = 0;
     this.clearTime = null;
     this.red = !!this.leg?.hazard;
@@ -219,7 +228,7 @@ export class Drive {
   get won() { return !this.training && this.state === 'finished' && this.results[this.next] === 'served'; }
   get leg() { return this.next > this.origin ? this.legs[this.next - 1] : null; }
   get distance() { return this.stop.s - this.s; }
-  get aligned() { return Math.abs(this.distance) <= ZONE; }
+  get aligned() { return stopZone(this.distance) !== null; }
   get stopped() { return this.v === 0; }
   get platform() { return this.stopped && this.aligned; }
   get stationSeconds() {
@@ -267,13 +276,13 @@ export class Drive {
 
   checkDeadline() {
     if (this.deadline === null) return;
-    // Score the incoming leg once, using actual time rather than the rounded
-    // display (which already previews the next leg when stopped).
+    // Capture the unrounded arrival time before the clock previews the next
+    // leg. Waiting to open the doors must not change the Early bonus.
     const remaining = this.deadline - this.time;
     if (!this.platform && remaining > CLOCK_EPSILON) return;
     this.deadline = null;
-    if (remaining >= EARLY_SECONDS - CLOCK_EPSILON) this.points(10, 'Early');
-    else if (!this.platform || remaining < -CLOCK_EPSILON) this.points(-10, 'Late');
+    this.early = remaining >= EARLY_SECONDS - CLOCK_EPSILON;
+    if (!this.platform || remaining < -CLOCK_EPSILON) this.points(-10, 'Late');
   }
 
   toggleDoors() {
@@ -324,6 +333,11 @@ export class Drive {
       if (this.slide === 1) {
         this.doors = this.training ? 'ready' : 'boarding';
         this.phaseTime = 0;
+        if (!this.training && this.leg) {
+          const { points, label } = stopZone(this.distance);
+          this.points(points, label);
+          if (this.early) this.points(10, 'Early');
+        }
       }
     } else if (this.doors === 'boarding') {
       this.transfer = Math.min(1, this.phaseTime / this.plan.duration);

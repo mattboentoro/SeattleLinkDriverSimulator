@@ -1,12 +1,12 @@
 import * as T from 'three';
-import { SIGNAL_HOLD, ZONE } from './drive.js';
+import { SIGNAL_HOLD, ZONE, stopZone } from './drive.js';
 import { terrainAt, trackStep } from './routes.js';
 import { opposingTraffic } from './train.js';
 import { bellevueStop, inAirport, inBellevue, nearBellevue } from './geography.js';
 import { airportPlatform } from './airport-stations.js';
 import { airportPierGap, airportSwitches } from './airport-roads.js';
 import { bellevuePlatform, bellevuePortal } from './bellevue-stations.js';
-import { CONTACT_HEIGHT, PI, Parts, dispose, faces, groundPoint, group, lit, panel, place, point, print, random,
+import { CONTACT_HEIGHT, PI, Parts, dispose, faces, groundPoint, group, keep, lit, panel, place, point, print, random, texture,
   trackStrip as strip, unlit, yaw } from './gfx.js';
 import { Buildings, lakeCrossing, mast, riverBend } from './scenery.js';
 import { fir, shrub, stone, tree, verge } from './vegetation.js';
@@ -659,7 +659,21 @@ function neighborhood(root, route, start, junctions, ground, guides, overpasses)
   buildings.forEach(row => row.finish());
 }
 
-function station(root, st, route, index, ground) {
+const stopNumbers = new Map();
+function stopNumber({ points, color }) {
+  if (!stopNumbers.has(points)) {
+    const map = keep(texture(160, 128, (c, w, h) => {
+      c.fillStyle = '#fff';
+      c.font = '800 148px Inter, Arial, sans-serif';
+      c.textAlign = 'center';
+      c.fillText(points, w / 2, h * .92, w * .94);
+    }));
+    stopNumbers.set(points, keep(new T.MeshBasicMaterial({ map, color, transparent: true, opacity: .6, depthWrite: false })));
+  }
+  return stopNumbers.get(points);
+}
+
+function station(root, st, route, index, ground, training) {
   const b = new Parts(root, masonry, true);
   const roof = group(root);
   const up = new Parts(roof, lit, true);
@@ -724,9 +738,13 @@ function station(root, st, route, index, ground) {
   const art = new Parts(markers, unlit);
   for (const side of [-1, 1]) {
     for (let z = -ZONE; z <= ZONE; z += 2)
-      art.cyl(...point(st.s + z, side * 1.23, -.059), .112, .034, 0x55e5ad);
+      art.cyl(...point(st.s + z, side * 1.23, -.059), .112, .034, stopZone(z).color);
     for (const k of [-1, 1])
       art.beam(point(st.s + .37 * k, side * 1.44, -.041), point(st.s, side * 1.02, -.041), .146, .035, 0xb0ffe2);
+  }
+  if (!training) for (const z of [-5, 0, 5]) {
+    const s = st.s + z;
+    panel(markers, stopNumber(stopZone(z)), ...point(s), .89, 2.5, yaw(s), -PI / 2);
   }
   if (index === route.stops.length - 1) {
     b.box(...point(st.s + 16, 0, .764), 2.35, .46, .274, 0xc63323);
@@ -937,7 +955,7 @@ export class World {
       const margin = st.code===44 ? 345 : this.route.line===1 && [55,58,60,61].includes(st.code) ? 305 :
         st.ramp || st.code===45 ? 245 : st.code===40 || st.code>=65 ? 205 :
         st.name === 'Spring District' ? 170 : st.name === 'South Bellevue' ? 155 : 78;
-      if (st.s-24+margin > start && st.s-24-margin < end) need(`stop${i}`, o => station(o, st, this.route, i, this.ground));
+      if (st.s-24+margin > start && st.s-24-margin < end) need(`stop${i}`, o => station(o, st, this.route, i, this.ground, d.training));
     });
     d.legs.forEach((leg, i) => {
       if (leg.end > start && leg.start < end) need(`signal${i}`, o => signals(o, leg, i, this.route));

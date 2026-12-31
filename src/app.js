@@ -17,6 +17,7 @@ const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const recenter = el('recenter'), scoreToast = el('score-toast'), stationTimer = el('station-timer');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const held = { power: new Set(), brake: new Set() };
+const scoreQueue = [];
 let route = makeRoute(1), drive, view, map;
 let page, backToPause, animation, lastFrame, toastUntil, scoreUntil;
 const playing = () => drive?.state === 'driving' && !panel.open;
@@ -236,6 +237,7 @@ function start(training, origin) {
   refreshMode();
   document.body.style.setProperty('--run-color', route.color);
   text(el('run-line'), route.line);
+  scoreQueue.length = 0;
   toastUntil = scoreUntil = 0;
   clearInputs();
   view.start(route);
@@ -270,14 +272,22 @@ function frame(now) {
     dt -= step;
   }
   for (const event of drive.events) {
-    sound.event(event);
     if (event.type === 'points') {
-      showScoreChange(event);
-    } else if (['next', 'arrive'].includes(event.type)) {
+      scoreQueue.push(event);
+      continue;
+    }
+    sound.event(event);
+    if (['next', 'arrive'].includes(event.type)) {
       sound.announce(`${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`);
     } else if (event.type === 'warning' || event.type === 'clear') toast(event.text);
   }
   drive.events.length = 0;
+  // Door opening can earn both a stop bonus and Early in the same frame.
+  if (scoreQueue.length && (scoreToast.hidden || drive.time >= scoreUntil)) {
+    const event = scoreQueue.shift();
+    sound.event(event);
+    showScoreChange(event);
+  }
   sound.motion(drive);
   draw();
   if (drive.state !== 'driving') showPage('end');

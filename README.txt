@@ -22,8 +22,10 @@ Look to the right of the cab for the station name, serving lines and local
 stop number. At island stations, names appear outside both tracks, leaving
 the middle of the platform clear. Hanging arrows point to destinations.
 The orange 2 marks the two-car stopping area, not the route number.
-Green dots beside the rails mark the stop zone. The red buffer stop beyond
-the last platform marks the end of your run.
+Teal and green dots beside the rails mark the stop zone. In Main Game,
+the numbers between the rails show the stop bonuses. Practice Mode shows
+only the dots. The red buffer stop beyond the last platform marks the end
+of your run.
 
 On both lines, a Link train arrives on the opposite track every two
 minutes of simulation time. The first arrival at your starting station
@@ -373,10 +375,16 @@ The clock uses the line color for previews and times of 30 seconds or more.
 It turns yellow at 0:29 and red below 0:10. With controls hidden, the
 clock appears at 0:29 and stays visible through Late until you arrive.
 
-Stop with at least 30 seconds remaining to earn +10 Early. Running out of
-time costs 10 points. These adjustments apply once per station, separate
-from the usual +10 for serving it or -20 for missing it. A missed stop
-starts the next countdown immediately.
+From the first arrival through the final station, stop within 2 m (6.6 ft)
+of the center marker for +10 Perfect Stop. The teal sections on either
+side, out to 7 m (23 ft), earn +5 Good Stop. Stop with at least 30 seconds
+remaining for an additional +10 Early. The game records your timing when
+you stop and pays both bonuses once the doors are fully open. The starting
+station has no arrival bonus.
+
+Running out of time costs 10 points once per station, but you can still
+earn a stop bonus. The usual +10 for serving a station or -20 for missing
+it is separate. A missed stop starts the next countdown immediately.
 
 Artwork
 artwork\seattle-link-simulator.png is the 1080 x 1080 square logo.
