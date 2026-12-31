@@ -185,7 +185,7 @@ test('a rolling train is late once, even in the zone, and can still earn stop an
   assert.equal(d.score, 100);
   run(d, 1);
   run(d, 2, false, true);
-  assert.deepEqual(d.events.filter(e => e.text === 'Late'), [{ type: 'points', text: 'Late', change: -10 }]);
+  assert.deepEqual(d.events.filter(e => e.text === 'Late'), [{ type: 'points', text: 'Late', change: -10, total: 100 }]);
   assert.equal(d.score, 100);
   serve(d);
   assert.equal(d.score, 115);
@@ -227,7 +227,7 @@ test('the first full opening pays for precision on either side of the target, in
     d.tick(.05);
     assert.equal(d.doors, 'boarding');
     assert.equal(d.score, 110 + points);
-    assert.deepEqual(d.events.at(-1), { type: 'points', text: label, change: points });
+    assert.deepEqual(d.events.at(-1), { type: 'points', text: label, change: points, total: 110 + points });
     run(d, 10);
     assert.equal(d.score, 110 + points);
   }
@@ -252,8 +252,9 @@ test('Early uses the full stop time but pays after the stop bonus when doors ful
     assert.equal(d.score, 110);
     d.tick(.05);
     assert.equal(d.score, 115 + bonus);
-    const reasons = d.events.filter(e => e.type === 'points').map(e => e.text);
-    assert.deepEqual(reasons, bonus ? ['Station Served', 'Good Stop', 'Early'] : ['Station Served', 'Good Stop']);
+    const rewards = d.events.filter(e => e.type === 'points');
+    assert.deepEqual(rewards.map(e => e.text), bonus ? ['Station Served', 'Good Stop', 'Early'] : ['Station Served', 'Good Stop']);
+    assert.deepEqual(rewards.map(e => e.total), bonus ? [110, 115, 125] : [110, 115]);
     run(d, 10);
     d.toggleDoors();
     run(d, 2);
@@ -504,7 +505,8 @@ test('a short service wins only after unloading and closing the final doors', ()
   d.toggleDoors();
   run(d, 10);
   assert.equal(d.score, 130);
-  assert.deepEqual(d.events.filter(e => e.type === 'points').map(e => e.text), ['Station Served', 'Perfect Stop', 'Early']);
+  assert.deepEqual(d.events.filter(e => e.type === 'points').map(e => [e.text, e.total]),
+    [['Station Served', 110], ['Perfect Stop', 120], ['Early', 130]]);
   assert.equal(d.onboard, 0);
   d.toggleDoors();
   run(d, 1);

@@ -138,8 +138,8 @@ from the opposite track. Passing traffic at intersections changes with each new
 arrival. Articulated buses stay out of intersections. Look for the
 numbered signal beside the track. Red at the top means stop; green at
 the bottom means proceed.
-The junction uses a two-lens LED signal. Its route appears in the cab
-guidance when the switch clears.
+The junction uses a two-lens LED signal. As soon as the switch clears,
+the cab shows the distance to the next platform or obstacle.
 
 At a work stop, look for the white WSDOT Incident Response Team pickup.
 In Orbit, look over the bed rails for the tool chest, cones and jugs.
@@ -313,7 +313,9 @@ Hide Controls or Show Controls. Driving, camera, map and pause keys still
 work. Training also accepts H in browser device emulation.
 In passenger service, a 2.5-second notification shows how many points you
 gained or lost and why. With controls hidden, it also shows the star and
-your new score. Otherwise the total stays in the score tile.
+your new score. Otherwise the total stays in the score tile. If you earn
+two bonuses together, the total updates with each notification: first the
+stop bonus, then Early.
 
 In Cab view, the left screen shows a green check when all doors are
 closed. While opening, open or closing, the amber warning shows the
@@ -358,10 +360,10 @@ With the controls hidden, hover at bottom center to reveal Recenter.
 Passenger service starts at 100. Complete each exchange and close the doors
 for +10. Watch for lower limits, leave time to coast, and stop before red
 signals. Collisions cost 50 points. Your run ends if your score reaches
-zero. Serve the final station with points left to win. The Game Won screen
-shows your score, stations served, passengers boarded, trip time (minutes
-and seconds), missed stops, passenger jolts and crashes. Skipping the final
-station is not a win.
+zero. Serve the final station with points left to win. The results screen
+shows the difficulty, final score, stations served, passengers boarded,
+trip time (minutes and seconds), missed stops, passenger jolts and crashes.
+Skipping the final station is not a win.
 
 Station timer (Main Game)
 At a station, the clock shows the time allowed to reach the next stop.

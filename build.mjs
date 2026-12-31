@@ -20,12 +20,13 @@ const bundle = async entry => {
     format: 'iife', target: 'es2020', legalComments: 'none' });
   return `<script>${result.outputFiles[0].text}</script>`;
 };
-const [html, css, code, selector, blocks, logo, ui, display, highway, highwayLicense, licenses] = await Promise.all([
+const [html, css, code, selector, blocks, logo, ui, display, heading, highway, highwayLicense, licenses] = await Promise.all([
   read('src/index.html'), read('src/style.css'), bundle('src/game.js'), bundle('src/selector.js'),
   read('src/station-blocks.json'),
   read('artwork/seattle-link-simulator.svg'),
   base64('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
   base64('node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2'),
+  base64('node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2'),
   base64('src/RG2014EM.ttf'), read('src/Roadgeek-LICENSE.txt'),
   Promise.all(['three', '@fontsource-variable/inter', '@fontsource/barlow-condensed'].map(
     async name => `${name}\n${await read(`node_modules/${name}/LICENSE`)}`
@@ -66,7 +67,7 @@ const template = html.replace('ICON_DATA', Buffer.from(icon).toString('base64'))
   .replace('LOGO_DATA', Buffer.from(logo).toString('base64'))
   .replace('GAME_DESCRIPTION',game.description)
   .replace('<!-- style -->', () =>
-    `<style>${css.replace('INTER_DATA',ui).replace('BARLOW_DATA',display).replace('HIGHWAY_DATA',highway)}</style>`)
+    `<style>${css.replace('INTER_DATA',ui).replace('BARLOW_DATA',display).replace('HEADING_DATA',heading).replace('HIGHWAY_DATA',highway)}</style>`)
   .replace('<!-- licenses -->', () => `<!--\n${licenses.join('\n\n').replaceAll('-->', '-- >')}\n-->`);
 const page = template.replace('<!-- scene -->','<canvas id="scene" aria-label="3D light rail simulation"></canvas>')
   .replace('id="loading" role="status" hidden','id="loading" role="status"')

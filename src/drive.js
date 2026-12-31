@@ -276,7 +276,11 @@ export class Drive {
     return this.riders.length - out + into;
   }
 
-  emit(type, text, change = 0) { this.events.push({ type, text, change }); }
+  emit(type, text, change = 0) {
+    const event = { type, text, change };
+    if (type === 'points') event.total = this.score;
+    this.events.push(event);
+  }
 
   points(change, reason) {
     if (this.training) return;

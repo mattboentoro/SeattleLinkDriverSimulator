@@ -127,17 +127,17 @@ function showMap(filter = 'all') {
 }
 
 function showResults() {
-  const trip = `${route.line} Line · ${route.stops[drive.origin].name} to ${route.destination}`;
   if (drive.training) {
-    text(el('end-note'), trip);
+    text(el('end-note'), `${route.line} Line · ${route.stops[drive.origin].name} to ${route.destination}`);
     return;
   }
-  let note = trip;
+  let note = 'Trip completed successfully!';
   if (drive.state === 'lost') note = 'Your safety score reached zero.';
   else if (!drive.won) note = `You missed the final stop at ${route.destination}.`;
+  text(el('end-difficulty'), `${drive.difficulty} difficulty`);
   text(el('end-note'), note);
-  text(el('final'), drive.score);
-  text(el('served'), `${drive.served}/${route.stops.length - drive.origin}`);
+  text(el('final'), drive.score.toLocaleString('en-US'));
+  text(el('served'), `${drive.served} / ${route.stops.length - drive.origin}`);
   text(el('missed'), drive.missed);
   text(el('riders'), drive.boarded);
   text(el('crashes'), drive.crashes);
@@ -154,6 +154,7 @@ function showPage(name) {
   backToPause = name === 'help' && page === 'pause';
   page = name;
   panel.dataset.page = name;
+  panel.toggleAttribute('data-results', name === 'end' && !drive.training);
   panel.toggleAttribute('data-win', name === 'end' && drive.won);
   const title = {
     help: 'How to Play', pause: 'Paused', map: drive ? `${route.line} Line · ${route.stops.length} Stations` : 'Route Map',
@@ -162,9 +163,9 @@ function showPage(name) {
   text(el('panel-title'), title[name]);
   for (const section of all('.panel-body')) section.hidden = section.id !== `${name}-panel`;
   el('dismiss').hidden = name === 'end';
+  if (name === 'end') showResults();
   if (!panel.open) panel.showModal();
   if (name === 'map') showMap();
-  if (name === 'end') showResults();
   el(`${name}-panel`).scrollTop = 0;
 }
 
@@ -241,7 +242,10 @@ function start(training, origin, difficulty) {
   el('home').hidden = true;
   showHud(true);
   drive = new Drive(route, origin, { training, difficulty });
-  if (!training) selectDifficulty(drive.difficulty);
+  if (!training) {
+    selectDifficulty(drive.difficulty);
+    text(el('points'), drive.score);
+  }
   refreshMode();
   document.body.style.setProperty('--run-color', route.color);
   text(el('run-line'), route.line);
@@ -287,7 +291,7 @@ function frame(now) {
     sound.event(event);
     if (['next', 'arrive'].includes(event.type)) {
       sound.announce(`${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`);
-    } else if (event.type === 'warning' || event.type === 'clear') toast(event.text);
+    } else if (event.type === 'warning' || (event.type === 'clear' && !drive.junction)) toast(event.text);
   }
   drive.events.length = 0;
   // Door opening can earn both a stop bonus and Early in the same frame.
@@ -309,10 +313,7 @@ function draw() {
   if (!hud.hidden) recenter.hidden = !cabPanned();
   text(el('station'), d.stop.name);
   text(el('stage'), `${d.platform ? 'At Station' : 'Next Stop'} · ${d.next + 1 - d.origin} / ${route.stops.length - d.origin}`);
-  if (!d.training) {
-    text(el('points'), d.score);
-    text(el('onboard'), d.onboard);
-  }
+  if (!d.training) text(el('onboard'), d.onboard);
   const seconds = d.stationSeconds;
   stationTimer.hidden = seconds === null || d.state !== 'driving';
   if (!stationTimer.hidden) {
@@ -332,8 +333,7 @@ function draw() {
   const side = d.stop.side === 1 ? 'Right' : 'Left';
   text(el('instruction'), guide);
   let target = d.red ? `Red signal · ${feet(Math.max(0, d.target))}` : `Platform · ${feet(d.distance)}`;
-  if (junction && !d.red) target = `Green · ${route.line} Line to ${d.stop.name}`;
-  else if (d.platform && d.training) target = `${side} side · ${d.doors === 'closed' ? 'Doors optional' : 'Door practice'}`;
+  if (d.platform && d.training) target = `${side} side · ${d.doors === 'closed' ? 'Doors optional' : 'Door practice'}`;
   else if (d.platform) target = d.doors === 'boarding' ? 'Passenger exchange' : `${side} side · ${d.onboard} aboard`;
   else if (d.aligned) target = 'Stop zone';
   text(el('target'), target);
@@ -358,13 +358,14 @@ function draw() {
   el('toast').hidden = d.time >= toastUntil;
 }
 
-function showScoreChange({ change, text: reason }) {
+function showScoreChange({ change, text: reason, total }) {
   const gain = change > 0, tile = el('points').parentElement;
   scoreUntil = drive.time + 2.5;
   tile.classList.toggle('gain', gain);
   tile.classList.toggle('loss', !gain);
   scoreToast.dataset.tone = gain ? 'plus' : 'minus';
-  text(el('toast-total'), drive.score);
+  text(el('points'), total);
+  text(el('toast-total'), total);
   text(el('toast-change'), `${gain ? '+' : '−'}${Math.abs(change)}  ${reason}`);
   scoreToast.hidden = false;
 }

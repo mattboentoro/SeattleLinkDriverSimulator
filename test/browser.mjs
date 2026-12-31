@@ -248,6 +248,12 @@ async function play(mobile) {
   await page.waitForFunction(() => document.querySelector('#points').textContent === '110');
   if (mobile) {
     assert.equal(await scoreToast.innerText(), '+10 Station Served');
+    assert.ok(await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const toast = box('#score-toast');
+      return Math.abs(toast.left + toast.width / 2 - innerWidth / 2) < 1 &&
+        toast.top === box('#stations').top && toast.top === box('.stats .score').top;
+    }));
     assert.ok(await scoreToast.locator('.score').isHidden());
   } else {
     assert.ok(await page.isHidden('#hud') && await scoreToast.isVisible());
@@ -377,6 +383,23 @@ async function play(mobile) {
   assert.equal(await choices.count(), mobile ? 25 : 26);
   assert.equal(await choices.first().textContent(), north);
   assert.ok(!(await choices.allTextContents()).includes(far));
+  if (mobile) {
+    await origin.selectOption({ label: 'International District/Chinatown' });
+    await click('#start');
+    await page.keyboard.down('Space');
+    await page.getByText('Brake for red signal', { exact: true }).waitFor();
+    await page.keyboard.up('Space');
+    await page.keyboard.down('Backspace');
+    await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
+    await page.keyboard.up('Backspace');
+    assert.match(await get('#target'), /^Red signal · \d+ ft$/);
+    await page.waitForSelector('#signal[data-aspect="green"]');
+    assert.match(await get('#target'), /^Platform · \d+ ft$/);
+    assert.ok(await page.isHidden('#toast'));
+    await click('#pause-btn');
+    await click('#pause-panel [data-home]');
+    await click(practice);
+  }
   await click('[data-terminal="other"]');
   assert.equal(await choices.first().textContent(), far);
   assert.equal(await origin.inputValue(), '0');
