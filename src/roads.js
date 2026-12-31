@@ -94,6 +94,7 @@ const northGrades = [[596,-1],[1054,-1],[1250,-1],[1916,-1],[2116,1]];
 // One crest over 52nd and 212th, then a continuous cut from 220th
 // through the Mountlake Terrace bus island and 236th.
 const lynnwoodGrades = [[-84,0],[6,1],[104,-1],[136,-1],[255,1],[463,1],[545,0]];
+export const TERRACE_CUT_END = lynnwoodGrades.at(-1)[0];
 // Shoulder tapers south of each overcrossing, in outbound platform meters.
 export const northRamps = [
   [1508,'NE 145th St',1], [1522,'NE 145th St',-1],
@@ -124,7 +125,7 @@ export function freewayDrop(route,s) {
   // The level rail plinth sits above the road girders. Preserve the
   // sightline over the parapet even on the compressed crossing.
   if (m > 2170 && m < (route.line === 1 ? 7915 : 8550)) return 1.65*ease(route.geo.channelRamp(s));
-  const profile = m<=lynnwoodGrades.at(-1)[0] ? lynnwoodGrades :
+  const profile = m<=TERRACE_CUT_END ? lynnwoodGrades :
     route.line===1 && m>=I5_SOUTH ? federalGrades : shorelineGrades;
   if (m>=profile[0][0] && m<=profile.at(-1)[0]) {
     let i = 1;

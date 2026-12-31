@@ -2,7 +2,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { inBellevue, inExtension, inSeattleDistrict } from './geography.js';
 import stationBlocks from './station-blocks.json' with { type: 'json' };
 import { BLOCK_Y, EAST_CHANNEL, FRONTAGE_HALF, MID, OUTER, OUTLET_RADIUS, RIM, RAINIER_AVE, RIZAL, SOUTH_BELLEVUE, STREET_Y,
-  downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
+  TERRACE_CUT_END, downtownFreeway, expressway, freewayDrop, frontage, intersections, overFreeway,
   riverAt, riverBanks, roadCenter, roadReservation } from './roads.js';
 import { CURB, LANE, MOUTH, WALK, asphalt, gold, paint, sidewalk } from './pavement.js';
 import { terrainAt } from './routes.js';
@@ -157,11 +157,12 @@ function footprint(route, centers, exclusions, banks) {
   // platform would miss the inside of a curve, or a second stretch of rail.
   const bins = new Map(), cell = 192;
   const key = (x,z) => Math.floor(z/cell)*1024 + Math.floor(x/cell);
-  const add = (p, width) => {
+  const add = (p, width, minRadius = 0) => {
+    const sample = [p[0],p[2],width,minRadius];
     for (const dx of [-cell,0,cell]) for (const dz of [-cell,0,cell]) {
       const i = key(p[0]+dx,p[2]+dz);
       if (!bins.has(i)) bins.set(i, []);
-      bins.get(i).push([p[0],p[2],width]);
+      bins.get(i).push(sample);
     }
   };
   for (let s = -800; s < route.stops.at(-1).s+800; s += 12) {
@@ -169,8 +170,12 @@ function footprint(route, centers, exclusions, banks) {
     add(point(s,MID),river ? 94 : RIM);
     const highway = expressway(route,s);
     if (highway && !highway.split) {
-      const width = freewayDrop(route,s) > 0 ? 46 : highway.edge+6;
-      add(point(s,MID+highway.offset),width);
+      const cut = freewayDrop(route,s) > 0;
+      // The 25 m terrain inset would leave just 21 m for the 20 m half-width
+      // at the bus island. Allow 10 m beyond the shoulder for the sloping
+      // grid, using the perpendicular width rather than the diagonal span.
+      const clearance = cut && route.geo.outbound(s+24) < TERRACE_CUT_END ? highway.edge/highway.stretch + 10 : 0;
+      add(point(s,MID+highway.offset),cut ? 46 : highway.edge+6,clearance);
     }
   }
   if (route.line===2) {
@@ -189,7 +194,8 @@ function footprint(route, centers, exclusions, banks) {
   return (x,z,r) => {
     if (r >= 0 && (campus && campus(x,z,r) || exclusions.some(site => site.occupies(x,z,r)))) return true;
     if (plots.some(test => test(x,z,r))) return true;
-    return bins.get(key(x,z))?.some(([u,v,width]) => width+r>0 && (u-x)**2+(v-z)**2 < (width+r)**2) ?? false;
+    return bins.get(key(x,z))?.some(([u,v,width,minRadius]) =>
+      (u-x)**2+(v-z)**2 < Math.max(minRadius,width+r)**2) ?? false;
   };
 }
 

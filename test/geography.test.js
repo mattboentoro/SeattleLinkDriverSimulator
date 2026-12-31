@@ -1499,6 +1499,28 @@ test('I-5 pavement stays exposed as it passes through street level near Lynnwood
   }
 });
 
+test('the terrain stays below the outer I-5 lanes around the Mountlake Terrace bus island', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse), root = new Group();
+    const ground = new MetroGround(root, route, new Texture());
+    const { point } = route.geo.track;
+    ground.update(new Vector3(...point(platformAt(route, 425), MID)), 0);
+    root.updateMatrixWorld(true);
+    for (let m = 370; m <= 480; m += 4) {
+      const s = platformAt(route, m), h = expressway(route, s);
+      const lane = h.median + h.stretch * (1 + (h.lanes - .5) * LANE);
+      for (const side of [-1, 1]) {
+        ray.ray.origin.set(...point(s, MID + h.offset + side * lane, STREET_Y));
+        const [hit] = ray.intersectObject(ground.mesh);
+        assert.ok(hit && hit.point.y < STREET_Y - freewayDrop(route, s),
+          `Terrain in I-5 lane at ${m}, line ${line}, reverse=${reverse}, side=${side}`);
+      }
+    }
+    dispose(root);
+  }
+});
+
 test('the I-5 ramps meet both the outside lane and the receiving street without a barrier or curb', t => {
   signCanvas(t);
   const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.4), tint = new Color();
