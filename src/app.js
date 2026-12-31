@@ -20,7 +20,7 @@ const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const guide = el('guide'), aheadToast = el('target');
 const held = { power: new Set(), brake: new Set() };
 const scoreQueue = [];
-let route = makeRoute(1), drive, view, map;
+let route = makeRoute(1), drive, view, map, onLaunch;
 let page, backToPause, animation, lastFrame, toastUntil, scoreUntil, approach;
 const playing = () => drive?.state === 'driving' && !panel.open;
 // Training also accepts a hardware keyboard in touch emulation.
@@ -236,6 +236,7 @@ function start(training, origin, difficulty) {
     if (!training) options.set('difficulty', difficulty);
     el('home').hidden = true;
     el('loading').hidden = false;
+    onLaunch?.(route.line, training);
     location.assign(`Link-Driver.html#${options}`);
     return;
   }
@@ -622,7 +623,8 @@ export function notice(message) {
   el('notice').hidden = false;
   text(el('notice'), message);
 }
-export function initializeMenu(loadDetails) {
+export function initializeMenu(loadDetails, trackLaunch) {
+  onLaunch = trackLaunch;
   map = new RailMap(el('route-map'), selectStop, {loadDetails});
   selectRoute(1);
   wireControls();

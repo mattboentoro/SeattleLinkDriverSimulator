@@ -63,17 +63,26 @@ const metadata = `<meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   ${links}
   <script type="application/ld+json">${JSON.stringify(game)}</script>`;
+const tagManager = CONTEXT === 'production' ? `<script>
+    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','GTM-TTXKFJBC');
+  </script>` : '';
 const template = html.replace('ICON_DATA', Buffer.from(icon).toString('base64'))
   .replace('LOGO_DATA', Buffer.from(logo).toString('base64'))
   .replace('GAME_DESCRIPTION',game.description)
   .replace('<!-- style -->', () =>
     `<style>${css.replace('INTER_DATA',ui).replace('BARLOW_DATA',display).replace('HEADING_DATA',heading).replace('HIGHWAY_DATA',highway)}</style>`)
   .replace('<!-- licenses -->', () => `<!--\n${licenses.join('\n\n').replaceAll('-->', '-- >')}\n-->`);
-const page = template.replace('<!-- scene -->','<canvas id="scene" aria-label="3D light rail simulation"></canvas>')
+const page = template.replace('<!-- analytics -->', '')
+  .replace('<!-- scene -->','<canvas id="scene" aria-label="3D light rail simulation"></canvas>')
   .replace('id="loading" role="status" hidden','id="loading" role="status"')
   .replace('id="home"','id="home" hidden')
   .replace('<!-- bundle -->', () => code);
-const index = template.replace('<!-- metadata -->', () => metadata)
+const index = template.replace('<!-- analytics -->', () => tagManager)
+  .replace('<!-- metadata -->', () => metadata)
   .replace('<!-- scene -->','<div id="scene" class="preview" role="img" aria-label="Link train on the Seattle waterfront"></div>')
   .replace('id="download-data"', 'id="download-data" href="Link-Driver-map.json"')
   .replace('<!-- download -->','<p class="fine"><a href="Link-Driver.html" download="Link-Driver.html">Download the game for offline play</a></p>')

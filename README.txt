@@ -438,6 +438,19 @@ To verify the production site in Google Search Console, use the HTML file
 method. The public build publishes googlec02203834a8b2794.html at the site
 root. Keep it deployed after verification.
 
+Website analytics
+Only the Netlify production home page loads Google Tag Manager
+(GTM-TTXKFJBC). Deploy previews, local builds and both copies of the game
+HTML omit the tag. In that container, configure a Google tag with the GA4
+web stream's G- Measurement ID to collect page views. Create a GA4 Event
+tag named play_click with a Custom Event trigger of the same name. To
+break down clicks, pass the route_id (1 or 2) and game_mode (main or
+practice) data layer variables as event parameters. The event fires when
+Start is confirmed in the setup dialog, not when it opens or when the
+game finishes loading. Configure any required consent controls in Tag
+Manager before publishing the tags, then verify both events in GA4
+Realtime on the production site.
+
 Mount Rainier and the Cascades
 The title and driving views use src\mountains.webp, rendered from public
 USGS 3DEP elevations. The northwest face of Mount Rainier uses the 1/3

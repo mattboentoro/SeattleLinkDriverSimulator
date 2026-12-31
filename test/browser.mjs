@@ -23,7 +23,11 @@ async function delayGameImage(page) {
 async function launchFromMenu() {
   const page = await browser.newPage({viewport:{width:779,height:813}});
   const menu = pathToFileURL(resolve('dist/site/index.html')).href;
-  const requests = [];
+  const requests = [], analytics = [];
+  await page.exposeFunction('captureAnalytics', event => { analytics.push(event); });
+  await page.addInitScript(() => {
+    if (location.pathname.endsWith('/index.html')) window.dataLayer = { push: window.captureAnalytics };
+  });
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',request=>{
     if (request.url().startsWith('file:')) requests.push(new URL(request.url()).pathname.split('/').at(-1));
@@ -65,6 +69,7 @@ async function launchFromMenu() {
   assert.equal(await page.textContent('#setup-title'),'Practice Mode');
   assert.equal(await page.locator('#training-origin option:checked').textContent(),'Judkins Park');
   assert.ok(!requests.includes('Link-Driver.html'));
+  assert.deepEqual(analytics, []);
   await delayGameImage(page);
   await page.click('#start');
   await page.waitForFunction(()=>!!window.releaseImage);
@@ -75,6 +80,7 @@ async function launchFromMenu() {
   assert.equal(await page.textContent('#station'),'Judkins Park');
   assert.equal(await page.textContent('#run-line'),'2');
   assert.ok(await page.isHidden('#points') && await page.isHidden('#loading'));
+  assert.deepEqual(analytics, [{ event: 'play_click', route_id: '2', game_mode: 'practice' }]);
   assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable Audio');
   await page.click('#stations');
   assert.equal(await page.textContent('#direction'),'To Lynnwood City Center');
@@ -83,6 +89,7 @@ async function launchFromMenu() {
   assert.equal(page.url(),menu);
   assert.ok(await page.isHidden('#setup') && await page.isHidden('#loading'));
   await page.click(mainGame);
+  await page.click('[data-line="1"]');
   assert.ok(await page.isHidden('#training-origin'));
   assert.equal(await page.textContent('#start span'),'Start Main Game');
   await difficulty.getByRole('button', { name: 'Easy' }).click();
@@ -92,6 +99,10 @@ async function launchFromMenu() {
   await page.evaluate(()=>window.releaseImage());
   await page.waitForSelector('#station-timer:visible');
   assert.equal(await page.textContent('#station-time'), '1:30');
+  assert.deepEqual(analytics, [
+    { event: 'play_click', route_id: '2', game_mode: 'practice' },
+    { event: 'play_click', route_id: '1', game_mode: 'main' }
+  ]);
   await page.close();
 }
 
