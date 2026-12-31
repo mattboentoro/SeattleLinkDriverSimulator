@@ -196,7 +196,24 @@
       </button>
       <button class="primary" id="door"><svg><use href="#doors"/></svg><span>Open Doors</span><kbd>D</kbd></button>
     </section>
-    <div id="guide" role="progressbar" aria-labelledby="target" hidden><span id="progress"></span></div>
+    <div id="guide" role="progressbar" aria-labelledby="target" hidden>
+      <span id="progress">
+        <svg viewBox="0 0 80 15" aria-hidden="true">
+          <path fill="#8195a4" d="M38 6h4v5h-4z"/>
+          <g id="progress-car" fill="#102d43">
+            <path d="M2 11H39V13H34a2 2 0 0 1-4 0H10a2 2 0 0 1-4 0H2Z"/>
+            <path fill="#fff" d="M0 7.5 3 2Q4 0 6 0H37Q39 0 39 2V12H1Q0 12 0 11Z"/>
+            <path d="M1.5 8 3.7 3H7V8Z"/>
+            <rect x="9" y="3" width="5" height="5" rx="1"/>
+            <rect x="16" y="3" width="6" height="5" rx="1"/>
+            <rect x="24" y="3" width="5" height="5" rx="1"/>
+            <rect x="31" y="3" width="6" height="5" rx="1"/>
+            <path fill="#00a6b0" d="M0 10q3-1.5 6 0t6 0 6 0 6 0 6 0 6 0l3-.6V12H1L0 11Z"/>
+          </g>
+          <use href="#progress-car" transform="translate(80 0) scale(-1 1)"/>
+        </svg>
+      </span>
+    </div>
     <section class="controller" aria-label="Train controls">
       <button id="brake-btn" class="pedal tile" aria-label="Brake" aria-keyshortcuts="Backspace" title="Hold Backspace to build braking force">
         <svg><use href="#brake"/></svg><span class="percent">0%</span>Brake
@@ -290,6 +307,7 @@
         <button data-help><svg aria-hidden="true"><use href="#help"/></svg>How to Play</button>
         <button data-home title="End this run and return to the main menu"><svg aria-hidden="true"><use href="#house"/></svg>Main Menu</button>
       </div>
+      <p class="hud-hint">Press <kbd>H</kbd> to hide on-screen controls</p>
     </section>
     <section id="end-panel" class="panel-body" hidden>
       <p id="end-note" tabindex="-1" autofocus></p>

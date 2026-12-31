@@ -374,7 +374,7 @@ function drawApproach(d) {
     text(aheadToast, !red ? 'Platform Ahead' : leg.hazard === 'work' ? 'Work Truck Ahead' : 'Intersection Ahead');
   }
   const progress = clamp(red && d.holdTime ? d.holdTime / SIGNAL_HOLD : 1 - d.target / approach.distance, 0, 1);
-  el('progress').style.transform = `scaleX(${progress})`;
+  el('progress').style.width = `${progress * 100}%`;
   guide.setAttribute('aria-valuenow', Math.floor(progress * 100));
   if (progress >= .5 && !approach.toastUntil) {
     approach.toastUntil = d.time + TOAST_SECONDS;

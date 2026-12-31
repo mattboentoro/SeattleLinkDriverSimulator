@@ -287,11 +287,12 @@ h1 span { color:var(--mint); }
 #hud.hazard :is(#guide,#target) { color:#ffca42; }
 #target { background:#030b13ed; white-space:nowrap; }
 #guide {
-  position:absolute; inset:auto var(--right) calc(var(--bottom) - .75 * var(--gap)) var(--left);
+  position:absolute; inset:auto var(--right) calc(var(--bottom) - .5 * var(--gap)) var(--left); transform:translateY(50%);
   height:clamp(4px,calc(.3 * var(--gap)),8px); border-radius:8px; background:#07111ba6;
   box-shadow:inset 0 0 0 1px #ffffff30;
 }
-#progress { display:block; height:100%; border-radius:inherit; background:currentColor; transform-origin:left; box-shadow:0 0 8px currentColor; }
+#progress { display:flex; justify-content:flex-end; align-items:center; height:100%; border-radius:inherit; background:currentColor; box-shadow:0 0 8px currentColor; }
+#progress svg { width:min(100%,4 * var(--gap),80px); height:auto; stroke:none; }
 #door { width:auto; min-height:34px; padding:6px 12px; gap:8px; border-radius:8px; font-size:13px; font-weight:650; letter-spacing:normal; }
 #door svg { width:17px; height:17px; }
 #door kbd { min-width:16px; min-height:16px; padding:0 3px; font-size:10px; border-radius:4px; }
@@ -413,6 +414,8 @@ dialog[data-page="pause"]::backdrop { background:#020710ad; }
 }
 [data-page="pause"] svg { width:16px; height:16px; }
 #pause-panel { padding:min(20px,var(--pause-pad)) var(--pause-pad) var(--pause-pad); gap:12px; }
+#pause-panel .hud-hint { margin-top:4px; text-align:center; color:var(--muted); font-weight:400; }
+#pause-panel kbd { margin-inline:2px; min-width:22px; min-height:22px; font-size:12px; border-color:#ffffff1f; background:#ffffff0d; opacity:1; }
 #resume {
   min-height:48px; gap:8px; border-radius:10px; font-size:15px; letter-spacing:normal;
   color:#09131c; box-shadow:0 6px 18px #4df2b336;
@@ -431,6 +434,10 @@ dialog[data-page="pause"]::backdrop { background:#020710ad; }
 }
 @media(max-width:350px),(max-height:310px) {
   dialog[data-page="pause"] { --pause-pad:12px; }
+}
+@media(max-height:350px) and (any-hover:hover) and (any-pointer:fine) {
+  dialog[data-page="pause"] { --pause-pad:10px; }
+  #pause-panel { gap:6px; }
 }
 
 /* Trip results */
@@ -572,7 +579,6 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   #notices { width:max-content; max-width:92%; }
   #notices .tile { font-size:12px; }
   .action-area { bottom:calc(var(--bottom) + 150px); gap:7px; }
-  #guide { bottom:calc(var(--bottom) - 11px); }
   #hud { --pedal-width:min(48vw,206px); }
   .controller { width:var(--pedal-width); gap:7px; }
   .instruments { right:calc(var(--right) + var(--pedal-width)); gap:0; height:132px; }

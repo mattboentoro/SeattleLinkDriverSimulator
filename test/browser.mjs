@@ -295,6 +295,15 @@ async function play(mobile) {
   }
   assert.ok(await page.isHidden('#door') && await page.isHidden('#target'));
   const approach = page.locator('#guide');
+  const trainAtTip = () => approach.evaluate(bar => {
+    const fill = bar.querySelector('#progress').getBoundingClientRect();
+    const train = bar.querySelector('svg').getBoundingClientRect();
+    const nose = bar.querySelector('use').getBoundingClientRect();
+    const center = box => box.top + box.height / 2;
+    return train.width > 0 && train.left >= fill.left && Math.abs(nose.right - fill.right) < .1 &&
+      Math.abs(center(train) - center(fill)) < .1 && train.bottom <= innerHeight &&
+      train.top >= document.querySelector('.controller').getBoundingClientRect().bottom;
+  });
   assert.ok(await approach.isVisible());
   assert.ok(await page.evaluate(() => {
     const style = selector => getComputedStyle(document.querySelector(selector));
@@ -375,6 +384,7 @@ async function play(mobile) {
   assert.equal(power.opacity, '1');
   assert.notEqual(power.backgroundColor, brake.backgroundColor);
   await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 18);
+  assert.ok(await trainAtTip());
   assert.equal(await page.getByText(/^Next stop:/i).count(), 0);
   assert.equal(await get('#power-btn .percent'), '100%');
   await pedal('power', false);
@@ -409,6 +419,8 @@ async function play(mobile) {
   assert.equal(page.url(), url);
   await click('#pause-btn');
   assert.ok(await page.isVisible('#pause-panel'));
+  const hint = page.locator('#pause-panel').getByText('Press H to hide on-screen controls', { exact: true });
+  assert.equal(await hint.isVisible(), !mobile);
   assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|points/i);
   await screenshot('pause');
   assert.ok(await page.evaluate(() => {
@@ -460,6 +472,7 @@ async function play(mobile) {
     await page.getByText('Intersection Ahead', { exact: true }).waitFor();
     const pill = await page.locator('#target').boundingBox();
     assert.ok(Number(await approach.getAttribute('aria-valuenow')) >= 50);
+    assert.ok(await trainAtTip());
     assert.ok(Math.abs(pill.x + pill.width / 2 - viewport.width / 2) < 1 && pill.y === (await page.locator('#stations').boundingBox()).y);
     await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
     await page.keyboard.up('Backspace');
