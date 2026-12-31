@@ -1,17 +1,20 @@
 LINK SIMULATOR | Seattle
 
 Play
-On the website, pick a route and press Start driving or Start training.
-Only then does the loading screen appear while the game downloads, prepares
-its assets and draws the first frame. For offline play, download
-Link-Driver.html from How to play and open it in a browser with WebGL 2.
+Choose Main Game for scored passenger service or Practice Mode for free
+driving. In the setup dialog, choose a line and direction. Main Game
+starts at the terminal. Practice Mode also lets you pick a starting station.
+The website downloads the game only when you start the run. For offline
+play, download Link-Driver.html from How to play and open it in a browser
+with WebGL 2.
 The self-contained file includes its own 3D menu. Voice announcements
 use the browser's speech support without pop-up captions.
 
-Choose a line, then select either terminal under Start from. Route map
-also lets you begin at an intermediate station. On smaller screens, scroll
-down for more options and the Start button. Tap Seattle on the map for a
-downtown close-up. While driving, tap the station name for your location and history.
+Tap the map icon between How to play and Sound, or press M on the main
+menu. Browse all 39 stations or filter by the 1 Line or 2 Line. The badges
+under each name show which lines stop there. Tap a station to zoom in
+without changing your run settings. Tap Seattle for a downtown close-up.
+While driving, tap the station name for your location and history.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
 In Orbit, look along the roof to see the pantographs follow the lower
 contact wire through curves and changes of grade on both tracks.
@@ -185,8 +188,8 @@ the red light counts as a collision: you lose 50 points and restart at
 the marker if you have points left. Training resets you without a penalty.
 
 Stadium district
-For a view of both parks from the cab, choose the 2 Line, set Start from to
-Downtown Redmond, then pick Judkins Park on the route map. On the way to
+For a view of both parks from the cab, open Practice Mode, choose the
+northbound 2 Line and start at Judkins Park. On the way to
 International District/Chinatown, look for T-Mobile Park to the left of
 Lumen Field. Look for the white and blue Lumen Field logo on the brick
 corners below the roof trusses. The glass between them is unlettered.
@@ -211,9 +214,9 @@ the Duwamish crossing to Interurban Avenue S, the SR 599 interchange and
 the bus bays and planted parking aisles at Tukwila International Boulevard.
 
 SeaTac/Airport
-Select the southbound 1 Line and pick Tukwila International Boulevard on
-the route map. After crossing SR 518, the train descends between the Airport
-Expressway lanes, passes under S 160th Street and climbs over S 170th.
+In Practice Mode, select the southbound 1 Line and start at Tukwila
+International Boulevard. After crossing SR 518, the train descends between
+the Airport Expressway lanes, passes under S 160th Street and climbs over S 170th.
 The control tower, terminal and garage are on the right. At SeaTac/Airport,
 arrival monitors hang at both ends of the platform and near the middle.
 Choose Orbit (4), zoom out and drag right for the trusses and pedestrian
@@ -241,10 +244,10 @@ short-stay lot are west of the tracks. The station drives cross under
 Link to the garage on the east. Follow 112th Avenue SE from the center
 entrance to SE 30th and SE 31st streets.
 
-On the 2 Line from Lynnwood, choose East Main on the route map. Pass
+In Practice Mode, start at East Main on the eastbound 2 Line. Pass
 through the tunnel under Main Street and 110th, then look for City Hall
 on the right and Meydenbauer Center on the left. For the skyline view,
-start from Downtown Redmond and pick Wilburton. The Eastrail truss is on
+choose Northbound and start at Wilburton. The Eastrail truss is on
 the right as the train crosses NE 8th. Look ahead as the tracks turn west
 over I-405. In Orbit (4), drag to face east for the Cascade Range.
 Look for the service garages, car lots, planted median and fuel canopies
@@ -288,18 +291,16 @@ the boarding side when the doors are open. A smaller amber display above
 the far cab door repeats the station name. Drag to look around the car,
 including the wheelchair-access decal on the right.
 
-Training mode
-Turn on Training mode, choose a direction and pick a Starting station.
+Practice Mode
+Choose a line and direction, then pick a starting station.
 The dropdown starts at the first station and includes every stop except
 the destination. Changing line or direction resets it to the first station.
-Using the browser's Back button to return to the route selector turns
-Training mode off.
 Hold Power to depart immediately. Intermediate stops are optional. When stopped within
 23 ft of a marker, you can practice the doors without waiting for boarding.
 Close them before applying power. Signals, speed guidance and collision
 recovery still work, but there are no points, passengers or missed-stop
-penalties. Training ends at the far terminal. Turn the switch off on the
-line selection screen to return to passenger service.
+penalties. Training ends at the far terminal. Choose Main Game on the
+main menu to return to passenger service.
 
 On desktop, press H in either mode to hide or show the controls and
 door camera. Hover at the top edge with a mouse or trackpad to reveal
@@ -336,7 +337,7 @@ Controls
   H           Hide or show the controls (desktop)
   M / Esc     Map / pause
 From Pause, choose Resume driving to continue or Main menu to end the
-current run and return to line selection.
+current run and choose a mode.
 
 Touch pedals build force in the same way. With both pedals released, the
 train loses 1 mph per second down to 15 mph. At or below 15 mph it holds
@@ -377,7 +378,7 @@ Netlify
 Import the GitHub repository into Netlify and select main as the production
 branch. Leave the base directory at the repository root. netlify.toml
 selects Node 22, runs npm run build, and publishes dist/site. The index is
-the route selector, not an extra landing page. It uses a static preview;
+the main menu, not an extra landing page. It uses a static preview;
 the detailed map layers load on zoom. Start opens Link-Driver.html with
 the selected line, direction, station, training and audio settings.
 Production builds use Netlify's URL for the canonical page, link previews,

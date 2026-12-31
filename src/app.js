@@ -10,13 +10,13 @@ const all = selector => document.querySelectorAll(selector);
 const text = (node, value) => {
   if (node.textContent !== String(value)) node.textContent = value;
 };
-const canvas = el('scene'), panel = el('panel'), sound = new Sound();
+const canvas = el('scene'), panel = el('panel'), setup = el('setup'), sound = new Sound();
 const trainingOrigin = el('training-origin'), hud = el('hud'), hudToggle = el('hud-toggle');
 const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const recenter = el('recenter'), scoreToast = el('score-toast');
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const held = { power: new Set(), brake: new Set() };
-let route = makeRoute(1), origin = 0, serviceOrigin = 0, drive, view, map;
+let route = makeRoute(1), drive, view, map;
 let page, backToPause, animation, lastFrame, toastUntil, scoreUntil;
 const playing = () => drive?.state === 'driving' && !panel.open;
 // Training also accepts a hardware keyboard in touch emulation.
@@ -24,9 +24,23 @@ const canHideHud = () => playing() && (drive.training || desktop.matches);
 
 function selectRoute(line, reverse = route.reverse) {
   route = makeRoute(line, reverse);
-  origin = serviceOrigin = 0;
   trainingOrigin.replaceChildren(...route.stops.slice(0, -1).map((stop, i) => new Option(stop.name, i)));
-  refreshLines();
+  for (const btn of all('[data-line]')) {
+    const n = Number(btn.dataset.line);
+    const data = lines[n];
+    btn.setAttribute('aria-pressed', line === n);
+    const startName = reverse ? data.short : 'Lynnwood';
+    const endName = reverse ? 'Lynnwood' : data.short;
+    btn.setAttribute('aria-label', `${n} Line: ${startName} to ${endName}`);
+    const label = btn.querySelector('strong');
+    label.firstChild.textContent = startName;
+    label.lastChild.textContent = endName;
+  }
+  for (const button of all('[data-terminal]')) {
+    const inbound = button.dataset.terminal === 'other';
+    text(button, inbound ? 'Northbound' : line === 1 ? 'Southbound' : 'Eastbound');
+    button.setAttribute('aria-pressed', reverse === inbound);
+  }
   if (view) view.menu(route);
   else {
     canvas.style.setProperty('--line-x', line===1 ? '0%' : '100%');
@@ -34,90 +48,78 @@ function selectRoute(line, reverse = route.reverse) {
   }
 }
 
-function refreshLines() {
-  const training = el('training').checked;
-  for (const btn of all('[data-line]')) {
-    const n = Number(btn.dataset.line), current = route.line === n;
-    const data = lines[n];
-    btn.setAttribute('aria-pressed', current);
-    const startName = route.reverse ? data.short : 'Lynnwood';
-    const endName = route.reverse ? 'Lynnwood' : data.short;
-    btn.setAttribute('aria-label', `${n} Line: ${startName} to ${endName}`);
-    const label = btn.querySelector('strong');
-    label.firstChild.textContent = startName;
-    label.lastChild.textContent = endName;
-  }
-  const terminals = lines[route.line].stops;
-  const outbound = route.line === 1 ? 'Southbound' : 'Eastbound';
-  text(el('terminal-label'), training ? 'Direction' : 'Start from');
-  for (const button of all('[data-terminal]')) {
-    const reverse = button.dataset.terminal === 'other';
-    const direction = reverse ? 'Northbound' : outbound;
-    text(button, training ? direction : terminals.at(reverse ? -1 : 0)[0]);
-    button.setAttribute('aria-pressed', (training || origin === 0) && route.reverse === reverse);
-  }
-  trainingOrigin.selectedIndex = origin;
-  el('map-origin').hidden = training || !origin;
-  text(el('map-origin'), origin ? route.stops[origin].name : '');
-}
-
-function reverseMap() {
-  selectRoute(route.line, !route.reverse);
-  listStops();
-  map.show(route, null, origin);
+function openSetup(mode) {
+  const practice = mode === 'practice';
+  setup.dataset.mode = mode;
+  setup.querySelector('.mode-icon use').setAttribute('href', practice ? '#practice' : '#train');
+  text(el('setup-title'), practice ? 'Practice Mode' : 'Main Game');
+  text(el('setup-description'), practice ? 'Training & Free Roam' : 'Standard Passenger Service');
+  text(el('start').querySelector('span'), practice ? 'Start Practice Run' : 'Start Main Game');
+  setup.querySelector('.station-choice').hidden = !practice;
+  setup.showModal();
+  setup.scrollTop = 0;
 }
 
 function selectStop(i) {
+  const list = el('stop-list');
   if (!drive) {
-    if (i === route.stops.length - 1) {
-      reverseMap();
-      i = 0;
-    } else {
-      origin = i;
-      refreshLines();
-      listStops();
-    }
+    const previous = list.children[map.index];
+    previous?.classList.remove('current');
+    previous?.setAttribute('aria-pressed', false);
+    list.children[i].classList.add('current');
+    list.children[i].setAttribute('aria-pressed', true);
   }
   map.focused = null;
   map.index = i;
-  map.focusStop(route.stops[i]);
-  el('stop-list').children[i].scrollIntoView({ block: 'nearest' });
-  return i;
+  map.focusStop(map.stops[i]);
+  list.children[i].scrollIntoView({ block: 'nearest' });
 }
 
-function listStops() {
+function showMap(filter = 'all') {
+  // Browsing the network must not change the line, direction or run origin.
+  const routes = drive ? [route] : filter === 'all' ? [makeRoute(1), makeRoute(2)] : [makeRoute(Number(filter))];
+  el('map-filters').hidden = !!drive;
+  for (const button of all('[data-filter]')) button.setAttribute('aria-pressed', button.dataset.filter === filter);
+  text(el('map-note'), !drive ? 'Select a station to zoom in.' :
+    drive.training ? 'Training · Intermediate stops are optional.' : `${drive.served} served · ${drive.missed} missed`);
+  map.show(routes, drive);
+  text(el('direction'), drive ? `To ${route.destination}` : `${map.stops.length} stations`);
+  el('map-panel').style.setProperty('--line', routes[0].bright);
+  if (routes.length > 1) el('map-panel').style.setProperty('--second-line', routes[1].bright);
   const list = el('stop-list');
   list.replaceChildren();
-  el('map-panel').style.setProperty('--line', route.bright);
-  const current = drive ? drive.next : origin;
-  text(el('direction'), `To ${route.destination}`);
-  text(el('map-note'), !drive ? 'Choose any starting station. Drag or zoom the map.' :
-    drive.training ? 'Training · Intermediate stops are optional.' : `${drive.served} served · ${drive.missed} missed`);
-  el('reverse').hidden = !!drive;
-  for (const [i, st] of route.stops.entries()) {
+  for (const [i, st] of map.stops.entries()) {
     const item = document.createElement('button');
-    const status = drive?.results[i] ?? (i < current ? 'before' : 'next');
-    item.className = i === current ? 'current' : status;
+    const status = drive?.results[i] ?? 'next';
+    item.className = i === map.index ? 'current' : status;
     if (st.underground) item.classList.add('underground');
     const pin = document.createElement('span'), name = document.createElement('span'), tag = document.createElement('small');
     pin.className = 'pin';
     name.textContent = st.name;
-    tag.textContent = i === current ? (drive ? 'Current' : 'Start') : status === 'served' ? '+10' :
-      status === 'missed' ? 'Missed' : i === route.stops.length - 1 ? 'End' : '';
+    if (drive) {
+      tag.textContent = i === map.index ? 'Current' : status === 'served' ? '+10' :
+        status === 'missed' ? 'Missed' : i === map.stops.length - 1 ? 'End' : '';
+    } else if (routes.length > 1) {
+      item.dataset.lines = st.services.join('');
+      item.setAttribute('aria-label', `${st.name}, ${st.services.map(n => `${n} Line`).join(' and ')}`);
+      for (const n of st.services) {
+        const badge = document.createElement('span');
+        badge.className = `badge ${n === 1 ? 'one' : 'two'}`;
+        badge.textContent = n;
+        tag.append(badge);
+      }
+    }
     item.append(pin, name, tag);
-    item.setAttribute('aria-pressed', i === current);
-    item.onclick = () => {
-      const selected = selectStop(i);
-      list.children[selected].focus({ preventScroll: true });
-    };
+    item.setAttribute('aria-pressed', i === map.index);
+    item.onclick = () => selectStop(i);
     list.append(item);
   }
-  const row = list.children[current];
-  list.scrollTop = row.offsetTop - list.offsetTop - list.clientHeight * .34;
+  const row = list.children[map.index];
+  list.scrollTop = row ? row.offsetTop - list.offsetTop - list.clientHeight * .34 : 0;
 }
 
 function showResults() {
-  const trip = `${route.line} Line · ${route.stops[origin].name} to ${route.destination}`;
+  const trip = `${route.line} Line · ${route.stops[drive.origin].name} to ${route.destination}`;
   if (drive.training) {
     text(el('end-note'), trip);
     return;
@@ -127,7 +129,7 @@ function showResults() {
   else if (!drive.won) note = `You missed the final stop at ${route.destination}.`;
   text(el('end-note'), note);
   text(el('final'), drive.score);
-  text(el('served'), `${drive.served}/${route.stops.length - origin}`);
+  text(el('served'), `${drive.served}/${route.stops.length - drive.origin}`);
   text(el('missed'), drive.missed);
   text(el('riders'), drive.boarded);
   text(el('crashes'), drive.crashes);
@@ -147,17 +149,14 @@ function showPage(name) {
   panel.dataset.page = name;
   panel.toggleAttribute('data-win', name === 'end' && drive.won);
   const title = {
-    help: 'How to play', pause: 'Paused', map: `${route.line} Line · ${route.stops.length} stations`,
+    help: 'How to play', pause: 'Paused', map: drive ? `${route.line} Line · ${route.stops.length} stations` : 'Route map',
     end: drive?.training ? 'Training complete' : drive?.won ? 'Game won' : drive?.state === 'lost' ? 'Game over' : 'End of the line'
   };
   text(el('panel-title'), title[name]);
   for (const section of all('.panel-body')) section.hidden = section.id !== `${name}-panel`;
   el('dismiss').hidden = name === 'end';
   if (!panel.open) panel.showModal();
-  if (name === 'map') {
-    listStops();
-    map.show(route, drive, drive ? drive.next : origin);
-  }
+  if (name === 'map') showMap();
   if (name === 'end') showResults();
   el(`${name}-panel`).scrollTop = 0;
 }
@@ -181,17 +180,14 @@ function home() {
   document.body.classList.add('selecting');
   el('home').hidden = false;
   hud.hidden = true;
+  refreshMode();
   view.menu(route);
 }
 
 function refreshMode() {
-  const training = el('training').checked;
-  if (training) serviceOrigin = origin;
-  origin = training ? 0 : serviceOrigin;
-  refreshLines();
+  const training = drive?.training ?? false;
   for (const item of all('[data-service]')) item.hidden = training;
   for (const item of all('[data-training]')) item.hidden = !training;
-  text(el('start').querySelector('span'), training ? 'Start training' : 'Start driving');
 }
 
 function showHud(visible) {
@@ -216,11 +212,12 @@ function hideEdgeControls() {
   if (hud.hidden) recenter.hidden = true;
 }
 
-function start() {
+function start(training, origin) {
+  setup.close();
   if (!view) {
     if (!el('loading').hidden) return;
     const options = new URLSearchParams({ line:route.line, reverse:+route.reverse, origin,
-      training:+el('training').checked, muted:+!sound.enabled });
+      training:+training, muted:+!sound.enabled });
     el('home').hidden = true;
     el('loading').hidden = false;
     location.assign(`Link-Driver.html#${options}`);
@@ -233,7 +230,8 @@ function start() {
   document.body.classList.remove('selecting');
   el('home').hidden = true;
   showHud(true);
-  drive = new Drive(route, origin, { training: el('training').checked });
+  drive = new Drive(route, origin, { training });
+  refreshMode();
   el('run-line').style.background = route.color;
   text(el('run-line'), route.line);
   toastUntil = scoreUntil = 0;
@@ -290,7 +288,7 @@ function draw() {
   const d = drive;
   if (!hud.hidden) recenter.hidden = !cabPanned();
   text(el('station'), d.stop.name);
-  text(el('stage'), `${d.platform ? 'At station' : 'Next stop'} · ${d.next + 1 - origin} / ${route.stops.length - origin}`);
+  text(el('stage'), `${d.platform ? 'At station' : 'Next stop'} · ${d.next + 1 - d.origin} / ${route.stops.length - d.origin}`);
   if (!d.training) {
     text(el('points'), d.score);
     text(el('onboard'), d.onboard);
@@ -404,12 +402,13 @@ const keys = {
 };
 const touches = new Map();
 function wireControls() {
-  el('training').onchange = refreshMode;
-  trainingOrigin.onchange = () => {
-    origin = trainingOrigin.selectedIndex;
-    refreshLines();
+  all('.mode-card').forEach(button => button.onclick = () => openSetup(button.dataset.mode));
+  el('close-setup').onclick = () => setup.close();
+  el('start').onclick = () => {
+    const training = setup.dataset.mode === 'practice';
+    start(training, training ? trainingOrigin.selectedIndex : 0);
   };
-  refreshMode();
+  el('again').onclick = () => start(drive.training, drive.origin);
   all('[data-line]').forEach(button => {
     button.onclick = () => {
       const line = Number(button.dataset.line);
@@ -419,7 +418,7 @@ function wireControls() {
   all('[data-terminal]').forEach(button => {
     button.onclick = () => {
       const reverse = button.dataset.terminal === 'other';
-      if (reverse !== route.reverse || (origin && !el('training').checked)) selectRoute(route.line, reverse);
+      if (reverse !== route.reverse) selectRoute(route.line, reverse);
     };
   });
   all('[data-audio]').forEach(b => b.onclick = () => {
@@ -443,9 +442,8 @@ function wireControls() {
   all('[data-help]').forEach(b => b.onclick = () => showPage('help'));
   all('[data-home]').forEach(b => b.onclick = home);
   el('resume').onclick = el('map-done').onclick = el('dismiss').onclick = el('understood').onclick = dismiss;
-  el('start').onclick = el('again').onclick = start;
   el('map-button').onclick = el('stations').onclick = () => showPage('map');
-  el('reverse').onclick = reverseMap;
+  all('[data-filter]').forEach(button => button.onclick = () => showMap(button.dataset.filter));
   el('pause-btn').onclick = () => showPage('pause');
   recenter.onclick = () => camera(0, false);
   hudToggle.onclick = () => {
@@ -487,7 +485,7 @@ function wireControls() {
   });
   window.addEventListener('keydown', e => {
     if (!el('loading').hidden || e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
-    if (e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {
+    if (e.code === 'KeyM' && !setup.open && !e.repeat && (!panel.open || page === 'map')) {
       if (panel.open) dismiss();
       else showPage('map');
       return;
@@ -495,8 +493,14 @@ function wireControls() {
     if (panel.open) return;
     if (!drive) {
       if (e.repeat) return;
-      if (e.code === 'Digit1' || e.code === 'Digit2') selectRoute(Number(e.code.at(-1)));
-      if (e.code === 'Enter' && !e.target.closest('button')) start();
+      if (e.code === 'Digit1' || e.code === 'Digit2') {
+        if (!setup.open) openSetup('main');
+        setup.querySelector(`[data-line="${e.code.at(-1)}"]`).click();
+      }
+      if (e.code === 'Enter' && !e.target.closest('button')) {
+        if (setup.open) el('start').click();
+        else openSetup('main');
+      }
       return;
     }
     if (!playing()) return;
@@ -566,10 +570,9 @@ export function initializeMenu(loadDetails) {
   selectRoute(1);
   wireControls();
   window.addEventListener('pageshow', event => {
-    // Back can restore form controls without restoring the page or firing change.
+    // Back may restore the selector from the browser's page cache.
     if (!event.persisted && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
-    el('training').checked = false;
-    refreshMode();
+    setup.close();
     el('loading').hidden = true;
     el('home').hidden = false;
   });
@@ -586,7 +589,6 @@ export function initialize(View, assets) {
   const line = Number(options.get('line')), first = Number(options.get('origin'));
   const launch = (line===1 || line===2) && Number.isInteger(first) && first>=0 && first<lines[line].stops.length-1;
   if (launch) {
-    el('training').checked = options.get('training')==='1';
     sound.enabled = options.get('muted')!=='1';
     audioUI();
     selectRoute(line,options.get('reverse')==='1');
@@ -618,10 +620,6 @@ export function initialize(View, assets) {
   });
   if (!launch) selectRoute(1);
   wireControls();
-  if (launch) {
-    origin = first;
-    if (!el('training').checked) serviceOrigin = first;
-    refreshLines();
-    start();
-  } else el('home').hidden = false;
+  if (launch) start(options.get('training')==='1', first);
+  else el('home').hidden = false;
 }

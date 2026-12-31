@@ -23,7 +23,8 @@ test('only production advertises the public home page, even when a preview reuse
   assert.ok(index.includes(`rel="canonical" href="${origin}/"`));
   assert.ok(index.includes('<main id="home">'));
   assert.ok(index.includes('data-line="1"') && index.includes('data-line="2"'));
-  assert.ok(index.includes('Start driving') && index.includes('Training mode'));
+  assert.ok(index.includes('Start Main Game') && index.includes('Start Practice Mode'));
+  assert.ok(index.includes('<dialog id="setup"') && index.includes('id="map-filters"'));
   const data = JSON.parse(index.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(data['@type'],'VideoGame');
   assert.equal(data.url,`${origin}/`);
