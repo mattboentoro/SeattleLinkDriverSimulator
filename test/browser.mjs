@@ -273,11 +273,31 @@ async function play(mobile) {
   assert.ok(await page.isVisible('#door-monitor') && await page.isHidden('#guide'));
   assert.equal(await noticeTop(), beforeBoarding, 'The door camera must not push toasts down');
   assert.equal(await timer.innerText(), '1:00');
-  if (mobile) assert.ok(await page.evaluate(() => {
-    const box = selector => document.querySelector(selector).getBoundingClientRect();
-    return box('#station-timer').right < box('.count').left && box('.count').right < box('#view-button').left &&
-      box('#view-button').bottom < box('#door-monitor').top;
-  }));
+  const hudLayout = () => page.evaluate(() => {
+    const controls = [...document.querySelectorAll('.subrow > *')];
+    const [timer, count, camera] = controls.map(el => el.getBoundingClientRect());
+    const station = document.getElementById('stations').getBoundingClientRect();
+    return {
+      gaps: [timer.top - station.bottom, count.left - timer.right, camera.left - count.right],
+      sizes: controls.map(el => [el.offsetHeight, parseFloat(getComputedStyle(el).fontSize)])
+    };
+  });
+  const layout = await hudLayout();
+  assert.deepEqual(layout.gaps, [7, 7, 7]);
+  if (mobile) {
+    assert.ok(await page.evaluate(() => document.querySelector('#view-button').getBoundingClientRect().bottom <
+      document.querySelector('#door-monitor').getBoundingClientRect().top));
+    for (const size of [{ width: 320, height: 568 }, { width: 828, height: 408 }]) {
+      await page.setViewportSize(size);
+      assert.deepEqual(await hudLayout(), layout);
+    }
+    await page.setViewportSize({ width: 768, height: 1024 });
+    const large = await hudLayout();
+    assert.deepEqual(large.gaps, layout.gaps);
+    for (const [i, [height, font]] of layout.sizes.entries())
+      assert.ok(height < large.sizes[i][0] && font < large.sizes[i][1], 'Controls should shrink with the station card');
+    await page.setViewportSize(viewport);
+  }
   await screenshot('transfer');
   await click('#view-button');
   await click('#view-button');

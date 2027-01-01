@@ -207,14 +207,15 @@ h1 span { color:var(--mint); }
 @media(min-width:1136px) and (min-height:706px) {
   #hud:has(+ #hud-toggle:not([hidden])) #notices { top:53px; }
 }
-.flight { margin:var(--top) var(--right) 0 var(--left); min-height:80px; padding-bottom:10px;
+.flight { margin:var(--top) var(--right) 0 var(--left);
   display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .route-inset { padding:12px 17px 12px 13px; min-width:268px; max-width:min(425px,49vw); gap:13px; text-align:left; }
 .route-inset svg { color:#b9cbd8; width:19px; margin-left:auto; }
 .run-dest { display:grid; gap:2px; }
 .run-dest strong { font-size:18px; letter-spacing:-.036em; font-weight:710; line-height:1.17; overflow-wrap:anywhere; }
 .run-dest .label { font-size:10px; font-weight:730; letter-spacing:.12em; }
-.subrow { position:relative; width:fit-content; margin:0 var(--right) 8px var(--left); gap:7px; }
+.subrow { --pill-gap:7px; position:relative; width:fit-content;
+  margin:var(--pill-gap) var(--right) 8px var(--left); gap:var(--pill-gap); }
 .subrow .count,#view-button,#station-timer,#recenter { display:flex; align-items:center; gap:8px; padding:0 13px; border-radius:30px; font-size:13px; font-weight:650; height:39px; }
 .subrow svg,#station-timer svg,#recenter svg { width:18px; }
 #run-line,#station-timer { background:var(--run-color); }
@@ -552,6 +553,13 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
     background:linear-gradient(transparent calc(var(--hero-height)*.66),var(--ink) var(--hero-height)); }
   .select-panel { margin-bottom:min(2.5dvh,20px); }
 }
+@media(max-width:735px) and (orientation:portrait), (max-height:705px) and (orientation:landscape) {
+  .run-dest strong { font-size:15px; }
+  .subrow .count,#view-button,#station-timer { height:34px; font-size:12px; }
+  .subrow .count,#station-timer { gap:5px; padding-inline:9px; }
+  #station-timer { min-width:74px; font-size:13px; }
+  .subrow svg,#station-timer svg { width:15px; height:15px; }
+}
 @media(max-width:735px) and (orientation:portrait) {
   :root { --gap:13px; }
   #home .tools { gap:7px; }
@@ -563,12 +571,10 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .stats [data-audio],.route-inset>svg { display:none; }
   .route-inset { max-width:none; min-width:0; padding:9px 12px; gap:10px; }
   .run-dest .label { font-size:9px; }
-  .run-dest strong { font-size:15px; }
   .route-inset .badge { height:33px; font-size:19px; }
   .score { padding:0 12px; gap:6px; }
   .score strong { font-size:17px; }
   .score svg { width:16px; }
-  .flight { min-height:81px; }
   #door-monitor { top:auto; width:36vw; }
   #door-monitor span { font-size:8px; }
   #notices { width:max-content; max-width:92%; }
@@ -600,9 +606,7 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   .pedal kbd { margin-top:0; font-size:10px; padding:2px 4px; }
   .controller { width:175px; gap:6px; }
   .route-inset { padding:9px; gap:9px; min-width:210px; }
-  .run-dest strong { font-size:15px; }
   .route-inset .badge { height:34px; font-size:19px; }
-  .flight { min-height:66px; }
   .action-area { gap:6px; }
   #notices { top:calc(var(--top) + 70px); }
 }
@@ -666,10 +670,6 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
 @media(max-width:480px) {
   #hud-toggle[aria-expanded="false"] { left:auto; right:var(--right); }
   #station-timer:not([hidden],[data-tone="line"]) + #score-toast { top:calc(var(--top) + 47px); }
-}
-@media(max-width:350px) and (orientation:portrait) {
-  .subrow { gap:5px; }
-  .subrow .count { gap:5px; padding-inline:9px; }
 }
 @media(max-width:565px) and (orientation:landscape) {
   #home { padding-top:calc(var(--top) + 55px); }
