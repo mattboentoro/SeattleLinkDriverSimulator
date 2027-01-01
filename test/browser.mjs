@@ -58,7 +58,7 @@ async function launchFromMenu() {
   assert.equal(await selectedLevel(), 'Hard');
   await page.click('#close-setup');
   await page.click('#home [data-help]');
-  assert.equal(await page.locator('#help-panel a').getAttribute('download'),'Link-Driver.html');
+  assert.equal(await page.locator('#help-panel a[download]').count(), 0);
   await page.click('#understood');
   await page.click('#home .tools [data-audio]');
   await page.click(practice);

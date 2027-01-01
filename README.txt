@@ -6,11 +6,9 @@ driving. In the setup dialog, choose a line and direction. Main Game
 starts at the terminal and lets you choose Easy, Medium (default) or Hard.
 Drive Again keeps your difficulty. Practice Mode lets you pick a starting
 station instead.
-The website downloads the game only when you start the run. For offline
-play, download Link-Driver.html from How to Play and open it in a browser
-with WebGL 2.
-The self-contained file includes its own 3D menu. Voice announcements
-use the browser's speech support without pop-up captions.
+The website loads Link-Driver.html only when you start a run. This
+self-contained file includes its own 3D menu and requires WebGL 2.
+Voice announcements use the browser's speech support without pop-up captions.
 
 Tap Route Map beside Select Line in either setup dialog, or press M.
 Browse all 39 stations or filter by the 1 Line or 2 Line. The badges

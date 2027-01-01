@@ -87,7 +87,6 @@ const index = template.replace('<!-- analytics -->', () => analytics)
   .replace('<!-- favicon -->', `<link rel="icon" type="image/png" sizes="192x192" href="${favicon}">`)
   .replace('<!-- scene -->','<div id="scene" class="preview" role="img" aria-label="Link train on the Seattle waterfront"></div>')
   .replace('id="download-data"', 'id="download-data" href="Link-Driver-map.json"')
-  .replace('<!-- download -->','<p class="fine"><a href="Link-Driver.html" download="Link-Driver.html">Download the game for offline play</a></p>')
   .replace('<!-- bundle -->', () => selector);
 const site = join(output, 'site');
 const sitemap = join(site, 'sitemap.xml');
