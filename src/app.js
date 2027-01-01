@@ -5,6 +5,7 @@ import { basemap, landmarks } from './geography.js';
 import { Sound } from './audio.js';
 
 const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
+const CAB_CENTER_TOLERANCE = Math.PI / 180;
 const TOAST_SECONDS = 2.15;
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -239,7 +240,7 @@ function showHud(visible) {
 }
 
 function cabPanned() {
-  return view.mode === 0 && Math.hypot(view.pan, view.tilt) >= 1e-6;
+  return view.mode === 0 && Math.hypot(view.pan, view.tilt) > CAB_CENTER_TOLERANCE;
 }
 
 function hideEdgeControls() {

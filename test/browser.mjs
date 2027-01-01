@@ -367,7 +367,8 @@ async function play(mobile) {
   assert.ok(await recenter.getByText('Recenter', { exact:true }).isVisible());
   const button = await recenter.boundingBox();
   assert.ok(Math.abs(button.x + button.width / 2 - viewport.width / 2) < 1 && button.y + button.height < (await approach.boundingBox()).y);
-  await look(-68,0);
+  // Dragging back by hand can leave a pixel of pan and tilt.
+  await look(-67,1);
   await recenter.waitFor({state:'hidden'});
   if (mobile) await page.setViewportSize({ width: 828, height: 408 });
   await look(65,22);
@@ -565,6 +566,9 @@ async function play(mobile) {
     await page.mouse.move(viewport.width / 2, viewport.height - 4);
     await recenter.click();
     await recenter.waitFor({state:'hidden'});
+    await look(1,-1);
+    await page.mouse.move(viewport.width / 2, viewport.height - 4);
+    assert.ok(await recenter.isHidden(), 'Bottom hover must not reveal Recenter for a centered cab');
     assert.ok(await page.isHidden('#hud'));
     await page.keyboard.press('d');
     await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close Doors');

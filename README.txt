@@ -373,9 +373,10 @@ its speed. Use the brake to slow further or stop. Braking takes priority
 if both pedals are held. Use short applications and release when warned:
 at speed, reaching 60% brake jolts riders and costs 5 points once per
 application in passenger service.
-Drag to look around; pinch to zoom in orbit. After dragging in the cab,
-tap Recenter near the bottom of the screen or press 1 to look forward.
-With the controls hidden, hover at bottom center to reveal Recenter.
+Drag to look around; pinch to zoom in orbit. In the cab, tap Recenter
+or press 1 to look forward. Recenter stays hidden within one degree of
+center. If the view is off-center and the controls are hidden, hover at
+bottom center to reveal it.
 
 Passenger service starts at 100. Complete each exchange and close the doors
 for +10. Watch for lower limits, leave time to coast, and stop before red
