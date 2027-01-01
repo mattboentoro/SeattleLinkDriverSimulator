@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Matrix4, Vector3 } from 'three';
-import { PI, Parts, ease, faces, groundPoint, group, lit, mix, panel, point, print, random, yaw } from './gfx.js';
+import { PI, Parts, ease, faces, groundPoint, group, lit, mix, panel, point, print, random, trackStrip, yaw } from './gfx.js';
 import { flyoverSpread, leadLength, leadWidth, stadiumDistrict } from './geography.js';
 import { MID, OTHER, RIZAL, STREET_Y, downtownFreeway, expressway, freewaySeam, opposingPoint,
   overFreeway, roadCenter, stadiumAvenues } from './roads.js';
@@ -268,10 +268,14 @@ function royalBrougham(b, pos, route, branch) {
         b.beam(pos(z, start, .04), pos(z, start + .24, .84), .151, .049, 0xedb844);
       }
     }
+    // The track climbs out of the Chinatown cut below street level.
+    // Follow its grade and seat the concrete below the rail bed.
+    const barrier = MID + side * 6.31;
     for (let a = 5028; a < 5176; a += 4) {
       if (a<branch.rise && (route.reverse || a+4>branch.toe)) continue;
-      b.beam(pos(a, side * 6.31, .29), pos(a + 4, side * 6.31, .29), .34, 1, concrete);
-      b.beam(pos(a, side * 6.31, .84), pos(a + 4, side * 6.31, .84), .36, .11, pale);
+      const start = Math.min(at(a), at(a + 4));
+      trackStrip(b, start, start + 4, barrier, .2, .34, 1.18, concrete);
+      trackStrip(b, start, start + 4, barrier, .84, .36, .11, pale);
     }
   }
 }

@@ -197,6 +197,31 @@ test('both Stadium tracks connect to the East Link flyover outside the Chinatown
   }
 });
 
+test('the 1 Line barriers meet the sloping ground at the Chinatown switch', t => {
+  signCanvas(t);
+  const ray = new Raycaster(), down = new Vector3(0,-1,0), up = new Vector3(0,1,0);
+  for (const reverse of [false,true]) {
+    const route = makeRoute(1,reverse), root = new Group(), barriers = new Group();
+    const { stopAt } = route.junction;
+    setTrack(route);
+    root.add(barriers);
+    junction(barriers,route,buildStadiumDistrict(root,route));
+    const ground = roadSurface(root,route,stopAt-5,stopAt+5,[]);
+    root.updateMatrixWorld(true);
+    for (const side of [-1,1]) for (const s of [stopAt-3,stopAt+2]) {
+      const probe = new Vector3(...route.geo.track.point(s,MID+side*6.31,1.5));
+      ray.set(probe,down);
+      const floor = ray.intersectObject(ground)[0].point.y;
+      const top = ray.intersectObject(barriers)[0]?.point.y;
+      ray.set(probe.setY(floor-.5),up);
+      const base = ray.intersectObject(barriers)[0]?.point.y;
+      assert.ok(base <= floor && top > floor+1 && top < floor+1.3,
+        `Barrier at ${s}, side ${side}: base ${base}, ground ${floor}, top ${top}`);
+    }
+    dispose(root);
+  }
+});
+
 test('both lines share a straight Chinatown approach with the same two diverging tracks', () => {
   for (const reverse of [false,true]) {
     const one = makeRoute(1,reverse), two = makeRoute(2,reverse);
