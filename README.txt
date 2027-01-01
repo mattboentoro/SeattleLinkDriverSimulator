@@ -115,7 +115,11 @@ Approaching Westlake from Capitol Hill, look up between the stairs for the
 terracotta clock. It advances with the simulation and stops when paused.
 On each platform wall, a brown Westlake plaque with a crown marks the
 center. Westlake's other signs use the same blue style as the rest of the line.
-Symphony has a coffered ceiling and Pioneer Square a ribbed vault.
+Symphony has a coffered ceiling. At Pioneer Square, a dark, blank clock
+hangs from each balcony under the ribbed vault. Look for the copper-tile
+station names. A blue question mark points to the maps and exit guide
+near the center of each platform.
+Live arrivals appear below the overhead direction signs.
 At International District/Chinatown, look up for the plaza roof, daylight
 openings and green-framed stair pavilions. One teal sign with gold lettering
 and a blue dragon medallion hangs at the center of each platform. Across from the

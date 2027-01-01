@@ -1841,6 +1841,63 @@ test('Chinatown has one inward-facing name at the center of each platform in bot
   }
 });
 
+test('Pioneer Square names, passenger guides and live arrivals are visible on both approaches', t => {
+  signCanvas(t);
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse), stop = route.stops.find(st => st.code === 52);
+    const root = new Group(), frame = stationFrame(root, route, stop);
+    const { name, arrivals } = platformSigns(root, route, stop);
+    platformEquipment(frame, stop, route.height(stop.s) - STREET_Y);
+    undergroundStation(root, route, stop, name);
+    root.updateMatrixWorld(true);
+    const dir = reverse ? -1 : 1;
+    const local = face => frame.worldToLocal(face.getWorldPosition(new Vector3()));
+    const onPlatform = label => root.getObjectsByProperty('name', label).filter(face => local(face).x * dir < 0);
+    const names = onPlatform('Station wall name'), guides = onPlatform('Pioneer Square information');
+    assert.ok(names.every(face => Math.abs(local(face).z) < 24), 'No duplicate plaques beside the stairs');
+    assert.equal(guides.length, 1);
+    const [info] = guides;
+    assert.ok(Math.abs(local(info).z) < 8, 'Keep the printed guide in the center only');
+    const plaque = names.find(face => local(face).z * dir > 12);
+    const screen = onPlatform('Arrival monitor').find(face => local(face).z * dir > 12 && face.rotation.y === 0);
+    assertCabView(root, route, stop, plaque, -5);
+    assertCabView(root, route, stop, info, -24);
+    assertCabView(root, route, stop, screen, -12);
+    assert.ok(plaque.material.map.image.labels.join('').endsWith(stop.name));
+    const guide = info.material.map.image.labels.join(' ');
+    for (const text of ['Cherry St', 'James St', 'Yesler Way', 'Federal Way Downtown', 'Downtown Redmond'])
+      assert.ok(guide.includes(text), `Missing ${text} on the station guide`);
+    arrivals(new Drive(route, route.stops.indexOf(stop)));
+    assert.deepEqual(screen.material.map.image.labels.slice(-2), ['Now', '2 min']);
+    dispose(root);
+  }
+});
+
+test('each Pioneer Square balcony has a dark recessed clock facing the stopped cab', t => {
+  signCanvas(t);
+  for (const reverse of [false, true]) {
+    const route = makeRoute(1, reverse), stop = route.stops.find(st => st.code === 52);
+    const root = new Group();
+    undergroundStation(root, route, stop, nameBoard(stop));
+    root.updateMatrixWorld(true);
+    const clocks = root.getObjectsByProperty('name', 'Pioneer Square clock');
+    assert.equal(clocks.length, 2);
+    const clock = clocks.find(o => reverse ? o.position.z < 0 : o.position.z > 0);
+    const eye = new Vector3(...route.geo.track.point(stop.s - 1.759, 0, route.height(stop.s) + 2.071));
+    const sight = (x, y) => {
+      const aim = clock.localToWorld(new Vector3(x, y, 0)).sub(eye);
+      return new Raycaster(eye, aim.clone().normalize(), 0, aim.length() + .1).intersectObject(root)[0];
+    };
+    const face = sight(0, 0), rim = sight(1, 0), color = new Color();
+    assert.ok(face?.object.parent === clock && rim?.object.parent === clock);
+    face.object.getColorAt(face.instanceId, color);
+    assert.ok(Math.max(color.r, color.g, color.b) < .1);
+    assert.ok(clock.worldToLocal(face.point).z < clock.worldToLocal(rim.point).z);
+    for (const x of [-3, 3]) assert.ok(sight(x, 1.04)?.object.parent === clock.parent, 'Missing balcony rail');
+    dispose(root);
+  }
+});
+
 test('the wide windshield and both window sills frame the same centered cab view', async t => {
   signCanvas(t);
   const { cabDetail } = await import('../src/cab-detail.js');

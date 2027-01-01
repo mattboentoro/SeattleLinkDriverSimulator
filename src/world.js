@@ -684,6 +684,8 @@ function station(root, st, route, index, ground, showStopNumbers) {
   const bellevue = bellevueStop(route, st);
   let district;
   roof.name = airport ? 'station-cover' : 'cutaway';
+  // Pioneer Square's suspended displays stay with the vault in Chase.
+  roof.userData.showInChase = st.code === 52;
   if (st.ramp) district = technologyBridge(root, route, st.ramp);
   const {name, arrivals} = stationSigns(root, roof, b, up, st, route, platforms);
   const frame = stationFrame(root,route,st);
@@ -1015,7 +1017,7 @@ export class World {
       item.clock?.(d.time);
       item.arrivals?.(d);
       if (item.markers) item.markers.visible = item === target;
-      if (item.roof) item.roof.visible = mode === 0 || mode === 2;
+      if (item.roof) item.roof.visible = mode === 0 || mode === 2 || (mode === 1 && item.roof.userData.showInChase);
       for (const { part } of item.covers) part.visible = !portal;
       if (item.ceiling) item.ceiling.visible = !exposeTunnel;
       if (item.left) item.left.visible = !exposeTunnel || cameraSide >= 0;

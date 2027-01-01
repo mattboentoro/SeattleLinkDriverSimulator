@@ -1,9 +1,9 @@
-import { CylinderGeometry } from 'three';
+import { CylinderGeometry, TorusGeometry } from 'three';
 import { PI, Parts, faces, group, keep, lit, panel, stairs, unlit } from './gfx.js';
 import { bridgeCover, stationCover, stationFrame } from './district-roads.js';
 import { glazing, masonry, paintedSteel, stationGlass, stationTile } from './surfaces.js';
 import { bench, columnHardware, downspout, stripLight } from './station-details.js';
-import { chinatownPlaque, westlakePlaque } from './signs.js';
+import { PIONEER_SIGN_RAIL, chinatownPlaque, pioneerInformation, westlakePlaque } from './signs.js';
 import { STREET_Y } from './roads.js';
 import { CHINATOWN_LID, terrainAt } from './routes.js';
 import { shrub } from './vegetation.js';
@@ -13,6 +13,7 @@ const ivory = 0xeee8d9, steel = 0x374651, silver = 0xbfc8cb, lamp = 0xfff7dd;
 const jade = 0x20645f, bronze = 0x674333;
 const floor = .523, walk = 6.8;
 const sidePlatforms = [-6.935,6.935];
+const disc = keep(new CylinderGeometry(1,1,1,64));
 
 // Rail-relative clear height, wall finish and trim. The original bus tunnel
 // stations have side platforms; the newer mined stations have an island.
@@ -23,7 +24,7 @@ const halls = {
   'Capitol Hill': [12.4,0x80796f,0xc34679],
   Westlake: [9.2,0xe6d7bd,bronze],
   Symphony: [9.4,0x433d3b,0x897b67],
-  'Pioneer Square': [11.7,0xd3bbaa,0x994f42],
+  'Pioneer Square': [11.7,0xe8decd,0xb47e67],
   'International District/Chinatown': [7.4,0xbcb6a7,jade],
   'Beacon Hill': [7.8,0x202f4c,0xc88c4c]
 };
@@ -42,7 +43,6 @@ function lantern(b,x,y,z) {
 function wallBays(b,k,stop,height,accent,name) {
   const lights = b.layer(unlit), tiles = b.layer(stationTile);
   const slab = (x,y,z,w,h,d,tint) => b.box(k*x,y,z,w,h,d,tint);
-  slab(9.27,.44,0,.24,1.02,84,steel);
   if (stop.code===53) return chinatownWall(b,k);
   for (let i=-5; i<5; i++) {
     const z = 8*i+4;
@@ -112,13 +112,6 @@ function wallBays(b,k,stop,height,accent,name) {
         slab(8.87,6.52,z,.085,4.37,2.32,0x962a30);
         for (let j=-3; j<=3; j++) slab(8.8,6.52,z+j*.25,.06,1.81+.92*Math.sin(j),.105,ivory);
       }
-    } else if (stop.code === 52) {
-      tiles.box(k*9.15,2.28,z,.23,3.7,7.91,0xead7bc);
-      for (const h of [1.16,3.51]) slab(8.98,h,z,.21,.21,8,accent);
-      slab(9,2.24,z-4,.59,4.47,.82,ivory);
-      slab(8.95,4.02,z-4,.76,.41,1.19,ivory);
-      slab(8.4,4.32,z,1.82,.31,8,ivory);
-      lights.box(k*7.64,4.14,z,.19,.07,7.82,lamp);
     }
     // Roosevelt's relief dips across the two northern sign bays.
     const behindArt = stop.code===46 && z<0;
@@ -128,6 +121,44 @@ function wallBays(b,k,stop,height,accent,name) {
       if (stop.side>0) for (const u of [-1.46,1.46]) slab(8.79,1.24,v+u,.12,1.44,.12,steel);
       panel(b.parent,name,k*8.69,2.28,v,3.3,.64,-k*PI/2).name = 'Station wall name';
     }
+  }
+}
+
+function pioneerWall(b,k,name,info) {
+  const light = b.layer(unlit), metal = b.layer(paintedSteel), tiles = b.layer(stationTile);
+  for (let z=-40; z<=40; z+=8) b.box(k*9.05,2.25,z,.65,3.66,1.12,0xfffaef);
+  for (let z=-36; z<=36; z+=8) {
+    for (let i=0; i<7; i++)
+      tiles.box(k*9.15,.71+i*.36,z,.42,.36,6.92,i%2 ? 0xbb8766 : 0xf3e8dc);
+    b.box(k*8.98,3.59,z,.46,.88,8,0xfff8eb);
+    metal.box(k*8.89,3.105,z,.44,.16,6.9,0x1c3853);
+    light.box(k*8.79,3.01,z,.21,.042,6.67,lamp);
+    metal.box(k*8.91,4.07,z,.46,.105,8,silver);
+    const center = z===-k*4;
+    if (!center && Math.abs(z)!==20) continue;
+    metal.box(k*8.72,3.59,z+k*.31,.086,.49,3.82,bronze);
+    metal.add(disc,k*8.72,3.59,z-k*1.925,.268,.086,.268,bronze,0,0,PI/2);
+    panel(b.parent,name,k*8.67,3.59,z,4.4,.55,-k*PI/2).name = 'Station wall name';
+    if (!center) continue;
+    metal.box(k*8.89,2.04,z,.15,1.7,4.9,bronze);
+    panel(b.parent,info.notices,k*8.81,2.04,z,4.8,1.6,-k*PI/2).name = 'Pioneer Square information';
+    const flag = z+Math.sign(z)*2.93;
+    metal.box(k*8.65,3.59,flag,.32,.16,.042,steel);
+    light.add(disc,k*8.4,3.59,flag,.232,.068,.232,0x045779,PI/2);
+    for (const side of [-1,1])
+      panel(b.parent,info.marker,k*8.4,3.59,flag+side*.039,.63,.63,side>0 ? 0 : PI);
+  }
+  // These grilles stay with the far wall when Orbit removes the vault.
+  b.box(k*9.2,4.81,0,.36,1.52,70,0x262629);
+  for (let z=-35; z<=35; z+=2) b.box(k*8.91,4.81,z,.29,1.51,.21,ivory);
+  for (let z=-34; z<=34; z+=2) {
+    if (z%4) {
+      metal.add(disc,k*8.99,4.81,z,.7,.108,.7,0xc3a465,0,0,PI/2);
+      metal.add(disc,k*8.93,4.81,z,.65,.044,.65,0x242328,0,0,PI/2);
+      metal.box(k*8.88,4.81,z,.09,1.3,.052,0xb2955a);
+    }
+    for (let j=-2; j<=2; j++)
+      metal.box(k*8.88,4.81+j*.24,z,.09,.05,z%4 ? 1.3-.105*j*j : 1.74,z%4 ? 0xb2955a : ivory);
   }
 }
 
@@ -319,35 +350,73 @@ function chinatownPlaza(frame,b,height,pavilionName) {
   }
 }
 
-function vault(b,x,radius,spring,rise,length,bays) {
+function vault(b,x,radius,spring,rise,length,bays,slatted=false) {
   const at = i => [x+radius*Math.sin(i*PI/16),spring+rise*Math.cos(i*PI/16)];
   for (let i=-8; i<8; i++) {
     const [u,y] = at(i), [v,h] = at(i+1), angle = Math.atan2(h-y,v-u);
     const width = Math.hypot(v-u,h-y)+.056;
     b.box((u+v)/2,(y+h)/2,0,width,.22,length,0x343d4a,0,0,angle);
     b.box(u,y-.13,0,.1,.18,length,0x97948e);
-    for (let j=0; j<=bays; j++)
-      b.box((u+v)/2,(y+h)/2-.25,length*(j/bays-.5),width,.32,.27,ivory,0,0,angle);
+    const dx = slatted ? Math.sin(angle) : 0, dy = slatted ? -Math.cos(angle) : -1;
+    if (slatted) for (let j=1; j<6; j++)
+      b.box(u+(v-u)*j/6+dx*.17,y+(h-y)*j/6+dy*.17,0,.052,.17,length,0xbcb5a9,0,0,angle);
+    for (let j=0; j<=bays; j++) {
+      const end = slatted && (j===0 || j===bays);
+      b.box((u+v)/2+dx*.25,(y+h)/2+dy*.25,length*(j/bays-.5),width,end ? .64 : .32,end ? .64 : .27,ivory,0,0,angle);
+    }
+  }
+}
+
+function pioneerSoffit(b,end,y) {
+  const lights = b.layer(unlit);
+  for (const v of [36.25,38.5,40.75]) {
+    const z = end*v;
+    b.box(0,y-.024,z,11.52,.06,1.97,0xafa99c);
+    b.cyl(0,y-.073,z,.71,.048,steel);
+    lights.cyl(0,y-.104,z,.54,.033,lamp);
+    for (const k of [-1,1]) {
+      b.box(k*3.37,y-.086,z,4.32,.077,1.74,0x847d72);
+      for (const d of [-.44,.44]) lights.box(k*3.37,y-.137,z+d,4.12,.037,.18,0xfff4d9);
+    }
+  }
+}
+
+function pioneerVault(b) {
+  const lights = b.layer(unlit);
+  vault(b,0,9.36,4.08,7.31,70,35,true);
+  // Grilles along the crown alternate with the lighter panels on either side.
+  b.box(0,11.07,0,1.65,.29,70,ivory);
+  for (let z=-34; z<=34; z+=2) {
+    b.cyl(0,10.89,z,.69,.083,0x25282a);
+    for (let i=-3; i<=3; i++) {
+      const width = 2*Math.sqrt(.69**2-(i*.18)**2);
+      b.box(i*.18,10.83,z,.038,.056,width,0xaba693);
+    }
+    if (z%4) for (const k of [-1,1]) b.cyl(k*1.63,11.03,z,.59,.16,ivory,0,0,-k*.14);
+  }
+  for (const end of [-1,1]) {
+    b.box(0,11.31,end*38.5,19,.76,7,ivory);
+    pioneerSoffit(b,end,10.93);
+  }
+  // The globes hang above the upper row of direction signs, not across it.
+  const rail = PIONEER_SIGN_RAIL;
+  for (const x of sidePlatforms) {
+    b.box(x,rail,0,.09,.12,48,steel);
+    for (const u of [-1.04,1.04]) b.box(x+u,rail,0,.12,.15,48,steel);
+    for (let z=-20; z<=20; z+=8) b.box(Math.sign(x)*7.49,rail+.06,z,3.33,.14,.12,steel);
+    for (let z=-22; z<=22; z+=4) {
+      b.cyl(x,rail-.18,z,.045,.31,steel);
+      b.cyl(x,rail-.36,z,.134,.12,bronze);
+      lights.ball(x,rail-.55,z,.23,.22,.23,0xfff8e6);
+      b.cyl(x,rail-.62,z,.238,.031,ivory);
+    }
   }
 }
 
 function ceiling(b,stop,height) {
   const lights = b.layer(unlit);
   if (stop.code === 52) {
-    vault(b,0,9.4,4.28,7.11,63,24);
-    for (const k of [-1,1]) {
-      b.box(k*1.02,10.96,0,.17,.27,63,ivory);
-      stripLight(b,k*6.94,8.23,0,62.6);
-    }
-    for (let i=-5; i<5; i++) {
-      const z = (i+.5)*5.25;
-      b.box(0,10.97,z,1.78,.15,1.9,steel);
-      for (let j=-4; j<=4; j++) b.box(j*.19,10.86,z,.042,.16,1.88,silver);
-    }
-    for (let j=-5; j<=5; j++) {
-      b.cyl(0,10.93,j*5.25,.61,.27,steel);
-      lights.cyl(0,10.78,j*5.25,.46,.041,lamp);
-    }
+    pioneerVault(b);
   } else if (stop.code === 56) {
     for (const k of [-1,1]) {
       vault(b,k*3.52,3.56,3.31,4.12,84,14);
@@ -400,7 +469,29 @@ function ceiling(b,stop,height) {
   b.box(0,height+.26,0,19.86,.56,84.5,stop.code===51 ? 0xaaa28e : stop.code===50 ? 0x96715a : 0x252f38);
 }
 
-const disc = keep(new CylinderGeometry(1,1,1,64));
+const clockRim = keep(new TorusGeometry(1,.065,8,64));
+
+function pioneerBalcony(b,end) {
+  const front = end*35;
+  b.box(0,walk-.19,front,12.07,.87,.44,ivory);
+  b.box(0,walk-.55,end*34.76,12.05,.04,.05,0xa69989);
+  for (let j=-3; j<=3; j++) b.box(j*1.53,walk-.18,end*34.775,.016,.82,.015,0x958c81);
+  b.box(0,walk+.3,front,12.07,.12,.23,bronze);
+  b.box(0,walk+1.04,front,12.07,.11,.18,0xab8752);
+  for (let j=-30; j<=30; j++) b.box(j*.2,walk+.68,front,.048,.73,.083,0x443a31);
+  pioneerSoffit(b,end,walk-.58);
+
+  const clock = group(b.parent);
+  clock.name = 'Pioneer Square clock';
+  clock.position.set(0,walk,front);
+  clock.rotation.y = end>0 ? PI : 0;
+  const casing = new Parts(clock,lit);
+  casing.add(disc,0,0,.14,1.12,.33,1.12,0x44362f,PI/2);
+  casing.add(disc,0,0,.304,1.02,.032,1.02,0x212329,PI/2);
+  casing.add(clockRim,0,0,.34,1.06,1.06,1,0x705444);
+  casing.add(clockRim,0,0,.337,.977,.977,.45,0x352e2a);
+  casing.finish();
+}
 
 // Westlake's terracotta dial sits in the stepped trim above the portal
 // at mezzanine level. Keep it at the same end on the return trip.
@@ -453,7 +544,7 @@ function westlakeClock(parent) {
 function access(frame,stop,end,accent) {
   const b = new Parts(stationCover(frame),paintedSteel,true);
   const h = stop.code===53 ? 7.4 : walk;
-  const tint = stop.code===50 || stop.code===53 ? jade : steel;
+  const tint = stop.code===50 || stop.code===53 ? jade : stop.code===52 ? bronze : steel;
   b.box(0,h-.29,end*38.6,19.18,.58,7.19,0xbfbcb3);
   const openings = stop.side>0 ? [-7.01,7.01] : [0];
   for (const x of openings) {
@@ -462,7 +553,7 @@ function access(frame,stop,end,accent) {
     b.beam([x,h-.27,35*end],[x,floor-.27,toe*end],1.92,.36,steel);
     for (const k of [-1,1]) {
       const u = x+k*.94;
-      b.beam([u,h+.43,35*end],[u,floor+.43,toe*end],.19,.78,silver);
+      b.beam([u,h+.43,35*end],[u,floor+.43,toe*end],.19,.78,stop.code===52 ? ivory : silver);
       b.beam([u,h+.96,35*end],[u,floor+.96,toe*end],.17,.12,tint);
     }
     const door = 37.22*end;
@@ -476,17 +567,9 @@ function access(frame,stop,end,accent) {
     for (let j=0; j<=n; j++) b.box(a+(c-a)*j/n,h+.55,end*35.05,.055,1.11,.065,tint);
   };
   const westlake = stop.code===50 && end>0;
-  if (stop.side>0 && !westlake) rail(-6.03,6.03);
+  if (stop.code===52) pioneerBalcony(b,end);
+  else if (stop.side>0 && !westlake) rail(-6.03,6.03);
   for (const k of [-1,1]) rail(...(stop.side>0 ? [8.01*k,9.31*k] : [k,9.31*k]).sort((a,b)=>a-b));
-  if (stop.code===52) {
-    b.cyl(0,h+.85,end*34.84,1.12,.27,bronze,PI/2);
-    b.layer(unlit).cyl(0,h+.85,end*34.68,.96,.058,ivory,PI/2);
-    for (let j=0; j<12; j++) {
-      const a = j*PI/6;
-      b.box(.81*Math.sin(a),h+.85+.81*Math.cos(a),end*34.63,.065,.15,.044,bronze,0,0,-a);
-    }
-    for (const [x,y] of [[.59,1.27],[-.47,1.14]]) b.beam([0,h+.85,end*34.59],[x,h+y,end*34.59],.074,.07,steel);
-  }
   b.finish();
   if (westlake) return westlakeClock(b.parent);
 }
@@ -521,6 +604,7 @@ export function undergroundStation(parent,route,stop,name) {
   roof.name = 'ceiling';
   const top = new Parts(roof,lit), b = new Parts(frame,masonry);
   const plaque = stop.name==='Westlake' ? westlakePlaque() : null;
+  const info = stop.code===52 ? pioneerInformation(stop) : null;
   if (stop.code===53) chinatownPlaza(frame,b,height,name);
   else ceiling(top,stop,height);
   let clock;
@@ -531,7 +615,9 @@ export function undergroundStation(parent,route,stop,name) {
     const wall = new Parts(side,masonry);
     wall.box(k*9.63,height/2,0,.58,height+1.07,84.44,finish);
     if (stop.code!==56) {
-      wallBays(wall,k,stop,height,accent,name);
+      wall.box(k*9.27,.44,0,.24,1.02,84,steel);
+      if (info) pioneerWall(wall,k,name,info);
+      else wallBays(wall,k,stop,height,accent,name);
       if (plaque) {
         // Only the central pilaster carries the original brown tablet.
         wall.box(k*8.93,2.65,0,.39,1.25,3.27,0x39262b);
@@ -563,7 +649,15 @@ export function undergroundStation(parent,route,stop,name) {
   for (const x of stop.side>0 ? sidePlatforms : [0]) {
     const dir = Math.sign(x);
     if (stop.code!==56) for (const z of [-18,-6,6,18]) bench(b,x+dir*1.16,floor,z);
-    if (stop.code===50 || stop.code===52) for (let i=-13; i<=13; i++) {
+    if (stop.code===52) {
+      b.box(x,.535,0,3.11,.016,80,accent);
+      for (let i=-12; i<=12; i++) {
+        b.box(x,.546,i*3.2,2.84,.012,2.84,ivory);
+        b.box(x,.553,i*3.2,2,.01,2,0x918e87,0,PI/4);
+      }
+      continue;
+    }
+    if (stop.code===50) for (let i=-13; i<=13; i++) {
       b.box(x,.532,i*2.92,1.91,.014,1.91,accent,0,PI/4);
       b.box(x,.541,i*2.92,1.55,.011,1.55,ivory,0,PI/4);
     }
@@ -581,7 +675,7 @@ export function undergroundStation(parent,route,stop,name) {
         top.box(u,4.53,z,.34,.29,.39,steel);
         top.cyl(u,4.375,z,.145,.05,0x18242a);
       }
-      const hang = stop.code===56 ? 6 : stop.code===52 ? 7.42 : height;
+      const hang = stop.code===56 ? 6 : height;
       for (const z of [-22,-11,0,11,22]) top.cyl(u,(hang+4.54)/2,z,.036,hang-4.54,silver);
     }
   }

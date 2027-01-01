@@ -169,7 +169,143 @@ export function chinatownPlaque(name) {
   }, 1920, 264);
 }
 
+// Pioneer Square's original raised letters sit on individual copper tiles.
+function pioneerPlaque(stop) {
+  const map = texture(1920, 240, c => {
+    for (const [radius, color] of [[117, '#44392e'], [111, '#bebcb1'], [104, ink]]) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(120, 120, radius, 0, TAU);
+      c.fill();
+    }
+    c.textBaseline = 'middle';
+    const h = 61;
+    codePill(c, stop.services, stop.code, 120 - codeWidth(stop.services, h) / 2, 120, h);
+
+    const copper = c.createLinearGradient(0, 25, 0, 215);
+    copper.addColorStop(0, '#a56b47');
+    copper.addColorStop(.34, '#edbc8c');
+    copper.addColorStop(1, '#b9825e');
+    c.fillStyle = '#392d28';
+    c.fillRect(272, 20, 1648, 200);
+    const grain = random(stop.code);
+    c.textAlign = 'center';
+    c.font = 'bold 154px Georgia, "Times New Roman", serif';
+    for (const [i, letter] of [...stop.name].entries()) {
+      const x = 284 + i * 116;
+      c.fillStyle = copper;
+      c.fillRect(x, 29, 113, 180);
+      c.fillStyle = '#ffdeb3';
+      c.fillRect(x, 29, 113, 4);
+      for (let j = 0; j < 380; j++) {
+        c.fillStyle = j % 2 ? '#fff2ce59' : '#693a2144';
+        c.fillRect(x + grain() * 111, 32 + grain() * 174, 2, 2);
+      }
+      c.shadowColor = '#311706c9';
+      c.shadowBlur = 5;
+      c.shadowOffsetX = 4;
+      c.shadowOffsetY = 6;
+      c.fillStyle = '#211d1b';
+      c.fillText(letter, x + 55, 122, 102);
+      c.shadowColor = 'transparent';
+    }
+  });
+  return new T.MeshBasicMaterial({ map, alphaTest: .5 });
+}
+
+export function pioneerInformation(stop) {
+  const marker = print('?', white, 'transparent', 128, 128);
+  marker.alphaTest = .5;
+  // Six framed sheets share a single face. Keep the printed lines in geographic
+  // order on both walls, with the current station picked out on each one.
+  const notices = board((c, w, h) => {
+    const green = '#007346', blue = '#087398', red = '#b03c28';
+    const sheets = [['Exits', green], ['1 Line', colors[1]], ['2 Line', colors[2]],
+      ['Station map', blue], ['Passenger Information', ink], ['Safety', red]];
+    const width = w / sheets.length;
+    for (const [i, [title, color]] of sheets.entries()) {
+      const x = i * width;
+      c.fillStyle = '#b58658';
+      c.fillRect(x + 3, 0, width - 6, h);
+      c.fillStyle = white;
+      c.fillRect(x + 11, 9, width - 22, h - 18);
+      c.fillStyle = color;
+      c.fillRect(x + 11, 9, width - 22, 64);
+      c.fillStyle = white;
+      c.font = platformFont(36, 700);
+      c.fillText(title, x + width / 2, 41, width - 44);
+    }
+
+    const exits = [['A', 'Cherry St'], ['B', 'James St'], ['C', 'Yesler Way']];
+    for (const [column, rows, color] of [
+      [0, exits, green],
+      [4, [['Tickets', 'On the mezzanine'], ['ORCA', 'Tap before boarding'], ['Arrivals', 'See overhead screens']], blue],
+      [5, [['Platform', 'Wait behind the yellow strip'], ['Doors', 'Let riders exit first'], ['SOS', 'Use the red help point']], red]
+    ]) {
+      const x = (column + .5) * width;
+      for (const [i, [title, text]] of rows.entries()) {
+        const y = 134 + i * 178;
+        c.fillStyle = color;
+        c.fillRect(x - 86, y - 32, 172, 64);
+        c.fillStyle = white;
+        c.font = platformFont(39, 700);
+        c.fillText(title, x, y, 158);
+        c.fillStyle = ink;
+        c.font = platformFont(29);
+        c.fillText(column === 0 ? `3rd Ave & ${text}` : text, x, y + 74, width - 42);
+      }
+    }
+
+    c.save();
+    c.translate(3 * width, 0);
+    c.fillStyle = '#e5e2db';
+    c.fillRect(20, 88, 280, 518);
+    c.fillStyle = '#b6da9b';
+    c.fillRect(180, 456, 120, 53);
+    c.fillStyle = white;
+    c.fillRect(140, 88, 40, 518);
+    c.font = platformFont(25, 700);
+    for (const [i, [letter, street]] of exits.entries()) {
+      const y = 121 + i * 204;
+      c.fillStyle = white;
+      c.fillRect(20, y - 20, 280, 40);
+      c.fillStyle = ink;
+      c.fillText(street, 83, y, 118);
+      // Exit A serves both ends of the block east of 3rd Avenue.
+      const x = i === 0 ? 208 : 112;
+      for (const entrance of i === 0 ? [166, 279] : [y - 46]) {
+        c.fillStyle = green;
+        c.fillRect(x - 21, entrance - 21, 42, 42);
+        c.fillStyle = white;
+        c.fillText(letter, x, entrance);
+      }
+    }
+    c.fillStyle = ink;
+    c.fillText('3rd Ave', 160, 234);
+    c.fillText(stop.name, 160, 422);
+    c.restore();
+
+    for (const line of stop.services) {
+      const x = line * width, stops = lines[line].stops;
+      const step = (h - 127) / (stops.length - 1);
+      c.fillStyle = colors[line];
+      c.fillRect(x + 31, 97, 7, step * (stops.length - 1));
+      c.textAlign = 'left';
+      for (const [i, [name, code]] of stops.entries()) {
+        const y = 97 + i * step, here = code === stop.code;
+        c.fillStyle = here ? ink : colors[line];
+        c.fillRect(x + 27, y - 9, here ? width - 44 : 15, 18);
+        c.fillStyle = here ? white : ink;
+        c.font = platformFont(16, here ? 700 : 500);
+        c.fillText(`${code}  ${name}`, x + 53, y, width - 75);
+      }
+    }
+  }, 1920, 640);
+  return { notices, marker };
+}
+
 export function nameBoard(stop) {
+  if (stop.code === 52) return pioneerPlaque(stop);
   const name = stop.name.replace('Tukwila International Boulevard', "Tukwila Int'l Blvd")
     .replace('International District/Chinatown', "Int'l District / Chinatown").replace('SeaTac/Airport', 'SeaTac / Airport');
   return board((c, w, h) => {
@@ -439,9 +575,10 @@ function edgeName(root, base, name, s, post, floor, bracket, backed = false) {
 }
 
 // Underside at the hanging rails, measured above the running rail.
+export const PIONEER_SIGN_RAIL = 5.2;
 const signCeilings = {
   Northgate: 8.2, Pinehurst: 4.57, 'Columbia City': 5.02,
-  'International District/Chinatown': 6.64,
+  'Pioneer Square': PIONEER_SIGN_RAIL, 'International District/Chinatown': 6.64,
   Othello: 5.02, 'Rainier Beach': 5.02, 'Tukwila International Boulevard': 8.57,
   'SeaTac/Airport': 4.88, 'Angle Lake': 4.35, 'Judkins Park': 4.36,
   'South Bellevue': 4.66, 'East Main': 4.32, 'Bellevue Downtown': 4.94,
@@ -520,10 +657,10 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
   for (const [i, x] of hanging.entries()) {
     const shared = hanging.length === 1, north = i === 0 ? route.reverse : !route.reverse;
     const side = beacon ? (i === 0 ? -1 : 1) : Math.sign(x);
-    const hang = (offset, monitor, { ceiling = signCeilings[stop.name] ?? 4.53, spacing = beacon ? .42 : 1.04, facing } = {}) => {
-      const s = stop.s + offset, y = monitor ? 3.12 : 3.35, frame = place(group(roof), s, x, y);
-      const width = beacon ? 1.42 : monitor ? 3 : 3.72;
-      const height = monitor ? width * 208 / 768 : beacon ? .43 : .81;
+    const hang = (offset, monitor, { ceiling = signCeilings[stop.name] ?? 4.53, spacing = beacon ? .42 : 1.04,
+      facing, y = monitor ? 3.12 : 3.35, width = beacon ? 1.42 : monitor ? 3 : 3.72,
+      height = monitor ? width * 208 / 768 : beacon ? .43 : .81 } = {}) => {
+      const s = stop.s + offset, frame = place(group(roof), s, x, y);
       const top = y + height / 2 + .036, tilt = monitor ? PI / 30 : 0;
       casework.box(...point(s, x, y), width + .1, height + .072, .174, monitor ? 0x0c1117 : steel, 0, yaw(s));
       if (monitor) casework.box(...point(s, x, top), width + .12, .033, .456, 0x283039, 0, yaw(s));
@@ -548,6 +685,14 @@ export function stationSigns(root, roof, base, canopy, stop, route, platforms) {
         }
       }
     };
+    if (stop.code === 52) {
+      // Paired boards between the pendant lamps, clear of the stair flights.
+      for (const offset of [-40, -28, -8]) {
+        hang(offset, false, { y: 4.04, width: 3.2, height: .66 });
+        hang(offset, true, { ceiling: 3.68, y: 3.17, width: 2.62 });
+      }
+      continue;
+    }
     // Keep Chinatown's center plaque clear on approach and the Technology screen beyond the ramp.
     if (!marymoor) hang(stop.ramp ? clearHalf(16) : stop.code === 53 ? -32 : -28, true);
     const bay = stop.name === 'Pinehurst' ? 14.5 : stop.name === 'Spring District' ? 29 : stop.name === 'Mercer Island' ? 8 :
