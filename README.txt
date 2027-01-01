@@ -334,9 +334,10 @@ red at 25% remaining. A higher limit stays green. On a station approach,
 the green ring previews the departure limit. Keep to LIMIT until it changes.
 In Main Game, speeding costs 5 points per interval.
 
-The bottom bar tracks your approach. A small Link train moves with the
-end of the colored fill. At halfway, a brief message appears at the top
-center. Platform Ahead is green on the 1 Line and blue on the
+The bottom bar tracks your approach. A small Link train starts at the
+left edge of the empty bar and follows the colored fill once it reaches
+the train's nose. At halfway, a brief message appears at the top center.
+Platform Ahead is green on the 1 Line and blue on the
 2 Line. Intersection Ahead (including the Chinatown switch) and Work Truck
 Ahead are yellow. Hiding the controls hides both the bar and the message.
 When you stop in the platform zone, the door button replaces the bar.

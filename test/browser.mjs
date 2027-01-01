@@ -300,11 +300,14 @@ async function play(mobile) {
     const train = bar.querySelector('svg').getBoundingClientRect();
     const nose = bar.querySelector('use').getBoundingClientRect();
     const center = box => box.top + box.height / 2;
-    return train.width > 0 && train.left >= fill.left && Math.abs(nose.right - fill.right) < .1 &&
+    const tip = Math.max(fill.right, fill.left + train.width);
+    return train.width > 0 && train.left >= fill.left && Math.abs(nose.right - tip) < .1 &&
       Math.abs(center(train) - center(fill)) < .1 && train.bottom <= innerHeight &&
       train.top >= document.querySelector('.controller').getBoundingClientRect().bottom;
   });
   assert.ok(await approach.isVisible());
+  assert.equal(await approach.getAttribute('aria-valuenow'), '0');
+  assert.ok(await trainAtTip(), 'The train stays visible at the start of an empty bar');
   assert.ok(await page.evaluate(() => {
     const style = selector => getComputedStyle(document.querySelector(selector));
     const line = style('#run-line').backgroundColor;
