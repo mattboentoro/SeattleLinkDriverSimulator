@@ -12,11 +12,15 @@ Voice announcements use the browser's speech support without pop-up captions.
 
 Tap Route Map beside Select Line in either setup dialog, or press M.
 Browse all 39 stations or filter by the green 1 Line or blue 2 Line.
-Shared stops show both colors. Tap a station to zoom in, except in
-Practice setup, where tapping sets your starting station. While driving,
-the station card shows the current or next station and your progress
-from the starting point. Tap the station name for your location and history.
-In Practice Mode, Training replaces the timer and passenger count.
+Shared stops show both colors. Tap a station on the map or in the list
+to zoom in. In Practice Mode, choose Select beside the focused station
+to set your starting point. Closing the map leaves your choice unchanged.
+
+While driving, the station card shows the current or next station and
+your progress from the starting point. In Practice Mode, Training replaces
+the timer and passenger count. Pause to see your position on the map.
+On both the map and station list, a solid line tracks the distance traveled
+from your starting station, including missed stops. Dots mark the rest.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
 In Orbit, look along the roof to see the pantographs follow the lower
 contact wire through curves and changes of grade on both tracks.
@@ -300,8 +304,7 @@ the far cab door repeats the station name. Drag to look around the car,
 including the wheelchair-access decal on the right.
 
 Practice Mode
-Choose a starting station from the dropdown or tap a station on the
-Route Map or its list to return to setup with that station selected.
+Choose a starting station from the dropdown or use Select on the Route Map.
 Shared stops use the filtered line, or your chosen line in All Stations.
 Picking a stop on the other branch switches lines. Picking a terminal
 sets the direction leaving that station. The dropdown excludes the
@@ -315,7 +318,7 @@ main menu to return to passenger service.
 
 On desktop, press H in either mode to hide or show the controls and
 door camera. Hover at the top edge with a mouse or trackpad to reveal
-Hide Controls or Show Controls. Driving, camera, map and pause keys still
+Hide Controls or Show Controls. Driving, camera and pause keys still
 work. Training also accepts H in browser device emulation.
 In passenger service, a 2.5-second notification shows how many points you
 gained or lost and why. With controls hidden, it also shows the star and
@@ -362,11 +365,12 @@ Controls
   Backspace   Hold to increase braking, release to coast (also S / Down)
   C / 1-4     Cycle cameras or switch directly to a view
   H           Hide or show the controls (desktop)
-  M / Esc     Map / pause
-While paused, you can toggle sound or full screen (where supported).
-The desktop pause menu also shows the H shortcut for hiding controls.
-Closing How to Play returns you to the pause menu. Choose Resume Driving
-to continue or Main Menu to end the current run and choose a mode.
+  M           Route Map before a run
+  Esc / P     Pause and show the map
+While paused, use the buttons below the map for How to Play, sound
+and full screen (on supported desktops). Closing How to Play returns
+to the same map view. Choose Resume to continue or Main Menu to end
+the current run and choose a mode.
 
 The Brake and Power pedals are translucent at rest. Hold a pedal or its
 key to build force and see the percentage. With both pedals released, the
@@ -377,8 +381,7 @@ at speed, reaching 60% brake jolts riders and costs 5 points once per
 application in passenger service.
 
 On a touchscreen, hold Power or Brake with one finger and tap the camera
-or another control with a second finger. Pausing or opening the route map
-releases the pedals.
+or another control with a second finger. Pausing releases the pedals.
 
 Tap the camera button or press C to cycle through Driver, Chase, Cabin
 and Orbit, then back to Driver. The button shows the current view.

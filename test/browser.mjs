@@ -7,6 +7,7 @@ const url = pathToFileURL(resolve(process.argv[2] || 'dist/Link-Driver.html')).h
 const browser = await chromium.launch({ channel: 'chrome' });
 const errors = [];
 const mainGame = '.mode-card[data-mode="main"]', practice = '.mode-card[data-mode="practice"]';
+const pauseHome = '.pause-actions [data-home]', currentStop = '#stop-list .current .stop-name';
 
 // Hold one decoded image past the page load event, even on a warm cache.
 async function delayGameImage(page) {
@@ -50,6 +51,7 @@ async function launchFromMenu() {
   await difficulty.getByRole('button', { name: 'Hard' }).click();
   await page.keyboard.press('m');
   assert.ok(await page.isVisible('#map-panel'));
+  assert.ok(await page.isHidden('#resume') && await page.isHidden('#map-note'));
   assert.ok(await page.isHidden('#download-data'));
   await page.click('#map-credits summary');
   assert.ok(await page.isVisible('#download-data'));
@@ -57,7 +59,7 @@ async function launchFromMenu() {
   assert.ok(!requests.includes('station-blocks.js'));
   await page.locator('#stop-list button').filter({hasText:'Stadium'}).click();
   await page.waitForFunction(()=>window.stationBlocks?.tiles.length>0);
-  assert.ok(await page.isVisible('#map-panel'));
+  assert.ok(await page.isVisible('#map-panel') && await page.isHidden('#select-station'));
   await page.keyboard.press('Escape');
   assert.ok(await page.isHidden('#panel') && await page.isVisible('#setup'));
   assert.equal(await selectedLevel(), 'Hard');
@@ -73,16 +75,22 @@ async function launchFromMenu() {
   await page.selectOption('#training-origin',{label:'Stadium'});
   await page.locator('#setup').getByRole('button',{name:'Route Map',exact:true}).click();
   assert.ok(await page.isHidden('#download-data'));
-  assert.match(await page.innerText('#map-note'), /starting station/i);
-  assert.equal(await page.textContent('#stop-list .current > span:not(.pin)'), 'Stadium');
+  assert.doesNotMatch(await page.innerText('#map-panel'), /\d+ Stations|zoom in|starting station/i);
+  assert.equal(await page.textContent(currentStop), 'Stadium');
   await page.click('[data-filter="2"]');
   assert.equal(await page.locator('#stop-list .current').count(), 0);
+  await page.locator('#stop-list .stop').filter({hasText:'Judkins Park'}).click();
+  assert.equal(await page.textContent(currentStop), 'Judkins Park');
+  assert.equal(await page.innerText('#stop-list .current #select-station'), 'Select');
   await page.click('#map-done');
   assert.equal(await page.textContent('#training-origin option:checked'), 'Stadium');
   assert.equal(await page.getAttribute('[data-line="1"]','aria-pressed'), 'true');
   // Stadium and Judkins Park share stop code 54, but are on different branches.
   await page.click('#map-button');
   await page.locator('#stop-list button').filter({hasText:'Judkins Park'}).click();
+  assert.ok(await page.isVisible('#panel'));
+  assert.equal(await page.textContent('#training-origin option:checked'), 'Stadium');
+  await page.click('#select-station');
   assert.ok(await page.isHidden('#panel') && await page.isVisible('#setup'));
   assert.equal(await page.textContent('#setup-title'),'Practice Mode');
   assert.equal(await page.getAttribute('[data-line="2"]','aria-pressed'), 'true');
@@ -102,7 +110,8 @@ async function launchFromMenu() {
   assert.ok(await page.isHidden('#points') && await page.isHidden('#loading'));
   assert.deepEqual(analytics, [['event', 'play_click', { route_id: '2', game_mode: 'practice' }]]);
   assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable Audio');
-  await page.click('#stations');
+  await page.click('#pause-btn');
+  assert.equal(await page.textContent('#pause-line'),'2');
   assert.equal(await page.textContent('#direction'),'To Lynnwood City Center');
   await page.goBack();
   await page.waitForSelector('#home:visible');
@@ -183,23 +192,33 @@ async function play(mobile) {
     await click('#view-button');
     assert.equal(await get('#view-name'), 'Chase');
     await screenshot(`elevated-${end}`);
-    await click('#stations');
-    assert.equal(await get('#direction'), `To ${destination}`);
-    assert.ok(await page.isHidden('#map-filters'));
-    assert.equal(await page.locator('#stop-list button').count(), mobile ? 26 : 27);
-    assert.ok((await get('#stop-list button:last-child')).startsWith(destination));
-    await click('#map-done');
+    const card = await page.locator('#stations').boundingBox();
+    const x = card.x + card.width / 2, y = card.y + card.height / 2;
+    if (mobile) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    assert.ok(await page.isHidden('#panel'), 'The station card is informational');
+    await page.keyboard.press('m');
+    assert.ok(await page.isHidden('#panel'), 'The standalone map is only available before a run');
     await click('#pause-btn');
-    await click('#pause-panel [data-home]');
+    assert.equal(await get('#panel-title'), 'Game Paused');
+    assert.equal(await get('#direction'), `To ${destination}`);
+    assert.equal(await get(currentStop), start);
+    assert.ok(await page.isHidden('#map-filters') && await page.isHidden('#map-done'));
+    assert.equal(await page.locator('#stop-list .stop').count(), mobile ? 26 : 27);
+    assert.equal(await get('#stop-list > :last-child .stop-name'), destination);
+    await click('#dismiss');
+    await click('#pause-btn');
+    await click(pauseHome);
   }
   await click(mainGame);
   await click('#map-button');
-  const stationNames = () => page.locator('#stop-list button > span:not(.pin)').allTextContents();
+  const stationNames = () => page.locator('#stop-list .stop-name').allTextContents();
   const legend = () => page.locator('#map-panel .legend span').allTextContents();
   const network = await stationNames();
   assert.deepEqual(await legend(), ['1 Line', '2 Line']);
   assert.equal(network.length, 39);
   assert.equal(new Set(network).size, 39);
+  assert.ok(network.includes("Int'l District / Chinatown") && network.includes("Tukwila Int'l Blvd"));
   assert.equal(await page.getAttribute('[data-filter="all"]', 'aria-pressed'), 'true');
   const shared = page.locator('#stop-list button').first();
   assert.deepEqual(await shared.locator('.badge').allTextContents(), ['1', '2']);
@@ -220,7 +239,7 @@ async function play(mobile) {
   }));
   assert.doesNotMatch(await page.innerText('#map-panel'), /Seattle|Landmark|Elevated|At grade|Underground|Open cut/i);
   await screenshot('route');
-  await click('#stop-list button:last-child');
+  await click('#stop-list > :last-child .stop');
   assert.ok((await get('#stop-list .current')).startsWith('Downtown Redmond'));
   assert.deepEqual(await stationNames(), network);
   for (const [line, count, terminal] of [[1, 27, 'Federal Way Downtown'], [2, 26, 'Downtown Redmond']]) {
@@ -510,24 +529,37 @@ async function play(mobile) {
   assert.equal(await get('#points'), '105');
   assert.equal(page.url(), url);
   await click('#pause-btn');
-  assert.ok(await page.isVisible('#pause-panel'));
-  const hint = page.locator('#pause-panel').getByText('Press H to hide on-screen controls', { exact: true });
-  assert.equal(await hint.isVisible(), !mobile);
-  assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|points/i);
+  assert.ok(await page.isVisible('#route-map') && await page.isVisible('#resume'));
+  assert.equal(await get('#stop-list .served'), north);
+  assert.equal(await get(currentStop), 'Mountlake Terrace');
+  assert.doesNotMatch(await page.innerText('#map-panel'), /\+10|points/i);
   await screenshot('pause');
-  assert.ok(await page.evaluate(() => {
+  assert.ok(await page.evaluate(mobile => {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
-    const title = box('#panel-title'), resume = box('#resume');
-    const audio = box('#pause-panel [data-audio]'), full = box('#pause-panel [data-full]');
-    const help = box('#pause-panel [data-help]'), home = box('#pause-panel [data-home]');
-    return Math.abs(title.left + title.width / 2 - innerWidth / 2) < 1 &&
-      resume.bottom < audio.top && audio.bottom < help.top && help.top === home.top &&
-      (full.width ? audio.top === full.top && audio.left === help.left && full.left === home.left :
-        audio.width === resume.width);
-  }));
-  const sound = '#pause-panel [data-audio]', full = '#pause-panel [data-full]';
+    const dialog = box('#panel:modal'), map = box('.atlas'), list = box('#stop-list');
+    const audio = box('.settings [data-audio]'), full = box('.settings [data-full]');
+    const help = box('.settings [data-help]'), home = box('.pause-actions [data-home]'), resume = box('#resume');
+    return dialog.top > 0 && dialog.left > 0 && dialog.right < innerWidth && dialog.bottom < innerHeight &&
+      map.bottom < help.top && help.top === audio.top && help.right < audio.left &&
+      list.bottom < home.top && home.top === resume.top && home.right < resume.left && resume.bottom < dialog.bottom &&
+      (mobile ? full.width === 0 && audio.bottom < list.top : map.right < list.left && map.top === list.top);
+  }, mobile));
+  const routeStrokes = await page.locator('#route-map').evaluate(canvas => {
+    const c = canvas.getContext('2d'), stroke = c.stroke, dotted = [];
+    const color = document.getElementById('map-panel').style.getPropertyValue('--line');
+    c.stroke = function (...args) {
+      // At overview zoom the route uses map units; pin outlines are only a few pixels wide.
+      if (this.strokeStyle === color && this.lineWidth > 5) dotted.push(this.getLineDash().length > 0);
+      stroke.apply(this, args);
+    };
+    document.getElementById('zoom-fit').click();
+    c.stroke = stroke;
+    return dotted;
+  });
+  assert.ok(routeStrokes.includes(true) && routeStrokes.includes(false), 'Show the route ahead and the traveled path');
+  const sound = '.settings [data-audio]', full = '.settings [data-full]';
   await click(sound);
-  assert.equal(await get(sound), 'Sound Off');
+  assert.equal(await page.getAttribute(`${sound} use`, 'href'), '#mute');
   assert.equal(await page.getAttribute(sound, 'aria-pressed'), 'false');
   await click(sound);
   assert.equal(await page.getAttribute(sound, 'aria-pressed'), 'true');
@@ -537,7 +569,11 @@ async function play(mobile) {
     await click(full);
     await page.waitForSelector(`${full}[aria-pressed="false"]`);
   }
-  await click('#pause-panel [data-home]');
+  await click('.settings [data-help]');
+  assert.equal(await page.isVisible('#help-panel .hud-hint'), !mobile);
+  await click('#understood');
+  assert.ok(await page.isVisible('#resume') && await page.isVisible('#route-map'));
+  await click(pauseHome);
   await click(practice);
   assert.equal(await get('#start span'), 'Start Practice Run');
   assert.ok(await origin.isVisible());
@@ -558,9 +594,9 @@ async function play(mobile) {
     await origin.selectOption({ label: 'International District/Chinatown' });
     await click('#start');
     assert.equal(await get('#station'), "Int'l District / Chinatown");
-    await click('#stations');
-    assert.equal(await get('#stop-list .current > span:not(.pin)'), 'International District/Chinatown');
-    await click('#map-done');
+    await click('#pause-btn');
+    assert.equal(await get(currentStop), await get('#station'));
+    await click('#resume');
     await page.keyboard.down('Space');
     await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 13);
     await page.keyboard.up('Space');
@@ -598,7 +634,7 @@ async function play(mobile) {
     assert.equal(await nextLimit.getAttribute('data-tone'), 'safe');
     assert.equal(await get('#next-limit'), '55');
     await click('#pause-btn');
-    await click('#pause-panel [data-home]');
+    await click(pauseHome);
     await click(practice);
   }
   await click('[data-terminal="other"]');
@@ -617,7 +653,9 @@ async function play(mobile) {
   assert.ok(await page.isVisible('#hud'));
   assert.equal(await training.innerText(), 'Training');
   assert.equal(await get('#stop-count'), '1 / 2');
-  assert.equal((await hudLayout()).sizes.length, 2);
+  const practicePills = (await hudLayout()).sizes;
+  assert.equal(practicePills.length, 2);
+  assert.deepEqual(practicePills[0], practicePills[1], 'Training and camera pills should match in height and font size');
   assert.ok(await timer.isHidden());
   assert.ok(await page.isHidden('#points'));
   assert.ok(await page.isHidden('#onboard'));
@@ -651,34 +689,35 @@ async function play(mobile) {
     await page.keyboard.press('d');
     await page.waitForSelector('#door-monitor', { state: 'hidden' });
     await page.keyboard.press('h');
-    await page.keyboard.press('m');
+    await page.keyboard.press('p');
     assert.ok(await page.isVisible('#map-panel'));
-    await page.keyboard.press('m');
+    await page.keyboard.press('Escape');
     assert.ok(await page.isHidden('#hud'));
     await screenshot('training-clean');
   }
   const departure = await pedal('power', true);
   await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 2);
-  if (mobile) await tapWhileHolding(departure, '#stations');
+  if (mobile) await tapWhileHolding(departure, '#pause-btn');
   await pedal('power', false);
   assert.equal(await get('#station'), north);
   if (!mobile) {
     await page.mouse.move(viewport.width / 2, 3);
     await visibility.click();
     assert.ok(await page.isVisible('#hud'));
-    await click('#stations');
+    await click('#pause-btn');
   }
   assert.ok(await page.isVisible('#map-panel'));
   assert.doesNotMatch(await page.innerText('#map-panel'), /served|missed|\+10/i);
-  await click('#stop-list button:first-child');
-  assert.ok(await page.isVisible('#map-panel'));
-  await click('#map-done');
+  await click('#stop-list > :first-child .stop');
+  assert.ok(await page.isVisible('#map-panel') && await page.isHidden('#select-station'));
+  assert.equal(await get(currentStop), north);
+  await click('#resume');
   assert.equal(await get('#station'), north);
   await click('#pause-btn');
-  assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|Training|points/i);
+  assert.doesNotMatch(await page.innerText('#map-panel'), /Line to|Training|points/i);
   if (mobile) await page.setViewportSize({ width: 568, height: 320 });
   const mainMenu = page.getByRole('button', { name: 'Main Menu', exact: true });
-  assert.ok(await page.locator('#pause-panel').evaluate(p =>
+  assert.ok(await page.locator('#map-panel').evaluate(p =>
     p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth));
   if (mobile) await mainMenu.tap();
   else await mainMenu.click();
@@ -695,7 +734,7 @@ async function play(mobile) {
   assert.ok(await page.isDisabled('#power-btn'));
   // The fixed stadium district is streamed in only near these stations.
   await click('#pause-btn');
-  await click('#pause-panel [data-home]');
+  await click(pauseHome);
   await click(practice);
   const district = mobile ? 'Judkins Park' : 'Stadium';
   await origin.selectOption({ label: district });
@@ -710,7 +749,7 @@ async function play(mobile) {
     if (name === 'Orbit') await screenshot('stadium-district');
   }
   await click('#pause-btn');
-  await click('#pause-panel [data-home]');
+  await click(pauseHome);
   await click(practice);
   await click('#map-button');
   // Use the painted label's position, not a fixed viewport coordinate.
@@ -729,6 +768,13 @@ async function play(mobile) {
   assert.ok(position);
   if (mobile) await map.tap({ position });
   else await map.click({ position });
+  assert.equal(await get(currentStop), north);
+  assert.equal(await origin.locator('option:checked').textContent(), district);
+  assert.ok(await page.locator('#select-station').evaluate(button => {
+    const label = button.parentElement.querySelector('.stop-name').getBoundingClientRect();
+    return button.getBoundingClientRect().left >= label.right && getComputedStyle(button).backgroundColor === 'rgba(0, 0, 0, 0)';
+  }));
+  await click('#select-station');
   assert.ok(await page.isVisible('#setup') && await page.isHidden('#panel'));
   assert.equal(await origin.locator('option:checked').textContent(), north);
   assert.equal(await page.getAttribute('[data-terminal="north"]','aria-pressed'), 'true');
@@ -738,14 +784,16 @@ async function play(mobile) {
   const airport = page.locator('#stop-list button').filter({ hasText: 'SeaTac/Airport' });
   if (mobile) await airport.tap();
   else await airport.click();
+  assert.ok(await page.isVisible('#panel'));
+  await click('#select-station');
   assert.ok(await page.isVisible('#setup') && await page.isHidden('#panel'));
   assert.equal(await page.getAttribute('[data-line="1"]','aria-pressed'), 'true');
   assert.equal(await origin.locator('option:checked').textContent(), 'SeaTac/Airport');
   await click('#start');
   assert.equal(await get('#station'), 'SeaTac/Airport');
-  await click('#stations');
+  await click('#pause-btn');
   await screenshot('airport-map');
-  await click('#map-done');
+  await click('#resume');
   await page.keyboard.press('4');
   await page.waitForFunction(() => document.querySelector('#view-name').textContent === 'Orbit');
   await click('#door');

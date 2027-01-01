@@ -3,6 +3,14 @@ import { clamp } from './drive.js';
 import atlas from './metro-atlas.json' with { type: 'json' };
 import { highwayLabels, routeShield, streetsFor } from './road-guides.js';
 
+// The tracks split several survey points beyond the last shared stop.
+const [one, two] = basemap.routes;
+const split = one.points.findIndex(([x, y], i) => x !== two.points[i][0] || y !== two.points[i][1]);
+const branches = basemap.routes.map(r => r.points.slice(split - 1));
+
+export const stationLabel = name => name.replace('International', "Int'l").replace('Boulevard', 'Blvd')
+  .replace('District/Chinatown', 'District / Chinatown');
+
 const places = [
   ['SEATTLE', 47.612, -122.331], ['BELLEVUE', 47.612, -122.19],
   ['REDMOND', 47.678, -122.128], ['LYNNWOOD', 47.827, -122.307],
@@ -242,15 +250,10 @@ export class RailMap {
     this.streetLabels = new Map();
     for (const r of routes) for (const street of streetsFor(r.line))
       this.streetLabels.set(street, r.geo.locate(r.geo.outbound(street[0])));
-    this.tracks = routes.map(r => r.geo.points);
-    if (routes.length > 1) {
-      // The tracks split several survey points beyond the last shared stop.
-      const [one, two] = this.tracks;
-      const split = one.findIndex(([x, y], i) => x !== two[i][0] || y !== two[i][1]);
-      this.shared = one.slice(0, split);
-      this.tracks = this.tracks.map(points => points.slice(split - 1));
-    }
+    this.tracks = routes.map(r => routes.length > 1 ? branches[r.line - 1] : r.geo.points);
+    if (routes.length > 1) this.shared = one.points.slice(0, split);
     this.drive = drive;
+    this.progress = drive ? drive.route.geo.mapProgress(drive.origin, drive.s) : null;
     this.index = drive?.next ?? this.stops.findIndex(st => st.name === origin?.name);
     this.center = null;
     this.resize();
@@ -261,7 +264,7 @@ export class RailMap {
       else if (route.line === 1 && at >= 8190 && at <= 9200)
         this.focus(route.geo.locate(drive.s), Math.min(this.w / 2310, this.h / 2220, .21));
       else if (inBellevue(route, drive.s)) this.focusBellevue(route.geo.locate(drive.s));
-      else if (inExtension(route,at) || inSeattleDistrict(route,at)) this.focusExtension(route.geo.locate(drive.s));
+      else if (inExtension(route,at) || inSeattleDistrict(route,at)) this.focusNeighborhood(route.geo.locate(drive.s));
       else this.focus(route.geo.locate(drive.s), .05);
     }
   }
@@ -298,7 +301,7 @@ export class RailMap {
     const route = this.routes.find(r => r.stops.includes(stop));
     const marker = route.geo.outbound(stop.s);
     if (stop.code === 53 || stop.code === 54) this.focusDistrict(route);
-    else if (inExtension(route,marker) || inSeattleDistrict(route,marker)) this.focusExtension(stop.xy);
+    else if (inExtension(route,marker) || inSeattleDistrict(route,marker)) this.focusNeighborhood(stop.xy);
     else if (stop.name === 'South Bellevue') this.focus(stop.xy, Math.min(this.w/1180,this.h/1060,.48));
     else if (bellevueStop(route, stop)) this.focusBellevue(stop.xy);
     else if (route.line === 1 && stop.code >= 63 && stop.code <= 65) {
@@ -308,7 +311,7 @@ export class RailMap {
         Math.min(this.w / 1520, this.h / 1420, .35));
     } else this.focus(stop.xy);
   }
-  focusExtension(xy) {
+  focusNeighborhood(xy) {
     this.focus(xy,Math.min(this.w/1240,this.h/1120,.47));
   }
   focusBellevue([x, z]) {
@@ -370,7 +373,6 @@ export class RailMap {
       this.draw();
     };
     canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => pts.delete(e.pointerId);
-    // Closing the map on pointerup also light-dismisses the setup dialog underneath.
     canvas.onclick = e => {
       if (!this.click) return;
       this.click = null;
@@ -476,7 +478,11 @@ export class RailMap {
     }
     if (showSouth && scale > .017) drawAirport(c, scale, stroke);
     if (showEast && scale > .055) drawBellevue(c, scale, stroke);
-    if (this.drive) stroke(basemap.routes[2 - route.line].points, route.line === 1 ? '#397bb5' : '#24846e', 2.35);
+    if (this.progress) {
+      // Keep the other branch visible without filling the gaps on the shared track.
+      stroke(branches[2 - route.line], route.line === 1 ? '#397bb5' : '#24846e', 2.35);
+      c.setLineDash([0, 10 / scale]);
+    }
     for (const points of this.tracks) stroke(points, '#071c2d', 7.3);
     if (second) {
       stroke(this.shared, '#071c2d', 9.3);
@@ -488,6 +494,11 @@ export class RailMap {
       c.restore();
     }
     for (const [i, points] of this.tracks.entries()) stroke(points, routes[i].bright, 4.3);
+    if (this.progress) {
+      c.setLineDash([]);
+      stroke(this.progress.path, '#071c2d', 7.3);
+      stroke(this.progress.path, route.bright, 4.3);
+    }
     if (scale > .09) stroke(stadiumDistrict.metroBridge, '#b0c7ce', Math.max(1.2, scale * 3));
     c.restore();
     const reserved = [[w - 50, 0, w, 135], [0, 0, 36, 44], [0, h - 32, 100, h], [w - 221, h - 19, w, h]];
@@ -545,7 +556,7 @@ export class RailMap {
     for (const priority of [true, false]) for (const mark of this.hits) {
       const { st, current, x, y } = mark;
       if ((current || this.terminals.has(st)) !== priority) continue;
-      const name = w < 420 ? st.name.replace('International District/Chinatown', 'Intl. District').replace('International Boulevard', 'Int’l Blvd') : st.name;
+      const name = stationLabel(st.name);
       const color = current ? '#fff' : '#e2f0fa', size = current ? 12 : 10.8, weight = current ? 790 : 580;
       mark.label = label(name, x, y, color, size, 1, 0, weight);
       if (!mark.label && priority) mark.label = label(name, x, y, color, size, 0, -18, weight);
@@ -603,7 +614,7 @@ export class RailMap {
       if (visible(x, y)) label(item.name, x, y, item.name === item.name.toUpperCase() ? '#9bb8c6' : '#7badcf', 10.4, 0, 0, 650);
     }
     if (this.drive) {
-      const [x, y] = this.xy(route.geo.locate(this.drive.s));
+      const [x, y] = this.xy(this.progress.path.at(-1));
       c.save();
       c.translate(x, y);
       c.rotate(-route.geo.direction(this.drive.s, 5));

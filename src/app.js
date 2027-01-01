@@ -1,6 +1,6 @@
 import { Drive, EARLY_SECONDS, JOLT_LEVEL, SIGNAL_HOLD, clamp, feet } from './drive.js';
 import { makeRoute, lines, terrainAt } from './routes.js';
-import { RailMap } from './map.js';
+import { RailMap, stationLabel } from './map.js';
 import { basemap, landmarks } from './geography.js';
 import { Sound } from './audio.js';
 
@@ -10,8 +10,6 @@ const TOAST_SECONDS = 2.15;
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
 const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-const hudStationName = name => name.replace('International', "Int'l").replace('Boulevard', 'Blvd')
-  .replace('District/Chinatown', 'District / Chinatown');
 const text = (node, value) => {
   if (node.textContent !== String(value)) node.textContent = value;
 };
@@ -75,32 +73,39 @@ function openSetup(mode) {
   setup.scrollTop = 0;
 }
 
-function selectStop(i) {
-  const stop = map.stops[i];
-  if (pickingOrigin()) {
-    // A line filter resolves shared stops; otherwise keep the configured line when possible.
-    const preferred = map.routes.length === 1 ? map.routes[0].line : route.line;
-    const line = stop.services.includes(preferred) ? preferred : stop.services[0];
-    // IDs count from Lynnwood. At either terminal only the departing direction is valid.
-    const last = lines[line].stops.length - 1;
-    const reverse = stop.id === last || (stop.id !== 0 && route.reverse);
-    if (line !== route.line || reverse !== route.reverse) selectRoute(line, reverse);
-    trainingOrigin.selectedIndex = reverse ? last - stop.id : stop.id;
-    dismiss();
-    trainingOrigin.scrollIntoView({ block: 'nearest' });
-    return;
-  }
-  const list = el('stop-list');
+function setTrainingOrigin(stop) {
+  // A line filter resolves shared stops; otherwise keep the configured line when possible.
+  const preferred = map.routes.length === 1 ? map.routes[0].line : route.line;
+  const line = stop.services.includes(preferred) ? preferred : stop.services[0];
+  // IDs count from Lynnwood. At either terminal only the departing direction is valid.
+  const last = lines[line].stops.length - 1;
+  const reverse = stop.id === last || (stop.id !== 0 && route.reverse);
+  if (line !== route.line || reverse !== route.reverse) selectRoute(line, reverse);
+  trainingOrigin.selectedIndex = reverse ? last - stop.id : stop.id;
+  dismiss();
+  trainingOrigin.scrollIntoView({ block: 'nearest' });
+}
+
+function focusStation(i) {
+  const stop = map.stops[i], list = el('stop-list'), row = list.children[i];
   if (!drive) {
     const previous = list.children[map.index];
     previous?.classList.remove('current');
-    previous?.setAttribute('aria-pressed', false);
-    list.children[i].classList.add('current');
-    list.children[i].setAttribute('aria-pressed', true);
+    previous?.querySelector('.stop').setAttribute('aria-pressed', false);
+    row.classList.add('current');
+    row.querySelector('.stop').setAttribute('aria-pressed', true);
   }
   map.index = i;
-  map.focusStop(stop);
-  list.children[i].scrollIntoView({ block: 'nearest' });
+  if (pickingOrigin()) {
+    const select = el('select-station') ?? document.createElement('button');
+    select.id = 'select-station';
+    select.textContent = 'Select';
+    select.setAttribute('aria-description', stop.name);
+    select.onclick = () => setTrainingOrigin(stop);
+    row.append(select);
+    map.focusNeighborhood(stop.xy);
+  } else map.focusStop(stop);
+  row.scrollIntoView({ block: 'nearest' });
 }
 
 function showMap(filter = 'all') {
@@ -109,33 +114,42 @@ function showMap(filter = 'all') {
   el('map-credits').open = false;
   el('map-filters').hidden = !!drive;
   for (const button of all('[data-filter]')) button.setAttribute('aria-pressed', button.dataset.filter === filter);
-  text(el('map-note'), origin ? 'Select a starting station.' : !drive ? 'Select a station to zoom in.' :
-    drive.training ? 'Training · Intermediate stops are optional.' : `${drive.served} served · ${drive.missed} missed`);
+  text(el('map-note'), '');
   map.show(routes, drive, origin);
-  text(el('direction'), drive ? `To ${route.destination}` : `${map.stops.length} Stations`);
   const mapPanel = el('map-panel');
   mapPanel.style.setProperty('--line', routes[0].bright);
-  if (routes.length > 1) mapPanel.style.setProperty('--second-line', routes[1].bright);
-  mapPanel.querySelector('.legend').replaceChildren(...routes.map(r => {
-    const key = document.createElement('span');
-    key.textContent = `${r.line} Line`;
-    return key;
-  }));
+  if (drive) {
+    text(el('pause-line'), route.line);
+    text(el('direction'), `To ${route.destination}`);
+  } else {
+    if (routes.length > 1) mapPanel.style.setProperty('--second-line', routes[1].bright);
+    mapPanel.querySelector('.legend').replaceChildren(...routes.map(r => {
+      const key = document.createElement('span');
+      key.textContent = `${r.line} Line`;
+      return key;
+    }));
+  }
   const list = el('stop-list');
   list.replaceChildren();
   for (const [i, st] of map.stops.entries()) {
-    const item = document.createElement('button');
+    const item = document.createElement('div'), button = document.createElement('button');
+    button.className = 'stop';
     const status = drive?.results[i] ?? 'next';
     item.className = i === map.index ? 'current' : status;
     const pin = document.createElement('span'), name = document.createElement('span'), tag = document.createElement('small');
     pin.className = 'pin';
-    name.textContent = st.name;
+    name.className = 'stop-name';
+    name.textContent = stationLabel(st.name);
     if (drive) {
-      tag.textContent = i === map.index ? 'Current' : status === 'served' ? '+10' :
-        status === 'missed' ? 'Missed' : i === map.stops.length - 1 ? 'End' : '';
+      // The pin is halfway down its row. Start at the chosen origin, not the line terminus.
+      if (i === drive.origin) item.style.setProperty('--trip-start', '50%');
+      const passed = i < drive.origin ? 0 : clamp(map.progress.position - i + .5, 0, 1);
+      item.style.setProperty('--trip-end', `${passed * 100}%`);
+      tag.textContent = i === map.index ? 'Current' : status === 'missed' ? 'Missed' :
+        i === map.stops.length - 1 ? 'End' : '';
     } else if (routes.length > 1) {
       item.dataset.lines = st.services.join('');
-      item.setAttribute('aria-label', `${st.name}, ${st.services.map(n => `${n} Line`).join(' and ')}`);
+      button.setAttribute('aria-label', `${name.textContent}, ${st.services.map(n => `${n} Line`).join(' and ')}`);
       for (const n of st.services) {
         const badge = document.createElement('span');
         badge.className = `badge ${n === 1 ? 'one' : 'two'}`;
@@ -143,9 +157,10 @@ function showMap(filter = 'all') {
         tag.append(badge);
       }
     }
-    item.append(pin, name, tag);
-    item.setAttribute('aria-pressed', i === map.index);
-    item.onclick = () => selectStop(i);
+    button.append(pin, name, tag);
+    button.setAttribute('aria-pressed', i === map.index);
+    button.onclick = () => focusStation(i);
+    item.append(button);
     list.append(item);
   }
   const row = list.children[map.index];
@@ -176,22 +191,24 @@ function showPage(name) {
   clearInputs();
   scoreToast.hidden = true;
   sound.setPaused(true);
+  const returningToMap = name === 'pause' && backToPause;
   backToPause = name === 'help' && page === 'pause';
   page = name;
   panel.dataset.page = name;
   panel.toggleAttribute('data-results', name === 'end' && !drive.training);
   panel.toggleAttribute('data-win', name === 'end' && drive.won);
   const title = {
-    help: 'How to Play', pause: 'Paused', map: drive ? `${route.line} Line · ${route.stops.length} Stations` : 'Route Map',
+    help: 'How to Play', pause: 'Game Paused', map: 'Route Map',
     end: drive?.training ? 'Training Complete' : drive?.won ? 'Game Won' : drive?.state === 'lost' ? 'Game Over' : 'End of the Line'
   };
   text(el('panel-title'), title[name]);
-  for (const section of all('.panel-body')) section.hidden = section.id !== `${name}-panel`;
+  const body = el(name === 'pause' ? 'map-panel' : `${name}-panel`);
+  for (const section of all('.panel-body')) section.hidden = section !== body;
   el('dismiss').hidden = name === 'end';
   if (name === 'end') showResults();
   if (!panel.open) panel.showModal();
-  if (name === 'map') showMap();
-  el(`${name}-panel`).scrollTop = 0;
+  if (body === el('map-panel') && !returningToMap) showMap();
+  body.scrollTop = 0;
 }
 
 function dismiss() {
@@ -341,7 +358,7 @@ function draw() {
   view.render(drive, !hud.hidden);
   const d = drive;
   if (!hud.hidden) recenter.hidden = !cabPanned();
-  text(el('station'), hudStationName(d.stop.name));
+  text(el('station'), stationLabel(d.stop.name));
   text(el('stage'), d.platform ? 'At Station' : 'Next Station');
   text(el('stop-number'), d.next + 1 - d.origin);
   if (!d.training) text(el('onboard'), d.onboard);
@@ -442,13 +459,10 @@ function camera(mode) {
 function audioUI() {
   for (const button of all('[data-audio]')) {
     const desc = sound.enabled ? 'Mute Audio' : 'Enable Audio';
-    const label = button.querySelector('span');
     button.title = desc;
     button.querySelector('use').setAttribute('href', sound.enabled ? '#sound' : '#mute');
-    if (label) {
-      button.setAttribute('aria-pressed', sound.enabled);
-      text(label, sound.enabled ? 'Sound On' : 'Sound Off');
-    } else button.setAttribute('aria-label', desc);
+    if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', sound.enabled);
+    else button.setAttribute('aria-label', desc);
   }
 }
 
@@ -553,12 +567,12 @@ function wireControls() {
     };
   });
   document.addEventListener('fullscreenchange', () => {
-    el('pause-panel').querySelector('[data-full]').setAttribute('aria-pressed', !!document.fullscreenElement);
+    el('map-panel').querySelector('[data-full]').setAttribute('aria-pressed', !!document.fullscreenElement);
   });
   all('[data-help]').forEach(b => b.onclick = () => showPage('help'));
   all('[data-home]').forEach(b => b.onclick = home);
   el('resume').onclick = el('map-done').onclick = el('dismiss').onclick = el('understood').onclick = dismiss;
-  el('map-button').onclick = el('stations').onclick = () => showPage('map');
+  el('map-button').onclick = () => showPage('map');
   all('[data-filter]').forEach(button => button.onclick = () => showMap(button.dataset.filter));
   el('pause-btn').onclick = () => showPage('pause');
   el('view-button').onclick = cycleCamera;
@@ -587,7 +601,7 @@ function wireControls() {
   bindPedalTaps();
   window.addEventListener('keydown', e => {
     if (!el('loading').hidden || e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
-    if (e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {
+    if (!drive && e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {
       if (panel.open) dismiss();
       else showPage('map');
       return;
@@ -668,7 +682,7 @@ export function notice(message) {
 }
 export function initializeMenu(loadDetails, trackLaunch) {
   onLaunch = trackLaunch;
-  map = new RailMap(el('route-map'), selectStop, {loadDetails});
+  map = new RailMap(el('route-map'), focusStation, {loadDetails});
   selectRoute(1);
   wireControls();
   window.addEventListener('pageshow', event => {
@@ -696,7 +710,7 @@ export function initialize(View, assets) {
     selectRoute(line,options.get('reverse')==='1');
   }
   view = new View(canvas, gl, assets);
-  map = new RailMap(el('route-map'), selectStop, assets);
+  map = new RailMap(el('route-map'), focusStation, assets);
   const data = { ...basemap, stationBlocks:assets.stationBlocks, landmarks };
   el('download-data').href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   new ResizeObserver(() => {

@@ -288,6 +288,18 @@ export function geography(line, stops, reverse, junction) {
     const [a, b, t] = segment(s);
     return [interpolate(points[a][0], points[b][0], t), interpolate(points[a][1], points[b][1], t)];
   }
+  function mapProgress(origin, s) {
+    const [a, b, t] = segment(s);
+    const start = stations[stops[origin].id];
+    const path = reverse ? points.slice(b, start + 1).reverse() : points.slice(start, a + 1);
+    path.push(locate(s));
+
+    // Use the same surveyed distance for the list, even where the game compresses a leg unevenly.
+    const next = stations.findIndex(index => index >= b);
+    const from = meters[stations[next - 1]], to = meters[stations[next]];
+    const position = next - 1 + (interpolate(meters[a], meters[b], t) - from) / (to - from);
+    return { path, position: reverse ? stops.length - 1 - position : position };
+  }
   const profiles = rooflines.shared.concat(rooflines.branches[line - 1]);
   const flank = side => (reverse ? -side : side) > 0 ? 1 : 0;
   function roofsAt(s, side) {
@@ -308,7 +320,7 @@ export function geography(line, stops, reverse, junction) {
     const [x, z] = locate(s - radius), [x1, z1] = locate(s + radius);
     return Math.atan2(x - x1, z - z1);
   }
-  return { points, sections, eastChannel, channelRamp, locate, direction, roofsAt, surfaceAt, outbound,
+  return { points, sections, eastChannel, channelRamp, locate, mapProgress, direction, roofsAt, surfaceAt, outbound,
     track: track(stops,direction,line,reverse,junction) };
 }
 

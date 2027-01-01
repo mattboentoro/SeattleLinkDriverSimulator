@@ -440,6 +440,23 @@ test('station anchors survive distance compression and route reversal', () => {
   }
 });
 
+test('pause map and station list follow the train from a custom origin in either direction', () => {
+  const length = points => points.slice(1).reduce((sum, [x, y], i) =>
+    sum + Math.hypot(x - points[i][0], y - points[i][1]), 0);
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const { stops, legs, geo } = makeRoute(line, reverse);
+    const i = line === 1 ? 2 : stops.findIndex(st => st.name === (reverse ? 'South Bellevue' : 'Mercer Island'));
+    const origin = i - 1, s = legs[i].start + legs[i].length * .45;
+    const { path, position } = geo.mapProgress(origin, s);
+    assert.deepEqual(path[0], stops[origin].xy);
+    assert.deepEqual(path.at(-1), geo.locate(s));
+    const passed = path.indexOf(stops[i].xy);
+    assert.ok(passed > 0 && !path.includes(stops[i + 1].xy));
+    const fullLeg = geo.mapProgress(i, legs[i].end).path;
+    assert.ok(Math.abs(position - i - length(path.slice(passed)) / length(fullLeg)) < 1e-8);
+  }
+});
+
 test('Bellevue terrain samples the aerial photograph at the platform centers in either direction', () => {
   const sheets = Object.values(atlas), region = atlas.bellevue;
   const width = Math.max(...sheets.map(s => s.x + s.width)), height = Math.max(...sheets.map(s => s.y + s.height));
