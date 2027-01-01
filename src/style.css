@@ -226,7 +226,7 @@ h1 span { color:var(--mint); }
 #hud-toggle ~ #station-timer[data-tone="line"] { display:none; }
 #recenter { color:var(--mint); justify-self:center; width:fit-content; }
 #hud-toggle + #recenter { position:absolute; inset:auto 0 var(--bottom); margin:auto; }
-#view-button { min-width:9.5em; }
+#view-button { min-width:10em; padding-inline:8px; gap:4px; justify-content:space-between; }
 #door-monitor { position:absolute; right:var(--right); top:calc(var(--top) + 62px); width:clamp(150px,19vw,294px); aspect-ratio:1.6;
   outline:3px solid #081925; box-shadow:0 5px 16px #04102047; }
 #door-monitor span { position:absolute; bottom:0; left:0; background:#081925e8; color:white; font-size:10px; font-weight:710;
@@ -669,7 +669,7 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
 }
 @media(max-width:350px) and (orientation:portrait) {
   .subrow { gap:5px; }
-  #view-button,.subrow .count { gap:5px; padding-inline:9px; }
+  .subrow .count { gap:5px; padding-inline:9px; }
 }
 @media(max-width:565px) and (orientation:landscape) {
   #home { padding-top:calc(var(--top) + 55px); }

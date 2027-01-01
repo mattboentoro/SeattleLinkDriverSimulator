@@ -344,11 +344,11 @@ async function play(mobile) {
   }
   assert.equal(await page.locator('.controller button').count(), 2);
   const session = mobile ? await page.context().newCDPSession(page) : null;
+  const touch = (type,touchPoints) => session.send('Input.dispatchTouchEvent', {type,touchPoints});
   const look = async (dx, dy) => {
     const { width, height } = page.viewportSize();
     const x = width / 2, y = height / 2;
     if (mobile) {
-      const touch = (type,touchPoints) => session.send('Input.dispatchTouchEvent', {type,touchPoints});
       await touch('touchStart',[{x,y}]);
       await touch('touchMove',[{x:x+dx,y:y+dy}]);
       await touch('touchEnd',[]);
@@ -384,16 +384,24 @@ async function play(mobile) {
   await look(54,32);
   assert.ok(await recenter.isHidden());
   await page.keyboard.press('1');
+  async function contact(selector, id) {
+    const { x, y, width, height } = await page.locator(selector).boundingBox();
+    return { id, x: x + width / 2, y: y + height / 2 };
+  }
   async function pedal(name, down) {
     if (!mobile) {
       const key = name === 'power' ? 'Space' : 'Backspace';
       return down ? page.keyboard.down(key) : page.keyboard.up(key);
     }
-    const { x, y, width, height } = await page.locator(`#${name}-btn`).boundingBox();
-    await session.send('Input.dispatchTouchEvent', {
-      type: down ? 'touchStart' : 'touchEnd',
-      touchPoints: down ? [{ x: x + width / 2, y: y + height / 2 }] : []
-    });
+    if (!down) return touch('touchEnd', []);
+    const finger = await contact(`#${name}-btn`, 1);
+    await touch('touchStart', [finger]);
+    return finger;
+  }
+  async function tapWhileHolding(finger, selector) {
+    const tap = await contact(selector, 2);
+    await touch('touchStart', [finger, tap]);
+    await touch('touchEnd', [tap]);
   }
   if (mobile) {
     // A tap followed by a hold can trigger the iOS loupe on the second touch.
@@ -405,7 +413,11 @@ async function play(mobile) {
     });
     await page.tap('#power-btn');
   }
-  await pedal('power', true);
+  const powerFinger = await pedal('power', true);
+  if (mobile) {
+    await tapWhileHolding(powerFinger, '#view-button');
+    assert.equal(await get('#view-name'), 'Chase');
+  }
   await page.waitForFunction(() => parseInt(document.querySelector('#power-btn .percent').textContent) > 20);
   assert.equal(await get('#traction'), 'Power');
   assert.ok(await page.isVisible('#power-btn svg') && await page.isVisible('#power-btn .percent'));
@@ -425,7 +437,11 @@ async function play(mobile) {
   await pedal('power', false);
   await page.waitForFunction(() => document.querySelector('#traction').textContent === 'Coast');
   if (mobile) await page.tap('#brake-btn');
-  await pedal('brake', true);
+  const brakeFinger = await pedal('brake', true);
+  if (mobile) {
+    await tapWhileHolding(brakeFinger, '#view-button');
+    assert.equal(await get('#view-name'), 'Passenger');
+  }
   await page.waitForFunction(() => parseInt(document.querySelector('#brake-btn .percent').textContent) >= 15);
   await pedal('brake', false);
   if (mobile) assert.deepEqual(await page.evaluate(() => window.pedalTouches), [
@@ -597,16 +613,18 @@ async function play(mobile) {
     assert.ok(await page.isHidden('#hud'));
     await screenshot('training-clean');
   }
-  await pedal('power', true);
+  const departure = await pedal('power', true);
   await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 2);
+  if (mobile) await tapWhileHolding(departure, '#stations');
   await pedal('power', false);
   assert.equal(await get('#station'), north);
   if (!mobile) {
     await page.mouse.move(viewport.width / 2, 3);
     await visibility.click();
     assert.ok(await page.isVisible('#hud'));
+    await click('#stations');
   }
-  await click('#stations');
+  assert.ok(await page.isVisible('#map-panel'));
   assert.doesNotMatch(await page.innerText('#map-panel'), /served|missed|\+10/i);
   await click('#stop-list button:first-child');
   assert.ok(await page.isVisible('#map-panel'));

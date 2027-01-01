@@ -20,6 +20,7 @@ const recenter = el('recenter'), scoreToast = el('score-toast'), stationTimer = 
 const power = el('power-btn'), brake = el('brake-btn'), door = el('door');
 const guide = el('guide'), aheadToast = el('target');
 const held = { power: new Set(), brake: new Set() };
+const pedalTaps = new Map();
 const scoreQueue = [];
 let route = makeRoute(1), drive, view, map, onLaunch;
 let page, backToPause, animation, lastFrame, toastUntil, cameraHint, scoreUntil, approach;
@@ -287,6 +288,7 @@ function clearInputs() {
   hideEdgeControls();
   held.power.clear();
   held.brake.clear();
+  pedalTaps.clear();
   drive?.coast();
   touches.clear();
   power.classList.remove('pressed');
@@ -473,6 +475,30 @@ function bindPedal(button, name) {
   button.oncontextmenu = event => event.preventDefault();
 }
 
+function bindPedalTaps() {
+  // Multi-touch can suppress the normal click. Remember which HUD buttons
+  // overlapped a pedal press, even if the pedal finger lifts first.
+  hud.addEventListener('touchstart', event => {
+    if (event.touches.length < 2 || !playing()) return;
+    const fingers = Array.from(event.touches);
+    if (!fingers.some(t => t.target.closest('.pedal'))) return;
+    for (const touch of fingers) {
+      const button = touch.target.closest('#hud button:enabled:not(.pedal)');
+      if (button) pedalTaps.set(touch.identifier, button);
+    }
+  }, { passive: true });
+  hud.ontouchend = hud.ontouchcancel = event => {
+    for (const touch of event.changedTouches) {
+      const button = pedalTaps.get(touch.identifier);
+      if (!button) continue;
+      pedalTaps.delete(touch.identifier);
+      if (event.type === 'touchcancel') continue;
+      if (event.cancelable) event.preventDefault();
+      if (playing() && button.contains(document.elementFromPoint(touch.clientX, touch.clientY))) button.click();
+    }
+  };
+}
+
 const keys = {
   Space: 'power', KeyW: 'power', ArrowUp: 'power',
   Backspace: 'brake', KeyS: 'brake', ArrowDown: 'brake'
@@ -553,6 +579,7 @@ function wireControls() {
   door.onclick = () => drive.toggleDoors();
   bindPedal(power, 'power');
   bindPedal(brake, 'brake');
+  bindPedalTaps();
   window.addEventListener('keydown', e => {
     if (!el('loading').hidden || e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
     if (e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {

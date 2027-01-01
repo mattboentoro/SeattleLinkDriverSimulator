@@ -373,6 +373,11 @@ its speed. Use the brake to slow further or stop. Braking takes priority
 if both pedals are held. Use short applications and release when warned:
 at speed, reaching 60% brake jolts riders and costs 5 points once per
 application in passenger service.
+
+On a touchscreen, hold Power or Brake with one finger and tap the camera
+or another control with a second finger. Pausing or opening the route map
+releases the pedals.
+
 Tap the camera button or press C to cycle through Cab, Chase, Passenger
 and Orbit, then back to Cab. The button shows the current view.
 Drag to look around; pinch to zoom in Orbit. In the cab, tap Recenter
