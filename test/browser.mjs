@@ -106,6 +106,7 @@ async function launchFromMenu() {
   await page.waitForSelector('#hud:visible, #notice:visible');
   assert.ok(await page.isVisible('#hud'),await page.textContent('#notice'));
   assert.equal(await page.textContent('#station'),'Judkins Park');
+  assert.equal(await page.textContent('#stop-count'),'12 / 26');
   assert.equal(await page.textContent('#run-line'),'2');
   assert.ok(await page.isHidden('#points') && await page.isHidden('#loading'));
   assert.deepEqual(analytics, [['event', 'play_click', { route_id: '2', game_mode: 'practice' }]]);
@@ -113,6 +114,8 @@ async function launchFromMenu() {
   await page.click('#pause-btn');
   assert.equal(await page.textContent('#pause-line'),'2');
   assert.equal(await page.textContent('#direction'),'To Lynnwood City Center');
+  assert.ok(await page.locator('#stop-list .before').evaluateAll(rows =>
+    rows.length === 11 && rows.every(row => row.style.getPropertyValue('--trip-end') === '100%')));
   await page.goBack();
   await page.waitForSelector('#home:visible');
   assert.equal(page.url(),menu);
@@ -239,6 +242,14 @@ async function play(mobile) {
   }));
   assert.doesNotMatch(await page.innerText('#map-panel'), /Seattle|Landmark|Elevated|At grade|Underground|Open cut/i);
   await screenshot('route');
+  const filtersAtLeft = () => page.locator('#map-filters').evaluate(filters =>
+    filters.getBoundingClientRect().left === document.querySelector('.atlas').getBoundingClientRect().left);
+  assert.ok(await filtersAtLeft());
+  if (mobile) {
+    await page.setViewportSize({ width: 480, height: 320 });
+    assert.ok(await filtersAtLeft());
+    await page.setViewportSize(viewport);
+  }
   await click('#stop-list > :last-child .stop');
   assert.ok((await get('#stop-list .current')).startsWith('Downtown Redmond'));
   assert.deepEqual(await stationNames(), network);
@@ -594,6 +605,7 @@ async function play(mobile) {
     await origin.selectOption({ label: 'International District/Chinatown' });
     await click('#start');
     assert.equal(await get('#station'), "Int'l District / Chinatown");
+    assert.equal(await get('#stop-count'), '14 / 26');
     await click('#pause-btn');
     assert.equal(await get(currentStop), await get('#station'));
     await click('#resume');
@@ -652,7 +664,8 @@ async function play(mobile) {
   await page.keyboard.press('h');
   assert.ok(await page.isVisible('#hud'));
   assert.equal(await training.innerText(), 'Training');
-  assert.equal(await get('#stop-count'), '1 / 2');
+  const totalStops = mobile ? 26 : 27;
+  assert.equal(await get('#stop-count'), `${totalStops - 1} / ${totalStops}`);
   const practicePills = (await hudLayout()).sizes;
   assert.equal(practicePills.length, 2);
   assert.deepEqual(practicePills[0], practicePills[1], 'Training and camera pills should match in height and font size');
@@ -700,6 +713,7 @@ async function play(mobile) {
   if (mobile) await tapWhileHolding(departure, '#pause-btn');
   await pedal('power', false);
   assert.equal(await get('#station'), north);
+  assert.equal(await get('#stop-count'), `${totalStops} / ${totalStops}`);
   if (!mobile) {
     await page.mouse.move(viewport.width / 2, 3);
     await visibility.click();

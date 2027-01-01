@@ -352,8 +352,8 @@ dialog[data-page="help"] { width:min(590px,calc(100% - 26px)); }
 .rules { background:#1a3146; border-radius:11px; padding:13px 16px; }
 .panel-body .fine { font-size:12px; color:#97afc1; }
 .fine a { color:#c1e7eb; text-decoration:underline; }
-.map-head { display:flex; align-items:center; justify-content:flex-end; gap:14px; }
-#map-note { font-size:12px; margin-right:auto; }
+.map-head { display:flex; align-items:center; gap:14px; }
+#map-note { order:1; font-size:12px; }
 #map-note:empty { display:none; }
 dialog[data-page="map"] { width:min(1050px,calc(100% - 32px)); height:min(856px,calc(100dvh - 52px)); }
 #map-panel { --list-width:min(38%,365px); gap:14px; flex:1; min-height:0; }

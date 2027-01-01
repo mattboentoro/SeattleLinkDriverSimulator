@@ -253,7 +253,7 @@ export class RailMap {
     this.tracks = routes.map(r => routes.length > 1 ? branches[r.line - 1] : r.geo.points);
     if (routes.length > 1) this.shared = one.points.slice(0, split);
     this.drive = drive;
-    this.progress = drive ? drive.route.geo.mapProgress(drive.origin, drive.s) : null;
+    this.progress = drive ? drive.route.geo.mapProgress(drive.progressOrigin, drive.s) : null;
     this.index = drive?.next ?? this.stops.findIndex(st => st.name === origin?.name);
     this.center = null;
     this.resize();

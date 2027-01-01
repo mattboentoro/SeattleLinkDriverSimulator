@@ -236,6 +236,8 @@ export class Drive {
   }
 
   get stop() { return this.route.stops[this.next]; }
+  // Practice starts partway through the displayed route, not at the start of a shorter one.
+  get progressOrigin() { return this.training ? 0 : this.origin; }
   get lastStop() { return this.next === this.route.stops.length - 1; }
   get won() { return !this.training && this.state === 'finished' && this.results[this.next] === 'served'; }
   get leg() { return this.next > this.origin ? this.legs[this.next - 1] : null; }

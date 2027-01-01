@@ -17,10 +17,11 @@ to zoom in. In Practice Mode, choose Select beside the focused station
 to set your starting point. Closing the map leaves your choice unchanged.
 
 While driving, the station card shows the current or next station and
-your progress from the starting point. In Practice Mode, Training replaces
-the timer and passenger count. Pause to see your position on the map.
-On both the map and station list, a solid line tracks the distance traveled
-from your starting station, including missed stops. Dots mark the rest.
+its number along the route. In Practice Mode, Training replaces the timer
+and passenger count. Pause to see your position on the map.
+On both the map and station list, the line is solid up to the train and
+dotted ahead. Missed stops and stations before your chosen Practice
+start count as passed. The station counter uses the full route in both modes.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
 In Orbit, look along the roof to see the pantographs follow the lower
 contact wire through curves and changes of grade on both tracks.

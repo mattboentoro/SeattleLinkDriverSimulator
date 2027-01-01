@@ -141,9 +141,9 @@ function showMap(filter = 'all') {
     name.className = 'stop-name';
     name.textContent = stationLabel(st.name);
     if (drive) {
-      // The pin is halfway down its row. Start at the chosen origin, not the line terminus.
-      if (i === drive.origin) item.style.setProperty('--trip-start', '50%');
-      const passed = i < drive.origin ? 0 : clamp(map.progress.position - i + .5, 0, 1);
+      // Each station pin is halfway down its row.
+      if (i === drive.progressOrigin) item.style.setProperty('--trip-start', '50%');
+      const passed = i < drive.progressOrigin ? 0 : clamp(map.progress.position - i + .5, 0, 1);
       item.style.setProperty('--trip-end', `${passed * 100}%`);
       tag.textContent = i === map.index ? 'Current' : status === 'missed' ? 'Missed' :
         i === map.stops.length - 1 ? 'End' : '';
@@ -294,7 +294,7 @@ function start(training, origin, difficulty) {
   document.body.style.setProperty('--run-color', route.color);
   document.body.style.setProperty('--run-bright', route.bright);
   text(el('run-line'), route.line);
-  text(el('stop-total'), route.stops.length - drive.origin);
+  text(el('stop-total'), route.stops.length - drive.progressOrigin);
   scoreQueue.length = 0;
   toastUntil = scoreUntil = 0;
   clearInputs();
@@ -360,7 +360,7 @@ function draw() {
   if (!hud.hidden) recenter.hidden = !cabPanned();
   text(el('station'), stationLabel(d.stop.name));
   text(el('stage'), d.platform ? 'At Station' : 'Next Station');
-  text(el('stop-number'), d.next + 1 - d.origin);
+  text(el('stop-number'), d.next + 1 - d.progressOrigin);
   if (!d.training) text(el('onboard'), d.onboard);
   const seconds = d.stationSeconds;
   stationTimer.hidden = seconds === null || d.state !== 'driving';
