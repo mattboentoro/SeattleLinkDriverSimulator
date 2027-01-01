@@ -1,4 +1,4 @@
-import { airportDistrict, basemap, bellevueStop, inBellevue, inExtension, inSeattleDistrict, landmarks, project, stadiumDistrict } from './geography.js';
+import { airportDistrict, basemap, bellevueStop, inBellevue, inExtension, inSeattleDistrict, project, stadiumDistrict } from './geography.js';
 import { clamp } from './drive.js';
 import atlas from './metro-atlas.json' with { type: 'json' };
 import { highwayLabels, routeShield, streetsFor } from './road-guides.js';
@@ -232,7 +232,7 @@ export class RailMap {
     }).observe(canvas);
   }
 
-  show(routes, drive) {
+  show(routes, drive, origin) {
     this.routes = routes;
     // The two branches reuse the same stop codes after Chinatown. Keep
     // each shared station once, but retain both branches and their pins.
@@ -251,8 +251,7 @@ export class RailMap {
       this.tracks = this.tracks.map(points => points.slice(split - 1));
     }
     this.drive = drive;
-    this.index = drive?.next ?? -1;
-    this.focused = null;
+    this.index = drive?.next ?? this.stops.findIndex(st => st.name === origin?.name);
     this.center = null;
     this.resize();
     if (drive) {
@@ -285,7 +284,6 @@ export class RailMap {
   }
   fit() {
     this.overview = true;
-    this.focused = null;
     this.center = this.middle.slice();
     this.scale = this.base;
     this.draw();
@@ -371,30 +369,27 @@ export class RailMap {
       this.overview = false;
       this.draw();
     };
-    canvas.onpointerup = e => {
-      pts.delete(e.pointerId);
+    canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => pts.delete(e.pointerId);
+    // Closing the map on pointerup also light-dismisses the setup dialog underneath.
+    canvas.onclick = e => {
       if (!this.click) return;
+      this.click = null;
       const [x, y] = pos(e);
       let nearest = null, radius = 16;
       for (const mark of this.hits) {
+        const rect = mark.label;
+        if (rect && x >= rect[0] && x <= rect[2] && y >= rect[1] && y <= rect[3]) {
+          nearest = mark;
+          break;
+        }
         const d = Math.hypot(mark.x - x, mark.y - y);
         if (d < radius) { radius = d; nearest = mark; }
       }
-      if (nearest?.stop !== undefined) this.select(nearest.stop);
-      else if (nearest) {
-        this.focused = nearest.pin;
-        this.focus(nearest.pin.xy, .136);
-      }
+      if (nearest) this.select(nearest.i);
     };
-    canvas.onpointercancel = canvas.onlostpointercapture = e => pts.delete(e.pointerId);
     document.getElementById('zoom-in').onclick = () => this.zoom(1.75);
     document.getElementById('zoom-out').onclick = () => this.zoom(1 / 1.75);
     document.getElementById('zoom-fit').onclick = () => this.fit();
-    document.getElementById('downtown').onclick = () => {
-      this.focused = null;
-      this.scale = this.base;
-      this.focus(project(47.6061, -122.3361), Math.min(this.h / (this.w < 420 ? 5100 : 4500), this.w / 4570));
-    };
   }
 
   draw() {
@@ -494,15 +489,8 @@ export class RailMap {
     }
     for (const [i, points] of this.tracks.entries()) stroke(points, routes[i].bright, 4.3);
     if (scale > .09) stroke(stadiumDistrict.metroBridge, '#b0c7ce', Math.max(1.2, scale * 3));
-    for (const r of routes) for (const section of r.geo.sections) {
-      if (section.kind !== 'tunnel') continue;
-      stroke(section.points, '#272a47', 5);
-      c.setLineDash([5 / scale, 5 / scale]);
-      stroke(section.points, '#d5b5ff', 3);
-      c.setLineDash([]);
-    }
     c.restore();
-    const reserved = [[w - 50, 0, w, 135], [0, 0, 120, 44], [0, h - 32, 100, h], [w - 221, h - 19, w, h]];
+    const reserved = [[w - 50, 0, w, 135], [0, 0, 36, 44], [0, h - 32, 100, h], [w - 221, h - 19, w, h]];
     const visible = (x, y) => x >= -6 && x <= w + 6 && y >= -6 && y <= h + 6;
     const dot = (x, y, radius, inner, outer, strokeWidth, right) => {
       c.beginPath();
@@ -538,62 +526,30 @@ export class RailMap {
         c.fillStyle = fill;
         c.fillText(name, left, y + dy);
         reserved.push(rect);
-        return true;
+        return rect;
       }
       return false;
     };
-    const dots = [];
     const radius = clamp(2.4 + scale * 95, 2.8, 5);
     for (const [i, st] of this.stops.entries()) {
       const [x, y] = this.xy(st.xy);
       if (!visible(x, y)) continue;
       const current = i === this.index;
-      const tone = st.underground ? '#d5b5ff' : (second && st.services[0] === 2 ? second : route).bright;
-      const shared = second && !st.underground && st.services.length > 1;
+      const tone = second && st.services[0] === second.line ? second.bright : route.bright;
+      const shared = second && st.services.length > 1;
       if (current) dot(x, y, radius + 6, '#07182899', '#ffffffae', 1.75);
       dot(x, y, current ? radius + 1.4 : radius, current ? '#fff' : '#0b2231', tone, 2.1, shared && second.bright);
       reserved.push([x - 5, y - 5, x + 5, y + 5]);
-      this.hits.push({ x, y, stop: i });
-      dots.push({ x, y, st, current });
+      this.hits.push({ x, y, st, i, current });
     }
-    const pins = [];
-    for (const pin of landmarks) {
-      const [x, y] = this.xy(pin.xy);
-      if (!visible(x, y)) continue;
-      if (scale < .025 && !['needle', 'football', 'campus', 'airport', 'bellevue', 'husky'].includes(pin.kind)) continue;
-      if (scale < .012 && !['needle', 'football', 'campus', 'airport'].includes(pin.kind)) continue;
-      const r = scale < .02 ? 3.5 : 4.5;
-      c.save();
-      c.translate(x, y);
-      c.rotate(Math.PI / 4);
-      c.fillStyle = '#ffcd75';
-      c.strokeStyle = '#3d3326';
-      c.lineWidth = 1.4;
-      c.fillRect(-r, -r, r * 2, r * 2);
-      c.strokeRect(-r, -r, r * 2, r * 2);
-      c.restore();
-      reserved.push([x - 4, y - 4, x + 4, y + 4]);
-      this.hits.push({ x, y, pin });
-      pins.push({ pin, x, y });
-    }
-    const stationLabel = ({ st, current, x, y }, priority) => {
+    for (const priority of [true, false]) for (const mark of this.hits) {
+      const { st, current, x, y } = mark;
+      if ((current || this.terminals.has(st)) !== priority) continue;
       const name = w < 420 ? st.name.replace('International District/Chinatown', 'Intl. District').replace('International Boulevard', 'Int’l Blvd') : st.name;
       const color = current ? '#fff' : '#e2f0fa', size = current ? 12 : 10.8, weight = current ? 790 : 580;
-      if (!label(name, x, y, color, size, 1, 0, weight) && priority)
-        label(name, x, y, color, size, 0, -18, weight);
-    };
-    const main = dots.filter(d => d.current || this.terminals.has(d.st));
-    for (const dot of main) stationLabel(dot, true);
-    pins.sort((a, b) => Number(b.pin === this.focused) - Number(a.pin === this.focused));
-    for (const { pin, x, y } of pins) {
-      const stadium = pin.kind === 'football' || pin.kind === 'ballpark';
-      const dx = stadium ? Math.max(0, 115 * scale - 6) : 0;
-      if (dx && label(pin.name, x - dx, y, '#ffd683', 10.4, -1)) continue;
-      const side = pin.kind === 'cityHall' && scale > .23 ? 1 : -1;
-      if (!label(pin.name, x, y, '#ffd683', 10.4, side) && (stadium || pin === this.focused))
-        label(pin.name, x, y, '#ffd683', 11, 0, -22);
+      mark.label = label(name, x, y, color, size, 1, 0, weight);
+      if (!mark.label && priority) mark.label = label(name, x, y, color, size, 0, -18, weight);
     }
-    for (const dot of dots) if (!main.includes(dot)) stationLabel(dot);
     if (scale > .1) for (const district of districts) {
       for (const [name,x,z] of district.labels)
         label(name,...this.xy([x,z]),'#bed6dc',10.3,0);
@@ -665,9 +621,9 @@ export class RailMap {
     c.fillStyle = '#ecf9ff';
     c.font = '600 10px Inter, sans-serif';
     c.textAlign = 'center';
-    c.fillText('N', 104, 20);
+    c.fillText('N', 20, 20);
     c.beginPath();
-    c.moveTo(104, 24); c.lineTo(109, 38); c.lineTo(104, 35); c.lineTo(99, 38); c.closePath();
+    c.moveTo(20, 24); c.lineTo(25, 38); c.lineTo(20, 35); c.lineTo(15, 38); c.closePath();
     c.fill();
     c.fillText(`${miles} mi`, 15 + bar / 2, h - 21);
     c.fillRect(15, h - 13, bar, 1.5);

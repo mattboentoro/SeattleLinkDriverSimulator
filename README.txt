@@ -11,10 +11,10 @@ self-contained file includes its own 3D menu and requires WebGL 2.
 Voice announcements use the browser's speech support without pop-up captions.
 
 Tap Route Map beside Select Line in either setup dialog, or press M.
-Browse all 39 stations or filter by the 1 Line or 2 Line. The badges
-under each name show which lines stop there. Tap a station to zoom in
-without changing your run settings. Tap Seattle for a downtown close-up.
-While driving, tap the station name for your location and history.
+Browse all 39 stations or filter by the green 1 Line or blue 2 Line.
+Shared stops show both colors. Tap a station to zoom in, except in
+Practice setup, where tapping sets your starting station. While driving,
+tap the station name for your location and history.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
 In Orbit, look along the roof to see the pantographs follow the lower
 contact wire through curves and changes of grade on both tracks.
@@ -295,9 +295,12 @@ the far cab door repeats the station name. Drag to look around the car,
 including the wheelchair-access decal on the right.
 
 Practice Mode
-Choose a line and direction, then pick a starting station.
-The dropdown starts at the first station and includes every stop except
-the destination. Changing line or direction resets it to the first station.
+Choose a starting station from the dropdown or tap a station on the
+Route Map or its list to return to setup with that station selected.
+Shared stops use the filtered line, or your chosen line in All Stations.
+Picking a stop on the other branch switches lines. Picking a terminal
+sets the direction leaving that station. The dropdown excludes the
+destination. Changing line or direction manually resets the starting stop.
 Hold Power to depart immediately. Intermediate stops are optional. When stopped within
 23 ft of a marker, you can practice the doors without waiting for boarding.
 Close them before applying power. Signals, speed limits and collision

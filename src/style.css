@@ -362,12 +362,9 @@ dialog[data-page="map"] { width:min(1050px,calc(100% - 32px)); height:min(856px,
 #route-map { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
 #route-map:active { cursor:grabbing; }
 .map-controls { position:absolute; top:10px; right:10px; display:grid; gap:5px; }
-.map-controls button,#downtown { background:#091b2de8; border:1px solid #456073; border-radius:9px; box-shadow:0 2px 8px #03111c44; }
-.map-controls button { width:35px; height:35px; font-size:22px; }
-.map-controls button:hover,#downtown:hover { background:#1a374c; }
+.map-controls button { width:35px; height:35px; font-size:22px; background:#091b2de8; border:1px solid #456073; border-radius:9px; box-shadow:0 2px 8px #03111c44; }
+.map-controls button:hover { background:#1a374c; }
 .map-controls svg { width:18px; }
-#downtown { position:absolute; top:10px; left:10px; height:33px; padding:0 12px; font-size:12px; font-weight:670; }
-#downtown::before { content:""; width:7px; height:7px; background:var(--amber); transform:rotate(45deg); }
 .credit { position:absolute; right:0; bottom:0; max-width:min(330px,100%); max-height:100%; overflow:auto;
   color:#cce2ed; background:#0b2032db; font-size:10px; border-top-left-radius:6px; }
 .credit summary { padding:3px 7px; cursor:pointer; }
@@ -377,16 +374,14 @@ dialog[data-page="map"] { width:min(1050px,calc(100% - 32px)); height:min(856px,
 .legend { display:flex; justify-content:center; gap:clamp(8px,2vw,22px); color:#c6d7e4; font-size:11px; margin-top:10px; }
 .legend span { display:flex; align-items:center; gap:6px; }
 .legend span::before { content:""; border:2px solid var(--line); border-radius:50%; width:6px; height:6px; }
-.legend span:nth-child(2)::before { border-color:#d5b5ff; }
-.legend span:last-child::before { background:#ffcd75; border:1px solid #ffcd75; transform:rotate(45deg); border-radius:0; }
+.legend span + span::before { border-color:var(--second-line); }
 #stop-list { overflow:auto; min-height:0; padding:5px 7px 5px 0; scrollbar-width:thin; border-block:1px solid var(--border); overscroll-behavior:contain; }
 #stop-list > * { position:relative; width:100%; display:flex; align-items:center; justify-content:flex-start; gap:13px; padding:10px 12px; min-height:43px; font-size:14px; border-radius:9px; text-align:left; font-weight:570; }
 #stop-list .pin { display:block; width:13px; height:13px; border:3px solid var(--line); background:var(--ink); border-radius:50%; z-index:1; flex:none; }
-#stop-list .underground .pin { border-color:#d5b5ff; }
 #stop-list > *::before { content:""; position:absolute; background:var(--line); width:3px; top:0; bottom:0; left:17px; }
 #stop-list > *:first-child::before,#stop-list [data-lines="1"] + [data-lines="2"]::before { top:50%; }
 #stop-list > *:last-child::before,#stop-list [data-lines="1"]:has(+ [data-lines="2"])::before { bottom:50%; }
-#stop-list .current { color:var(--mint); background:#1b4046; }
+#stop-list .current { color:var(--line); background:color-mix(in srgb,var(--line) 15%,transparent); }
 #stop-list .current .pin,#stop-list .served .pin { background:white; }
 #stop-list .before { color:#95a7bc; }
 #stop-list .missed { color:var(--red); }
@@ -397,7 +392,7 @@ dialog[data-page="map"] { width:min(1050px,calc(100% - 32px)); height:min(856px,
 #stop-list .badge { height:17px; font-size:11px; font-weight:720; }
 #stop-list [data-lines="2"] { --line:var(--second-line); }
 #stop-list [data-lines="12"]::before { left:16.5px; width:4px; background:linear-gradient(90deg,var(--line) 50%,var(--second-line) 50%); }
-#stop-list [data-lines="12"]:not(.underground) .pin { border-top-color:var(--second-line); border-right-color:var(--second-line); transform:rotate(45deg); }
+#stop-list [data-lines="12"] .pin { border-top-color:var(--second-line); border-right-color:var(--second-line); transform:rotate(45deg); }
 #map-done { min-height:45px; align-self:flex-end; width:var(--list-width); }
 
 /* Pause menu */

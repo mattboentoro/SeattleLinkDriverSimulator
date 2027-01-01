@@ -35,7 +35,8 @@ async function launchFromMenu() {
   });
   await page.goto(menu);
   assert.ok(await page.isVisible('#home') && await page.isHidden('#loading'));
-  assert.deepEqual(requests,['index.html','menu-tablet.webp']);
+  // Chrome may request the tab icon before or after the first menu paint.
+  assert.deepEqual(requests.filter(file => file !== 'favicon.png'), ['index.html','menu-tablet.webp']);
   assert.ok(await page.isHidden('#map-button'));
   const startGap = selector => page.locator(selector).evaluate(control =>
     document.getElementById('start').getBoundingClientRect().top - control.getBoundingClientRect().bottom);
@@ -53,6 +54,10 @@ async function launchFromMenu() {
   await page.click('#map-credits summary');
   assert.ok(await page.isVisible('#download-data'));
   assert.equal(await page.getAttribute('#download-data','href'),'Link-Driver-map.json');
+  assert.ok(!requests.includes('station-blocks.js'));
+  await page.locator('#stop-list button').filter({hasText:'Stadium'}).click();
+  await page.waitForFunction(()=>window.stationBlocks?.tiles.length>0);
+  assert.ok(await page.isVisible('#map-panel'));
   await page.keyboard.press('Escape');
   assert.ok(await page.isHidden('#panel') && await page.isVisible('#setup'));
   assert.equal(await selectedLevel(), 'Hard');
@@ -64,17 +69,24 @@ async function launchFromMenu() {
   await page.click(practice);
   assert.ok(await page.isHidden('#difficulty'));
   assert.equal(await startGap('#training-origin'),mainGap);
-  await page.click('[data-line="2"]');
   await page.click('[data-terminal="other"]');
-  await page.selectOption('#training-origin',{label:'Judkins Park'});
+  await page.selectOption('#training-origin',{label:'Stadium'});
   await page.locator('#setup').getByRole('button',{name:'Route Map',exact:true}).click();
   assert.ok(await page.isHidden('#download-data'));
-  assert.ok(!requests.includes('station-blocks.js'));
-  await page.locator('#stop-list button').filter({hasText:'Stadium'}).click();
-  await page.waitForFunction(()=>window.stationBlocks?.tiles.length>0);
+  assert.match(await page.innerText('#map-note'), /starting station/i);
+  assert.equal(await page.textContent('#stop-list .current > span:not(.pin)'), 'Stadium');
+  await page.click('[data-filter="2"]');
+  assert.equal(await page.locator('#stop-list .current').count(), 0);
   await page.click('#map-done');
-  assert.ok(await page.isVisible('#setup'));
+  assert.equal(await page.textContent('#training-origin option:checked'), 'Stadium');
+  assert.equal(await page.getAttribute('[data-line="1"]','aria-pressed'), 'true');
+  // Stadium and Judkins Park share stop code 54, but are on different branches.
+  await page.click('#map-button');
+  await page.locator('#stop-list button').filter({hasText:'Judkins Park'}).click();
+  assert.ok(await page.isHidden('#panel') && await page.isVisible('#setup'));
   assert.equal(await page.textContent('#setup-title'),'Practice Mode');
+  assert.equal(await page.getAttribute('[data-line="2"]','aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('[data-terminal="other"]','aria-pressed'), 'true');
   assert.equal(await page.locator('#training-origin option:checked').textContent(),'Judkins Park');
   assert.ok(!requests.includes('Link-Driver.html'));
   assert.deepEqual(analytics, []);
@@ -182,7 +194,9 @@ async function play(mobile) {
   await click(mainGame);
   await click('#map-button');
   const stationNames = () => page.locator('#stop-list button > span:not(.pin)').allTextContents();
+  const legend = () => page.locator('#map-panel .legend span').allTextContents();
   const network = await stationNames();
+  assert.deepEqual(await legend(), ['1 Line', '2 Line']);
   assert.equal(network.length, 39);
   assert.equal(new Set(network).size, 39);
   assert.equal(await page.getAttribute('[data-filter="all"]', 'aria-pressed'), 'true');
@@ -194,7 +208,7 @@ async function play(mobile) {
     return one.top >= name.bottom && one.left === name.left && one.top === two.top &&
       one.right < two.left && one.height <= name.height && two.height <= name.height;
   }));
-  assert.doesNotMatch(await page.innerText('#stop-list'), /Elevated|At grade|Underground|Open cut/i);
+  assert.doesNotMatch(await page.innerText('#map-panel'), /Seattle|Landmark|Elevated|At grade|Underground|Open cut/i);
   await screenshot('route');
   await click('#stop-list button:last-child');
   assert.ok((await get('#stop-list .current')).startsWith('Downtown Redmond'));
@@ -205,14 +219,16 @@ async function play(mobile) {
     assert.equal(names.length, count);
     assert.equal(names[0], north);
     assert.equal(names.at(-1), terminal);
-    assert.equal(await page.locator('#stop-list .underground').count(), line === 1 ? 9 : 8);
+    assert.deepEqual(await legend(), [`${line} Line`]);
+    assert.ok(await page.locator('#stop-list .pin').evaluateAll(pins =>
+      pins.every(pin => getComputedStyle(pin).borderColor === getComputedStyle(pins[0]).borderColor)));
     assert.ok(names.includes(line === 1 ? 'Stadium' : 'Judkins Park'));
     assert.ok(!names.includes(line === 1 ? 'Judkins Park' : 'Stadium'));
   }
   await click('[data-filter="all"]');
   assert.deepEqual(await stationNames(), network);
-  await click('#downtown');
-  await screenshot('city');
+  await click('#zoom-in');
+  await click('#zoom-fit');
   const station = mobile ? 'Bellevue Downtown' : 'Beacon Hill';
   const stop = page.locator('#stop-list button').filter({ hasText: station });
   if (mobile) await stop.tap();
@@ -566,7 +582,10 @@ async function play(mobile) {
   }
   await click('#stations');
   assert.doesNotMatch(await page.innerText('#map-panel'), /served|missed|\+10/i);
+  await click('#stop-list button:first-child');
+  assert.ok(await page.isVisible('#map-panel'));
   await click('#map-done');
+  assert.equal(await get('#station'), north);
   await click('#pause-btn');
   assert.doesNotMatch(await page.innerText('#pause-panel'), /Line to|Training|points/i);
   if (mobile) await page.setViewportSize({ width: 568, height: 320 });
@@ -601,17 +620,39 @@ async function play(mobile) {
   await click('#pause-panel [data-home]');
   await click(practice);
   await click('#map-button');
+  // Use the painted label's position, not a fixed viewport coordinate.
+  const map = page.locator('#route-map');
+  const position = await map.evaluate((canvas, name) => {
+    const c = canvas.getContext('2d'), draw = c.fillText;
+    let point;
+    c.fillText = function (text, x, y, ...args) {
+      if (text === name) point = { x: x + this.measureText(text).width / 2, y };
+      draw.call(this, text, x, y, ...args);
+    };
+    document.getElementById('zoom-fit').click();
+    c.fillText = draw;
+    return point;
+  }, north);
+  assert.ok(position);
+  if (mobile) await map.tap({ position });
+  else await map.click({ position });
+  assert.ok(await page.isVisible('#setup') && await page.isHidden('#panel'));
+  assert.equal(await origin.locator('option:checked').textContent(), north);
+  assert.equal(await page.getAttribute('[data-terminal="north"]','aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('[data-line][aria-pressed=true]','data-line'), mobile ? '2' : '1');
+  if (mobile) await click('[data-terminal="other"]');
+  await click('#map-button');
   const airport = page.locator('#stop-list button').filter({ hasText: 'SeaTac/Airport' });
   if (mobile) await airport.tap();
   else await airport.click();
-  await screenshot('airport-map');
-  await click('#map-done');
-  if (mobile) await click('[data-line="1"]');
-  await click(`[data-terminal="${mobile ? 'other' : 'north'}"]`);
-  assert.equal(await origin.inputValue(), '0');
-  await origin.selectOption({ label: 'SeaTac/Airport' });
+  assert.ok(await page.isVisible('#setup') && await page.isHidden('#panel'));
+  assert.equal(await page.getAttribute('[data-line="1"]','aria-pressed'), 'true');
+  assert.equal(await origin.locator('option:checked').textContent(), 'SeaTac/Airport');
   await click('#start');
   assert.equal(await get('#station'), 'SeaTac/Airport');
+  await click('#stations');
+  await screenshot('airport-map');
+  await click('#map-done');
   await page.keyboard.press('4');
   await page.waitForFunction(() => document.querySelector('#view-name').textContent === 'Orbit');
   await click('#door');

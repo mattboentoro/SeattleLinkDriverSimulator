@@ -23,6 +23,7 @@ const scoreQueue = [];
 let route = makeRoute(1), drive, view, map, onLaunch;
 let page, backToPause, animation, lastFrame, toastUntil, scoreUntil, approach;
 const playing = () => drive?.state === 'driving' && !panel.open;
+const pickingOrigin = () => !drive && setup.open && setup.dataset.mode === 'practice';
 // Training also accepts a hardware keyboard in touch emulation.
 const canHideHud = () => playing() && (drive.training || desktop.matches);
 
@@ -71,6 +72,20 @@ function openSetup(mode) {
 }
 
 function selectStop(i) {
+  const stop = map.stops[i];
+  if (pickingOrigin()) {
+    // A line filter resolves shared stops; otherwise keep the configured line when possible.
+    const preferred = map.routes.length === 1 ? map.routes[0].line : route.line;
+    const line = stop.services.includes(preferred) ? preferred : stop.services[0];
+    // IDs count from Lynnwood. At either terminal only the departing direction is valid.
+    const last = lines[line].stops.length - 1;
+    const reverse = stop.id === last || (stop.id !== 0 && route.reverse);
+    if (line !== route.line || reverse !== route.reverse) selectRoute(line, reverse);
+    trainingOrigin.selectedIndex = reverse ? last - stop.id : stop.id;
+    dismiss();
+    trainingOrigin.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   const list = el('stop-list');
   if (!drive) {
     const previous = list.children[map.index];
@@ -79,31 +94,35 @@ function selectStop(i) {
     list.children[i].classList.add('current');
     list.children[i].setAttribute('aria-pressed', true);
   }
-  map.focused = null;
   map.index = i;
-  map.focusStop(map.stops[i]);
+  map.focusStop(stop);
   list.children[i].scrollIntoView({ block: 'nearest' });
 }
 
 function showMap(filter = 'all') {
-  // Browsing the network must not change the line, direction or run origin.
   const routes = drive ? [route] : filter === 'all' ? [makeRoute(1), makeRoute(2)] : [makeRoute(Number(filter))];
+  const origin = pickingOrigin() ? route.stops[trainingOrigin.selectedIndex] : null;
   el('map-credits').open = false;
   el('map-filters').hidden = !!drive;
   for (const button of all('[data-filter]')) button.setAttribute('aria-pressed', button.dataset.filter === filter);
-  text(el('map-note'), !drive ? 'Select a station to zoom in.' :
+  text(el('map-note'), origin ? 'Select a starting station.' : !drive ? 'Select a station to zoom in.' :
     drive.training ? 'Training · Intermediate stops are optional.' : `${drive.served} served · ${drive.missed} missed`);
-  map.show(routes, drive);
+  map.show(routes, drive, origin);
   text(el('direction'), drive ? `To ${route.destination}` : `${map.stops.length} Stations`);
-  el('map-panel').style.setProperty('--line', routes[0].bright);
-  if (routes.length > 1) el('map-panel').style.setProperty('--second-line', routes[1].bright);
+  const mapPanel = el('map-panel');
+  mapPanel.style.setProperty('--line', routes[0].bright);
+  if (routes.length > 1) mapPanel.style.setProperty('--second-line', routes[1].bright);
+  mapPanel.querySelector('.legend').replaceChildren(...routes.map(r => {
+    const key = document.createElement('span');
+    key.textContent = `${r.line} Line`;
+    return key;
+  }));
   const list = el('stop-list');
   list.replaceChildren();
   for (const [i, st] of map.stops.entries()) {
     const item = document.createElement('button');
     const status = drive?.results[i] ?? 'next';
     item.className = i === map.index ? 'current' : status;
-    if (st.underground) item.classList.add('underground');
     const pin = document.createElement('span'), name = document.createElement('span'), tag = document.createElement('small');
     pin.className = 'pin';
     name.textContent = st.name;
