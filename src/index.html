@@ -247,21 +247,51 @@
     </div>
     <section id="help-panel" class="panel-body" hidden>
       <div class="help-step"><span>1</span>
-        <div data-service><b>Serve the Platform</b><p>Open the doors <kbd>D</kbd>. Let passengers off and on, then close the doors <kbd>D</kbd> for <em>+10 points</em>.</p>
-          <p>The clock starts when the doors close. It includes planned red-light stops, adds 30 seconds on Easy, 10 on Medium or none on Hard, then rounds up to 30-second intervals. Stop with at least 30 seconds left for <em>+10 Early</em>.</p>
-          <p>At each stop after the first, aim for the green center for <em>+10 Perfect Stop</em> or the teal ends for <em>+5 Good Stop</em>. Both the stop bonus and Early are paid when the doors fully open.</p></div>
-        <div data-training hidden><b>Practice at Your Own Pace</b><p>Choose a starting station before the last stop. Hold power to leave immediately. Skip intermediate stops or practice the doors with <kbd>D</kbd> while stopped at a platform.</p></div>
+        <div data-service>
+          <b>Serve the Platform</b>
+          <ul>
+            <li>Press <kbd>D</kbd> to open and close doors for <strong>+10 points</strong>.</li>
+            <li>Beat the clock for <strong>+10 Early</strong> (timers get tighter on higher difficulties).</li>
+            <li>Stop inside the colored markers: green center for <strong>+10 points</strong>, teal ends for <strong>+5 points</strong>.</li>
+          </ul>
+        </div>
+        <div data-training hidden>
+          <b>Practice at Your Own Pace</b>
+          <ul>
+            <li>Choose a starting station before the last stop.</li>
+            <li>Hold power to leave immediately.</li>
+            <li>Skip intermediate stops or practice the doors with <kbd>D</kbd> while stopped at a platform.</li>
+          </ul>
+        </div>
       </div>
-      <div class="help-step"><span>2</span><div><b>Drive Smoothly</b><p>Hold <kbd>Space</kbd> to build power. Release to coast down to 15 mph. Below that, coasting holds your speed. Use short presses of <kbd>Backspace</kbd> to brake. <span data-service>At speed, reaching 60% brake jolts passengers. </span>Release and reapply if Brake turns red. The on-screen pedals work the same way.</p></div></div>
-      <div class="help-step"><span>3</span><div><b>Follow the Signals</b><p>At the Chinatown junction, stop at the yellow marker in both directions. Keep the doors closed and wait three seconds for green. Passing this red light resets you at the marker<span data-service> and costs 50 points</span>. Work stops and blocked crossings vary each run.<span data-service> Each eligible stretch has a 25% chance of a stop on Easy, 50% on Medium and 75% on Hard.</span> At stations, stop within the colored dots, up to 23 ft from the marker.</p></div></div>
-      <div class="help-step"><span>4</span><div><b>Look Around</b><p>Use the camera menu, <kbd>C</kbd> or <kbd>1</kbd>–<kbd>4</kbd>. Drag in the cab, passenger or orbit view. Tap Recenter or press <kbd>1</kbd> to look forward in the cab. Pinch or scroll to zoom in orbit. Tap the station name or press <kbd>M</kbd> for the map. Pause with <kbd>Esc</kbd>.</p>
-        <p class="hud-hint">Press <kbd>H</kbd> to hide or show the controls. Hover at the top edge for controls or bottom center for Recenter. <span data-service>With controls hidden, the clock appears at 0:29 and score notifications also show your new total.</span></p>
-      </div></div>
-      <div class="rules" data-service>
-        <b>Serve the final station with points left to win.</b>
-        <p>Start with 100 points. Your run ends if your score reaches zero.</p>
-        <p>Collision −50 · Missed stop −20 · Late −10 once per station · Passenger jolt from hard braking −5 · Speeding −5 per interval.</p>
+      <div class="help-step"><span>2</span>
+        <div>
+          <b>Drive Smoothly</b>
+          <ul>
+            <li>Hold <kbd>Space</kbd> to accelerate; release to coast.</li>
+            <li>Tap <kbd>Backspace</kbd> to brake.<span data-service> Avoid harsh braking to prevent penalty.</span></li>
+          </ul>
+        </div>
       </div>
+      <div class="help-step"><span>3</span>
+        <div>
+          <b>Follow the Signals</b>
+          <ul>
+            <li>Stop at yellow markers and wait for green with doors closed.</li>
+            <li>Expect random work stops and blocked crossings<span data-service>; higher difficulties mean more frequent delays</span>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="help-step"><span>4</span>
+        <div>
+          <b>Look Around</b>
+          <ul>
+            <li>Switch cameras with <kbd>C</kbd> or <kbd>1–4</kbd>; drag to look, zoom in orbit, press <kbd>1</kbd> to recenter.</li>
+            <li>Open the map with <kbd>M</kbd> (or tap the station name); pause with <kbd>Esc</kbd>.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="rules" data-service><b>Win condition:</b> Reach the final station with points remaining (start at <strong>100</strong>; <strong>0</strong> ends the run).</p>
       <!-- download -->
       <button class="primary" id="understood">Got It</button>
     </section>
