@@ -22,6 +22,13 @@ test('only production advertises the public home page, even when a preview reuse
   assert.ok(Buffer.byteLength(index)<2_000_000);
   assert.doesNotMatch(index,/noindex|<canvas id="scene"|WebGLRenderer|data:image\/webp;base64/);
   assert.ok(index.includes(`rel="canonical" href="${origin}/"`));
+  const icons = [...index.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g)];
+  assert.deepEqual(icons.map(([,href]) => new URL(href,origin).href),[`${origin}/favicon.png`]);
+  const png = await readFile(site('favicon.png'));
+  assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16),192);
+  assert.equal(png.readUInt32BE(20),192);
+  assert.equal((await readFile(site('favicon.ico'))).toString('hex',0,4),'00000100');
   assert.ok(index.includes('<main id="home">'));
   assert.ok(index.includes('data-line="1"') && index.includes('data-line="2"'));
   assert.ok(index.includes('Start Main Game') && index.includes('Start Practice Mode'));
@@ -43,7 +50,9 @@ test('only production advertises the public home page, even when a preview reuse
   assert.ok(game.includes('<meta name="robots" content="noindex">'));
   assert.ok(game.includes('<canvas id="scene"') && game.includes('data:image/webp;base64'));
   assert.doesNotMatch(game,analytics);
-  assert.doesNotMatch(await readFile(join(output,'Link-Driver.html'),'utf8'),analytics);
+  const offline = await readFile(join(output,'Link-Driver.html'),'utf8');
+  assert.doesNotMatch(offline,analytics);
+  for (const html of [game,offline]) assert.match(html,/<link rel="icon"[^>]*href="data:image\/svg\+xml;base64,/);
 
   await build('deploy-preview',origin);
   const preview = await read('index.html');

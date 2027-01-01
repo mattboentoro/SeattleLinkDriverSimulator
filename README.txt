@@ -411,8 +411,11 @@ it is separate. A missed stop starts the next countdown immediately.
 Artwork
 artwork\seattle-link-simulator.png is the 1080 x 1080 square logo.
 Use artwork\seattle-link-simulator.svg to scale it without losing detail.
-The build uses the full logo on the loading screen and a transparent,
-text-free crop of the same artwork for the browser tab.
+The loading screen uses the full logo. The game embeds a transparent,
+text-free SVG crop for offline tabs. The home page links to the same
+crop as artwork\favicon.png (192 x 192) for search engines. The build
+also publishes artwork\favicon.ico at the site root for clients that
+request the default icon.
 artwork\link-driver-poster.png is a 1080 x 1350 (4:5) social post featuring
 the game's Link train, Seattle skyline and both routes.
 The menu WebP sheets are renders of the game's title scene without the
@@ -438,7 +441,9 @@ Deploy previews and builds without a public URL are marked noindex and
 omit the sitemap. No server, API keys or build-time map downloads are needed.
 To verify the production site in Google Search Console, use the HTML file
 method. The public build publishes googlec02203834a8b2794.html at the site
-root. Keep it deployed after verification.
+root. Keep it deployed after verification. After updating the favicon,
+keep its URL stable and request indexing of the home page in Search
+Console's URL Inspection tool.
 
 Website analytics
 Only the Netlify production home page loads the Google tag for the GA4

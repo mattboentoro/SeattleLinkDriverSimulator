@@ -38,7 +38,7 @@ const icon = logo.replace('viewBox="0 0 1080 1080"', 'viewBox="115 -2.5 840 840"
   .replace('fill="url(#night)"', 'fill="none"')
   .replace(/<g id="(?:destination|wordmark)".*?<\/g>/gs, '')
   .replace(/<desc .*?<\/desc>/s, '<desc id="desc">Link train, Space Needle and Mount Rainier</desc>');
-const poster = 'link-driver-poster.png';
+const favicon = 'favicon.png', poster = 'link-driver-poster.png';
 const game = {
   '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Seattle Link Simulator',
   description: 'Drive Seattle Link light rail in a free 3D train simulator. Play the 1 and 2 Lines from Lynnwood to Federal Way or Redmond in your browser.',
@@ -71,19 +71,20 @@ const analytics = CONTEXT === 'production' ? `<script async src="https://www.goo
     gtag('js', new Date());
     gtag('config', '${measurementId}');
   </script>` : '';
-const template = html.replace('ICON_DATA', Buffer.from(icon).toString('base64'))
-  .replace('LOGO_DATA', Buffer.from(logo).toString('base64'))
+const template = html.replace('LOGO_DATA', Buffer.from(logo).toString('base64'))
   .replace('GAME_DESCRIPTION',game.description)
   .replace('<!-- style -->', () =>
     `<style>${css.replace('INTER_DATA',ui).replace('BARLOW_DATA',display).replace('HEADING_DATA',heading).replace('HIGHWAY_DATA',highway)}</style>`)
   .replace('<!-- licenses -->', () => `<!--\n${licenses.join('\n\n').replaceAll('-->', '-- >')}\n-->`);
 const page = template.replace('<!-- analytics -->', '')
+  .replace('<!-- favicon -->', `<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,${Buffer.from(icon).toString('base64')}">`)
   .replace('<!-- scene -->','<canvas id="scene" aria-label="3D light rail simulation"></canvas>')
   .replace('id="loading" role="status" hidden','id="loading" role="status"')
   .replace('id="home"','id="home" hidden')
   .replace('<!-- bundle -->', () => code);
 const index = template.replace('<!-- analytics -->', () => analytics)
   .replace('<!-- metadata -->', () => metadata)
+  .replace('<!-- favicon -->', `<link rel="icon" type="image/png" sizes="192x192" href="${favicon}">`)
   .replace('<!-- scene -->','<div id="scene" class="preview" role="img" aria-label="Link train on the Seattle waterfront"></div>')
   .replace('id="download-data"', 'id="download-data" href="Link-Driver-map.json"')
   .replace('<!-- download -->','<p class="fine"><a href="Link-Driver.html" download="Link-Driver.html">Download the game for offline play</a></p>')
@@ -100,7 +101,7 @@ await Promise.all([
   writeFile(join(site, 'Link-Driver-map.json'), JSON.stringify({...basemap,stationBlocks:JSON.parse(blocks),landmarks})),
   writeFile(join(site, 'station-blocks.js'),`window.stationBlocks=${blocks};`),
   copyFile('src/seattle-metro.webp',join(site,'seattle-metro.webp')),
-  ...[poster,'menu-wide.webp','menu-tablet.webp','menu-phone.webp'].map(file => copyFile(`artwork/${file}`,join(site,file))),
+  ...[favicon,'favicon.ico',poster,'menu-wide.webp','menu-tablet.webp','menu-phone.webp'].map(file => copyFile(`artwork/${file}`,join(site,file))),
   home ? copyFile(join('src',verificationFile),verification) : rm(verification,{force:true}),
   writeFile(join(site, 'robots.txt'), `User-agent: *\nAllow: /\n${home ? `Sitemap: ${home}sitemap.xml\n` : ''}`),
   home ? writeFile(sitemap, `<?xml version="1.0" encoding="UTF-8"?>
