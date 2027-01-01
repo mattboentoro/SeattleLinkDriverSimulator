@@ -345,7 +345,7 @@ dialog[data-page="help"] { width:min(590px,calc(100% - 26px)); }
 .help-step ul { margin:3px 0 0; padding-left:1.2em; color:#bbcedc; font-size:clamp(13px,3.3vw,14px); line-height:1.45; text-wrap:pretty; }
 .help-step li + li { margin-top:3px; }
 .help-step strong { color:var(--mint); white-space:nowrap; }
-.rules { background:#1a3146; border-radius:11px; padding:13px 16px; text-wrap:balance; }
+.rules { background:#1a3146; border-radius:11px; padding:13px 16px; }
 .panel-body .fine { font-size:12px; color:#97afc1; }
 .fine a { color:#c1e7eb; text-decoration:underline; }
 .map-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
