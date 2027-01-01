@@ -8,7 +8,11 @@ Drive Again keeps your difficulty. Practice Mode lets you pick a starting
 station instead.
 The website loads Link-Driver.html only when you start a run. This
 self-contained file includes its own 3D menu and requires WebGL 2.
-Voice announcements use the browser's speech support without pop-up captions.
+Listen for a descending two-note chime before each announcement. Both
+lines use the same onboard voice, included in the game for offline play.
+At the start you'll hear the station, line and destination. After departure
+you'll hear the next stop, and on approach you'll hear which doors to use.
+Pausing or muting cancels the current announcement.
 
 Tap Route Map beside Select Line in either setup dialog, or press M.
 Browse all 39 stations or filter by the green 1 Line or blue 2 Line.
@@ -301,8 +305,8 @@ and speed limits, not the road signs, to drive the train.
 Cabin view
 Press 3 to look down the aisle. The overhead LCD highlights the current
 or next stop, with station numbers and connecting lines. The green EXIT
-panel appears on the edge nearest the platform doors with the "Now
-arriving" announcement, even with sound off. Its arrow points toward
+panel appears on the edge nearest the platform doors at the start of the
+"Now entering" announcement, even with sound off. Its arrow points toward
 the doors from either face of the display. Blue door lights turn green on
 the boarding side when the doors are open. A smaller amber display above
 the far cab door repeats the station name. Drag to look around the car,
@@ -581,6 +585,23 @@ rigs\standard\weights.default.json and the uncompressed *-young.target
 files from targets\macrodetails for the four shapes listed in the script.
 Copy the diffuse PNG from each corresponding system pack skins\young_*
 folder, using the folder name as the PNG filename (e.g. young_asian_male.png).
+
+Onboard announcements
+The game synthesizes the two-note cue with Web Audio. The timing and
+phrasing are based on publicly released Link train sounds:
+https://kevin.wallace.seattle.wa.us/foi/link-sounds/
+The voice is original synthesized speech, not a recording from a train
+or video. The game plays phrases from src\announcements.mp3 using the
+offsets and durations in src\announcement-cues.json. Browser speech is
+a fallback if the device cannot decode the track.
+
+To regenerate both files, use a separate Python environment with numpy,
+onnxruntime, scipy and soundfile (0.13+ with MP3 support). Download
+onnx/model.onnx, tokenizer.json, voices/af_kore.bin and voices/af_heart.bin
+from the Apache-2.0 Kokoro model below into one folder. Run
+python tools\pack_announcements.py <folder>. The normal build and game
+do not need Python, the model or an online speech service.
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
 
 Train and lettering
 Standard platform signs and arrival monitors use a condensed setting of

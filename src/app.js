@@ -302,7 +302,7 @@ function start(training, origin, difficulty) {
   camera(0);
   draw();
   beginLoop();
-  sound.announce(`${drive.stop.name}. ${route.line} Line to ${route.destination}.`);
+  sound.announce(drive.stop.name, `${route.line} Line to ${route.destination}`);
 }
 
 function clearInputs() {
@@ -335,10 +335,8 @@ function frame(now) {
       scoreQueue.push(event);
       continue;
     }
-    sound.event(event);
-    if (['next', 'arrive'].includes(event.type)) {
-      sound.announce(`${event.type === 'next' ? 'Next stop' : 'Now arriving'}: ${event.text}`);
-    } else if (event.type === 'warning') toast(event.text);
+    sound.event(event, drive.stop.side);
+    if (event.type === 'warning') toast(event.text);
   }
   drive.events.length = 0;
   // Door opening can earn both a stop bonus and Early in the same frame.
@@ -695,6 +693,7 @@ export function initializeMenu(loadDetails, trackLaunch) {
 }
 
 export function initialize(View, assets) {
+  sound.announcements = assets.announcements;
   // Don't leave a live, unmonitored WebGL context waiting for image decoding.
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) {

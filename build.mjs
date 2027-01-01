@@ -16,7 +16,7 @@ const read = file => readFile(file, 'utf8');
 const base64 = async file => (await readFile(file)).toString('base64');
 const bundle = async entry => {
   const result = await build({ entryPoints: [entry], bundle: true, minify: true, write: false,
-    loader: { '.svg': 'dataurl', '.webp': 'dataurl', '.hdr': 'dataurl', '.woff2': 'dataurl' },
+    loader: { '.svg': 'dataurl', '.webp': 'dataurl', '.hdr': 'dataurl', '.woff2': 'dataurl', '.mp3': 'binary' },
     format: 'iife', target: 'es2020', legalComments: 'none' });
   return `<script>${result.outputFiles[0].text}</script>`;
 };

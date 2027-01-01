@@ -1,8 +1,23 @@
+import cues from './announcement-cues.json' with { type: 'json' };
+
+// Decode once at the recording's sample rate, without opening the speakers
+// before the player starts a run.
+export async function decodeAnnouncements(bytes) {
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!Offline) return null;
+  try {
+    return await new Offline(1, 1, 24000).decodeAudioData(bytes.buffer);
+  } catch (error) {
+    console.warn('Could not decode the onboard announcements; using browser speech.', error);
+    return null;
+  }
+}
+
 export class Sound {
   constructor() {
     this.enabled = true;
     this.paused = true;
-    this.speech = window.speechSynthesis;
+    this.announcementSources = [];
   }
   unlock() {
     if (!this.enabled) return;
@@ -48,7 +63,7 @@ export class Sound {
   setPaused(paused) {
     this.paused = paused;
     if (paused || !this.enabled) {
-      this.speech?.cancel();
+      this.stopAnnouncement();
       this.rain?.gain.setTargetAtTime(0, this.ctx.currentTime, .024);
     }
     if (!paused) this.unlock();
@@ -85,12 +100,63 @@ export class Sound {
       osc.stop(t + length + .018);
     });
   }
-  announce(text) {
+  stopAnnouncement() {
+    for (const source of this.announcementSources) {
+      source.onended = null;
+      source.stop();
+    }
+    this.announcementSources.length = 0;
+    this.speech?.cancel();
+  }
+  announce(...phrases) {
     if (!this.enabled || this.paused) return;
-    this.chime([660, 880], .15, .61);
+    this.stopAnnouncement();
+    const ctx = this.ctx;
+    if (!ctx) return this.speak(phrases);
+
+    // A bell-like high-low cue, with a softer octave and a faint third harmonic.
+    const tone = ctx.createOscillator(), volume = ctx.createGain();
+    this.bell ??= ctx.createPeriodicWave(new Float32Array(4), Float32Array.of(0, 1, .28, .04));
+    tone.setPeriodicWave(this.bell);
+    tone.connect(volume).connect(this.master);
+    const start = ctx.currentTime;
+    let at = start;
+    for (const frequency of [440, 330]) {
+      tone.frequency.setValueAtTime(frequency, at);
+      volume.gain.setValueAtTime(0, at);
+      volume.gain.linearRampToValueAtTime(.22, at + .022);
+      volume.gain.exponentialRampToValueAtTime(.075, at + .36);
+      volume.gain.exponentialRampToValueAtTime(.032, at + .76);
+      volume.gain.linearRampToValueAtTime(0, at + .82);
+      at += .83;
+    }
+    tone.start(start);
+    tone.stop(at);
+    this.announcementSources.push(tone);
+
+    const missing = phrases.find(phrase => !cues[phrase]);
+    if (missing) console.warn('Missing onboard announcement:', missing);
+    if (!this.announcements || missing) {
+      tone.onended = () => this.speak(phrases);
+      return;
+    }
+    // Use the audio clock for the whole call, including the pauses between
+    // phrases. Stopping the scheduled sources also cancels words not yet heard.
+    for (const phrase of phrases) {
+      const [offset, duration] = cues[phrase];
+      const source = ctx.createBufferSource();
+      source.buffer = this.announcements;
+      source.connect(this.master);
+      source.start(at, offset, duration);
+      this.announcementSources.push(source);
+      at += duration;
+    }
+  }
+  speak(phrases) {
+    this.speech ??= window.speechSynthesis;
     if (!this.speech || !window.SpeechSynthesisUtterance) return;
-    this.speech.cancel();
-    const words = new SpeechSynthesisUtterance(text.replaceAll('/', ', ').replace('SeaTac', 'Sea Tack').replace('SODO', 'So Dough'));
+    const text = phrases.join('. ').replaceAll('/', ', ').replace('SeaTac', 'Sea Tack').replace('SODO', 'So Dough');
+    const words = new window.SpeechSynthesisUtterance(text);
     const voice = this.speech.getVoices().find(v => v.lang.toLowerCase() === 'en-us' && v.localService);
     if (voice) words.voice = voice;
     words.lang = 'en-US';
@@ -98,7 +164,9 @@ export class Sound {
     words.volume = .84;
     this.speech.speak(words);
   }
-  event(e) {
+  event(e, side) {
+    if (e.type === 'next') this.announce('Next stop', e.text);
+    if (e.type === 'arrive') this.announce('Now entering', e.text, side < 0 ? 'Doors to my left' : 'Doors to my right');
     if (e.type === 'open') this.chime([784, 1046]);
     if (e.type === 'close') this.chime([984, 784, 984, 784], .235, .29);
     if (e.type === 'ready' || e.type === 'clear') this.chime([927], .2, .52);

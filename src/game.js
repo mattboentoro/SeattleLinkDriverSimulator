@@ -1,10 +1,12 @@
 import { initialize, notice } from './app.js';
+import { decodeAnnouncements } from './audio.js';
 import { View } from './view.js';
 import { highwayFont } from './road-guides.js';
 import { PLATFORM_TYPEFACE } from './signs.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import platformFontUrl from '@fontsource-variable/noto-sans/files/noto-sans-latin-standard-normal.woff2';
 import stationBlocks from './station-blocks.json' with { type: 'json' };
+import voiceData from './announcements.mp3';
 import mountainsUrl from './mountains.webp';
 import aerialUrl from './seattle-metro.webp';
 import skyUrl from './noon.hdr';
@@ -36,9 +38,10 @@ async function loadFont(font) {
 async function loadGame() {
   const status = document.getElementById('loading-status');
   status.textContent = 'Preparing trains and scenery…';
-  const [mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track, faces] = await Promise.all([
+  const [mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track, faces, announcements] = await Promise.all([
     image(mountainsUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
-    image(plateUrl), image(busUrl), image(carUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl), image(facesUrl)
+    image(plateUrl), image(busUrl), image(carUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl), image(facesUrl),
+    decodeAnnouncements(voiceData)
   ]);
   if (document.readyState !== 'complete') {
     await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
@@ -49,7 +52,7 @@ async function loadGame() {
   });
   await Promise.all([platform.load(), loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
   document.fonts.add(platform);
-  initialize(View, { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, faces, stationBlocks,
+  initialize(View, { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, faces, stationBlocks, announcements,
     marks: { link, agency, nose } });
 }
 

@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import cues from '../src/announcement-cues.json' with { type: 'json' };
 
 const url = pathToFileURL(resolve(process.argv[2] || 'dist/Link-Driver.html')).href;
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -152,6 +153,30 @@ async function play(mobile) {
     if (!process.env.CAPTURE) return;
     await page.screenshot({ path: resolve('dist', `${mobile ? 'mobile' : 'wide'}-${file}.png`) });
   };
+  // Observe the Web Audio schedule without replacing the decoder or speakers.
+  await page.addInitScript(() => {
+    const stop = OscillatorNode.prototype.stop, start = AudioBufferSourceNode.prototype.start;
+    OscillatorNode.prototype.stop = function (when) {
+      if (this.type === 'custom' && when > this.context.currentTime)
+        window.lastCall = { end: when, clips: [] };
+      return stop.apply(this, arguments);
+    };
+    AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+      if (!this.loop && window.lastCall) window.lastCall.clips.push([when, offset, duration]);
+      return start.apply(this, arguments);
+    };
+  });
+  const checkAnnouncement = async (...phrases) => {
+    const call = await page.evaluate(() => window.lastCall);
+    assert.ok(call, 'Missing announcement chime');
+    assert.equal(call.clips.length, phrases.length);
+    let earliest = call.end;
+    for (const [i, [when, offset, duration]] of call.clips.entries()) {
+      assert.ok(when >= earliest, `Overlapping announcement: ${phrases[i]}`);
+      assert.deepEqual([offset, duration], cues[phrases[i]]);
+      earliest = when + duration;
+    }
+  };
   await delayGameImage(page);
   await page.goto(url);
   await page.waitForFunction(() => !!window.releaseImage);
@@ -281,6 +306,7 @@ async function play(mobile) {
   assert.equal(await page.getAttribute('[data-line][aria-pressed=true]', 'data-line'), mobile ? '2' : '1');
   await click('#start');
   assert.equal(await get('#station'), north);
+  await checkAnnouncement(north, `${mobile ? 2 : 1} Line to ${far}`);
   assert.equal(await get('#stage'), 'At Station');
   assert.equal(await get('#stop-count'), `1 / ${mobile ? 26 : 27}`);
   assert.ok(await training.isHidden());
@@ -498,6 +524,7 @@ async function play(mobile) {
   assert.equal(power.opacity, '1');
   assert.notEqual(power.backgroundColor, brake.backgroundColor);
   await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 18);
+  await checkAnnouncement('Next stop', 'Mountlake Terrace');
   assert.ok(await trainAtTip());
   assert.equal(await page.getByText(/^Next stop:/i).count(), 0);
   assert.equal(await get('#power-btn .percent'), '100%');
@@ -643,6 +670,7 @@ async function play(mobile) {
     await page.keyboard.up('Space');
     assert.equal(await nextLimit.getAttribute('data-tone'), 'danger');
     await page.waitForFunction(() => document.querySelector('#limit').textContent === '25');
+    await checkAnnouncement('Now entering', 'Judkins Park', 'Doors to my left');
     assert.equal(await nextLimit.getAttribute('data-tone'), 'safe');
     assert.equal(await get('#next-limit'), '55');
     await click('#pause-btn');
