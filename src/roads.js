@@ -53,6 +53,7 @@ export function crossingHeight(x) {
 
 export const freewayCrossing = route => route.reverse ? 5116 : 5106;
 export const downtownFreeway = route => route.geo.track.ground(route.geo.outbound(freewayCrossing(route)),MID);
+export const DOWNTOWN_I5_EDGE = 12.1;
 
 export const stadiumAvenues = [[-685,1260],[-424,1156]];
 export function stadiumOrigin(route) {
@@ -62,7 +63,7 @@ export function stadiumOrigin(route) {
 }
 
 export function overFreeway([x, , z], [cx, , cz], radius = 0) {
-  return Math.abs(x - cx) < 12.1 + radius && z > cz - 104 - radius && z < cz + 208 + radius;
+  return Math.abs(x - cx) < DOWNTOWN_I5_EDGE + radius && z > cz - 104 - radius && z < cz + 208 + radius;
 }
 
 // OSM motorway transects simplified to bends in the compressed alignment.

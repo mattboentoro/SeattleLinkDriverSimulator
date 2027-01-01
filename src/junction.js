@@ -6,7 +6,7 @@ import { MID, OTHER, RIZAL, STREET_Y, downtownFreeway, expressway, freewaySeam, 
 import { LANE, asphalt as roadColor, carriageway, paint } from './pavement.js';
 import { Buildings, tree } from './scenery.js';
 import { depotBus } from './vehicles.js';
-import { fourthExit, metroGarage } from './stadiums.js';
+import { fourthExit, industrialCenter, metroGarage } from './stadiums.js';
 import { signalArm } from './wayside.js';
 import { asphalt, bridge, surfaceFinish } from './surfaces.js';
 import { shrub, woodland } from './vegetation.js';
@@ -323,7 +323,6 @@ function sodo(b, route, pos, cutaways) {
   stalls.finish();
   city.lowRise(...pos(5064, 20.5), heading(5064), 14, 15, 4, false, .94);
   city.lowRise(...pos(5067, -32), heading(5067) + .64, 13, 30, 4, false, .72, 13);
-  city.warehouse(...pos(5111, -34), heading(5111) + PI / 2, 1, 6.8, rng);
   city.finish();
   const west = new Buildings(group(cutaways));
   for (const s of [5092, 5116, 5140]) west.lot(...pos(s, 23.5), heading(s), rng);
@@ -343,7 +342,8 @@ function sodo(b, route, pos, cutaways) {
   metroGarage(garage, 0, 0, 19.8, 42.8, 3, -6, -36.55);
   garage.finish();
   busBase(b, pos, heading, route.reverse);
-  for (const s of [5066, 5074, 5082, 5090, 5142, 5150, 5160]) tree(b, ...pos(s, -20), 5.3 + rng() * 2, rng());
+  for (const s of [5066, 5074, 5082, 5090, 5142, 5150, 5160])
+    tree(b, ...pos(s, s<5100 ? -20 : -18), 5.3 + rng() * 2, rng());
   for (let s = 5083; s < 5320; s += 9) {
     if (s > 5154 && s < 5217) continue;
     const u = s < 5110 ? 33 : s < 5180 ? 38.2 : 53;
@@ -450,17 +450,18 @@ function rizalBridge(parent,route,freeway) {
   b.finish();
 }
 
-function streets(b, pos, mapped, exit) {
+function streets(b, pos, mapped, exit, yard) {
   // Connect the grade crossing to the two arterials and the short bridge
   // over the railway. These streets do not bend with the Link tracks.
   const pavement = b.layer(asphalt);
   const lane = (p, q, width, color, height = .032) => pavement.beam(p, q, width, height, color);
   for (const [x,end] of stadiumAvenues) {
     const fourth = x===stadiumAvenues[0][0];
+    const curb = fourth ? exit : yard;
     const p = (dx, z, h = .044) => mapped([x + dx, z], STREET_Y + h);
     lane(p(0, 344), p(0, end), 11.9, roadColor);
     for (const k of [-1, 1]) {
-      const walk = fourth && k<0 ? [[344,exit.north],[exit.south,end]] : [[344,end]];
+      const walk = k<0 ? [[344,curb.north],[curb.south,end]] : [[344,end]];
       for (const [a,z] of walk) lane(p(k*15.8,a),p(k*15.8,z),1.8,0xb9b5aa,.14);
       const north = fourth ? [[344,exit.north],[exit.south,829]] : [[344,829]];
       for (const [a, z] of [...north, [858, end]]) {
@@ -486,6 +487,7 @@ export function junction(parent, route, district) {
   const pos = (s, u, h = STREET_Y) => groundPoint(at(s), MID + u * sign, h);
   const mapped = ([x, z], y) => [district.position.x + x * district.scale.x, y, district.position.z + z * district.scale.z];
   const fourth = fourthExit(route);
+  const yard = industrialCenter(parent,route,district);
   const offRamp = (road,supports,freeway,tie) => {
     const [x,y,z] = mapped([fourth.x,fourth.z],fourth.y);
     const [west,high] = road.at(-4), radius = x-west-1.5;
@@ -501,7 +503,7 @@ export function junction(parent, route, district) {
   opposingPoints(b,route);
   if (route.line === 1) {
     sodo(b,route,pos,cutaways);
-    streets(b, pos, mapped, fourth);
+    streets(b, pos, mapped, fourth, yard);
     for (const [i, pts] of stadiumDistrict.ramps.slice(0, 2).entries()) {
       const end = i ? district.position.y + 8.7 * district.scale.y : 0;
       const road = pts.map((p, j) => mapped(p, end + ((i ? 10.65 : 8.47) - end) * Math.min(1, (pts.length - j - 1) / 6)));
@@ -514,9 +516,6 @@ export function junction(parent, route, district) {
     stadiumTracks(b,route,mapped);
     const freeway = downtownFreeway(route);
     rizalBridge(cutaways,route,freeway);
-    const lots = new Buildings(parent), rng = random(1768);
-    lots.lot(...mapped([-458,610],STREET_Y),0,rng);
-    lots.finish();
     const { edge, median } = expressway(route,at(5144));
     const seam = at(freewaySeam(route,at(5144))), center = (edge+median)/2;
     const tie = side => ({side, half:(edge-median)/2, at:(u,h) => pos(seam,side*center+u,STREET_Y+h)});
@@ -548,5 +547,5 @@ export function junction(parent, route, district) {
   }
   b.finish();
   cutaways.updateMatrixWorld(true);
-  return cutaways.children;
+  return [...cutaways.children, yard.buildings];
 }

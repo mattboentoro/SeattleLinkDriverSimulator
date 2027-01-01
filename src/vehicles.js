@@ -267,6 +267,12 @@ export function parkedExpress(parts,x,y,z,heading,long = false) {
   serviceVehicle(parts,long ? articulated : decker,x,y,z,heading,0,0);
 }
 
+export function parkedDelivery(parts,x,y,z,heading,carrier) {
+  const truck = deliveries.find(model=>model.name===carrier);
+  if (!truck) throw new RangeError(`Unknown delivery carrier: ${carrier}`);
+  serviceVehicle(parts,truck,x,y,z,heading,0,0);
+}
+
 // Only uninterrupted freeway lanes have room for an articulated coach.
 const regional = [...deliveries,decker];
 const roadFleet = { street: deliveries, regional, freeway: [...regional,articulated] };

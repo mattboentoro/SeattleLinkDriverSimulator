@@ -200,6 +200,9 @@ At the signal, use Orbit to see the two separate 2 Line ramps flanking
 the straight 1 Line tracks. The turn toward Judkins Park starts beyond
 the switch. The blue and white Sounder at King Street Station is
 on its own railway between the Link tracks and Lumen Field.
+In Orbit, look inside the 2 Line curve beside I-5 for the fenced
+industrial center. Delivery trucks are parked at the covered loading
+bays across from the forklifts and shipping containers.
 For a closer look, start at Stadium on the southbound 1 Line.
 Choose Orbit (4), zoom out and drag right to face the ballpark.
 Between Stadium and SODO the busway runs west of Link, opposite the trail

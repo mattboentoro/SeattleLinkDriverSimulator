@@ -6,7 +6,7 @@ import { Drive, MPH, OBSTACLE_BUFFER, SIGNAL_HOLD } from '../src/drive.js';
 import { airportAt, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
 import stationBlocks from '../src/station-blocks.json' with { type: 'json' };
 import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, opposingPoint, RIM, riverBanks,
-  northRamps, roadCenter, roadSurface, STAR_LAKE_EXIT, STREET_Y, trail520 } from '../src/roads.js';
+  northRamps, roadCenter, roadSurface, stadiumAvenues, STAR_LAKE_EXIT, STREET_Y, trail520 } from '../src/roads.js';
 import { Parts, dispose, setTrack, trackStrip } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
 import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../src/airport-roads.js';
@@ -2803,6 +2803,58 @@ test('the stadium off-ramp meets 4th Ave S at grade without a wall or curb acros
     }
     for (const lane of [-1.45,1.45]) for (const offset of [-1.25,-.5,-.01,.01,.5,1]) {
       assert.ok(Math.abs(surface(offset-half,lane)-street)<.005,'Ramp must meet the open curb flush');
+    }
+    dispose(root);
+  }
+});
+
+test('the Stadium industrial center has a level truck entrance clear of the flyover and I-5', t => {
+  signCanvas(t);
+  for (const line of [1,2]) for (const reverse of [false,true]) {
+    const route = makeRoute(line,reverse), root = new Group();
+    setTrack(route);
+    const district = buildStadiumDistrict(root,route);
+    junction(root,route,district);
+    root.updateMatrixWorld(true);
+    const yard = root.getObjectByName('Stadium industrial center');
+    const street = district.localToWorld(new Vector3(stadiumAvenues[1][0],0,stadiumDistrict.royalBrougham[2][1]));
+    const aisle = yard.localToWorld(new Vector3(9.3,0,14.7));
+    const [along,across] = line===1 ? ['x','z'] : ['z','x'];
+    const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.6);
+    // Follow both wheel paths from the near lane, across the sidewalk
+    // and through the gap in the fence into the employee lot.
+    for (const offset of [-1.2,0,1.2]) {
+      ray.ray.origin.copy(aisle).setY(1);
+      ray.ray.origin[across] += offset;
+      for (let p=street[along]-(line===1 ? 4.5 : 1); p>=aisle[along]; p-=.5) {
+        ray.ray.origin[along] = p;
+        const [hit] = ray.intersectObject(root);
+        assert.ok(hit && Math.abs(hit.point.y-aisle.y)<.04,`Blocked driveway on line ${line} at ${p}`);
+      }
+    }
+    if (line===2) {
+      const [x] = intersections(route).find(j=>j.freeway).freeway;
+      assert.ok(Math.abs(new Box3().setFromObject(yard).max.x-(x-12.1))<.001,'Sidewalk must end at the shoulder');
+      ray.far = 7.5;
+      for (let marker=5000; marker<5100; marker+=2) {
+        const s = route.geo.outbound(marker);
+        ray.ray.origin.set(...(reverse ? route.geo.track.point(s,0,8) : opposingPoint(route,s,8)));
+        assert.equal(ray.intersectObject(yard).length,0,`Industrial scenery under the inner rail at ${marker}`);
+      }
+    }
+    const trucks = yard.children.filter(o=>o.material?.map===busAtlas);
+    assert.ok(trucks.length,'Missing delivery trucks');
+    const matrix = new Matrix4();
+    ray.far = .3;
+    for (const truck of trucks) {
+      truck.geometry.computeBoundingBox();
+      for (let i=0; i<truck.count; i++) {
+        truck.getMatrixAt(i,matrix);
+        matrix.premultiply(truck.matrixWorld);
+        ray.ray.origin.set(0,1.7,truck.geometry.boundingBox.max.z).applyMatrix4(matrix);
+        ray.ray.direction.set(0,0,1).transformDirection(matrix);
+        assert.ok(ray.intersectObject(yard).length,`${truck.geometry.name} rear is not backed up to a dock`);
+      }
     }
     dispose(root);
   }

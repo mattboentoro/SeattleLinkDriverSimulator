@@ -1,12 +1,13 @@
 import * as T from 'three';
-import { PI, Parts, faces, group, panel, random, texture } from './gfx.js';
+import { PI, Parts, faces, group, panel, random, surface, texture } from './gfx.js';
 import { landmarks, stadiumDistrict } from './geography.js';
-import { STREET_Y, downtownFreeway, stadiumAvenues, stadiumOrigin } from './roads.js';
-import { Buildings, tree } from './scenery.js';
-import { depotBus } from './vehicles.js';
+import { DOWNTOWN_I5_EDGE, STREET_Y, downtownFreeway, stadiumAvenues, stadiumOrigin } from './roads.js';
+import { Buildings, parkingRow, tree } from './scenery.js';
+import { depotBus, parkedDelivery } from './vehicles.js';
+import { freightContainer } from './wayside.js';
 import { sounder } from './sounder.js';
-import { asphalt, bridge, glazing } from './surfaces.js';
-import { asphalt as roadColor } from './pavement.js';
+import { asphalt, bridge, glazing, masonry, paintedSteel, siding, surfaceFinish } from './surfaces.js';
+import { asphalt as roadColor, gold, paint } from './pavement.js';
 
 const white = 0xf5f7f6, navy = 0x123660, steel = 0x273b40, brick = 0xb7725d;
 const concrete = 0xbcb7ab, shadow = 0x1c2b32;
@@ -517,6 +518,172 @@ export function fourthExit(route) {
   return { x, y, z, half, north:z-half/scale, south:z+half/scale };
 }
 
+function loadingHall(b,x,z,angle,depth,h,wall) {
+  b.transform = new T.Matrix4().makeRotationY(angle).setPosition(x,0,z);
+  const w = 12, mid = depth/2;
+  b.box(0,h/2,mid,w,h,depth,wall);
+  b.box(0,.63,mid,w+.14,1.26,depth+.14,0x925b49);
+  b.box(0,h,mid,w+.44,.27,depth+.48,0x636e74);
+  for (let u=.3; u<w; u+=.61) b.box(u-w/2,h+.15,mid,.053,.061,depth+.42,0x99a0a1);
+  b.layer(glazing).box(0,h-1.1,depth,w-.96,1.03,.13,0x374850);
+  for (let u=0; u<=w; u+=2) b.box(u-w/2,h/2,depth,.15,h,.22,wall);
+  for (const side of [-1,1]) {
+    const edge = side*w/2;
+    b.layer(glazing).box(edge,h-1.1,mid,.12,1.03,depth-1,0x374850);
+    for (let v=.4; v<depth; v+=2.4) b.box(edge,h/2,v,.22,h,.15,wall);
+    const u = side*w*.27;
+    b.box(u,h+.52,depth*.69,1.84,.71,1.36,0xb3b8b7);
+    b.cyl(u,h+.91,depth*.69,.47,.09,steel);
+    b.cyl(u*.61,h+.49,depth*.78,.14,.64,0xc6cbca);
+  }
+  b.box(0,4.35,-.81,w+.22,.18,1.95,0xd6d4c6);
+  b.box(0,4.29,-1.78,w+.29,.24,.12,0x495d64);
+  for (const u of [-4,0,4]) {
+    b.box(u,2,-.1,3.57,4,.28,shadow);
+    b.layer(siding).box(u,1.96,-.25,3.12,3.71,.07,0x9fa6a5);
+    b.layer(glazing).box(u,2.81,-.3,2.85,.51,.07,0x344453);
+    b.box(u,h+.24,depth*.29,1.48,.18,2.26,0x9db0b6);
+    for (const k of [-1,1]) {
+      b.box(u+k*1.48,.44,-.35,.27,.76,.24,0x25282a);
+      b.cyl(u+k*1.84,.56,-.6,.09,1.12,gold);
+    }
+  }
+  b.transform = null;
+}
+
+function yardFence(b, outline) {
+  const map = texture(256,192,(c,w,h) => {
+    c.strokeStyle = '#849095';
+    c.lineWidth = 1.35;
+    c.beginPath();
+    for (let x=-h; x<w; x+=16) {
+      c.moveTo(x,0); c.lineTo(x+h,h);
+      c.moveTo(x,h); c.lineTo(x+h,0);
+    }
+    c.stroke();
+  });
+  const mesh = new Parts(b.parent,new T.MeshLambertMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide}));
+  const wire = new T.PlaneGeometry();
+  for (let i=1; i<outline.length; i++) {
+    const [x,z] = outline[i-1], [u,v] = outline[i], dx = u-x, dz = v-z;
+    const length = Math.hypot(dx,dz), n = Math.ceil(length/2.8);
+    b.beam([x,-.15,z],[u,-.15,v],.19,.41,concrete);
+    for (const y of [.19,2.03]) b.beam([x,y,z],[u,y,v],.061,.057,steel);
+    for (let j=0; j<n; j++) {
+      const a = x+dx*j/n, c = z+dz*j/n;
+      b.cyl(a,1.07,c,.056,2.14,steel);
+      mesh.add(wire,a+dx/(2*n),1.11,c+dz/(2*n),length/n,1.84,1,white,0,Math.atan2(-dz,dx));
+    }
+  }
+  for (const [x,z] of [outline[0],outline.at(-1)]) {
+    b.cyl(x,1.12,z,.12,2.24,steel);
+    b.cyl(x,.58,z,.13,.71,gold);
+  }
+  mesh.finish();
+}
+
+const royal = stadiumDistrict.royalBrougham[2][1], royalHalf = 8, yardWalk = 1.8;
+const yardFront = route => downtownFreeway(route)[0]-DOWNTOWN_I5_EDGE-yardWalk;
+
+// The same yard faces 6th Ave on the 1 Line and backs onto I-5 in the
+// compressed 2 Line view. Local +X is west from the fence, +Z is north.
+export function industrialCenter(parent,route,district) {
+  const sixth = route.line===1, scale = district.scale.x, size = sixth ? .9 : .7;
+  const frame = group(parent), buildings = group(frame), rng = random(1768);
+  frame.name = 'Stadium industrial center';
+  frame.rotation.y = PI;
+  frame.scale.setScalar(size);
+  // The outbound flyover sweeps farther into the corner. Run the drive
+  // between its piers instead of putting a support through a loading bay.
+  const lead = sixth ? 0 : route.reverse ? yardWalk : 18.6;
+  const south = sixth ? 768 : royal-royalHalf;
+  frame.position.set(sixth ? district.position.x+stadiumAvenues[1][0]*scale-5.95-yardWalk : yardFront(route),
+    sixth ? STREET_Y+.06 : district.position.y+.48*scale, district.position.z+south*scale-lead);
+  const b = new Parts(frame,masonry,true), road = b.layer(asphalt);
+  const corner = [[18,0],[27.5,18]], back = [[27.5,60],[0,60]];
+  const walk = yardWalk/size, width = 6.6, gate = sixth ? 18-width : 6;
+  // One asphalt surface runs through the open gate to the street. The
+  // concrete truck apron starts beyond the chamfered employee lot.
+  const lot = [[0,0]];
+  if (sixth) {
+    yardFence(b,[[0,gate],[0,0],...corner,...back,[0,gate+width]]);
+    lot.push(...corner,[-walk,gate+width],[-walk,gate],[0,gate]);
+  } else {
+    const run = lead/size, end = run+2*royalHalf*scale/size;
+    yardFence(b,[[gate+width,0],...corner,...back,[0,0],[gate,0]]);
+    lot.push([gate,0],[gate,-run],[gate+width,-run],[gate+width,0],...corner,[0,18]);
+    b.box(-walk/2,-.15,(60-end)/2,walk,.48,60+end,concrete);
+    for (const [a,c] of [[0,gate],[gate+width,18]]) b.box((a+c)/2,-.15,-walk/2,c-a,.48,walk,concrete);
+    for (const k of [-1,1]) {
+      const x = gate+(1+k)*width/2;
+      if (run>walk) b.box(x+k*.18,-.1,-(run+walk)/2,.36,.44,run-walk,concrete);
+      road.box(x-k*.24,.012,-run/2,.11,.024,run,paint);
+    }
+  }
+  surfaceFinish(surface(frame,lot,0,0x555d62).material,'asphalt');
+  b.box(13.75,-.21,39,27.5,.42,42,0x96948d);
+
+  const shops = new Buildings(buildings);
+  shops.warehouse(13.7,0,50.25,-PI/2,1,6.1,rng);
+  const hall = shops.trim;
+  loadingHall(hall,6.5,26,0,11,5.61,0xc4bdaf);
+  loadingHall(hall,19.6,24,PI/2,7.1,5.14,0x9b9f9c);
+  // Dispatch office at the end of the trackside loading dock.
+  hall.box(22.5,1.61,32.4,8.4,3.22,4.8,0xb3ad9f);
+  hall.box(22.5,3.29,32.4,8.77,.18,5.16,0x657277);
+  hall.box(18.24,1.22,31.04,.15,2.44,1.24,steel);
+  hall.layer(glazing).box(18.23,1.78,33.21,.16,1.26,2.29,0x334e5c);
+  hall.layer(glazing).box(22.35,1.78,34.81,6.19,1.26,.14,0x334e5c);
+  hall.box(17.86,2.59,31.04,1.22,.14,1.86,steel);
+  hall.box(23.4,3.72,32.5,1.14,.68,1.87,0x949a99);
+  shops.finish();
+  for (const x of [2.5,10.5]) parkedDelivery(b,x,0,21.76,0,'FedEx');
+  parkedDelivery(b,20.1,0,40.72,0,'USPS');
+  for (let i=0; i<=3; i++) b.box(.5+i*4,.018,21.72,.09,.036,7.78,gold);
+  b.box(6.5,.09,23.54,1.97,.18,1.72,0xb68c5d);
+  b.box(6.5,.96,23.54,1.86,1.56,1.64,0xa44c38);
+  for (const x of [5.91,7.09]) b.box(x,.96,23.54,.07,1.59,1.68,0xd3c6ad);
+  for (const x of [12.94,17.61]) b.box(x,.018,36.9,.11,.036,12.4,paint);
+  for (const [x,z,n] of [[.79,2.7,2],[12.94,2.7,2],[12.94,11.7,4]]) parkingRow(b,x,0,z,n,rng);
+  const cargo = b.layer(paintedSteel);
+  for (const [x,z,angle,color] of [[21.87,15.74,-PI/2,0x657a8b],[24.8,38.65,PI,0x99482f]]) {
+    cargo.transform = new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(1,1,.5)).setPosition(x,0,z);
+    freightContainer(cargo,color);
+  }
+  cargo.transform = null;
+  for (const [x,z] of [[2.2,9],[17.67,24.6]]) {
+    b.box(x,.68,z,1.31,.89,1.97,0xe5a52c);
+    b.box(x,1.19,z,.77,.17,.67,shadow);
+    b.box(x,1.48,z+.32,.77,.55,.15,shadow,-.13);
+    b.box(x,.26,z-.89,1.28,.41,.16,steel);
+    b.box(x,2.19,z,1.33,.12,1.63,steel);
+    for (const k of [-1,1]) {
+      b.box(x+k*.57,1.58,z+.73,.091,1.18,.091,steel);
+      b.box(x+k*.57,1.25,z-.81,.12,2.5,.12,steel);
+      b.box(x+k*.46,.13,z-1.58,.14,.1,1.4,steel);
+      for (const v of [-.68,.68]) b.cyl(x+k*.64,.33,z+v,.33,.22,shadow,0,0,PI/2);
+    }
+    for (let j=0; j<3; j++) {
+      b.box(x,.19+j*.24,z-3.1,1.6,.1,1.28,0xb58b5b);
+      for (const k of [-1,0,1]) b.box(x+k*.67,.07+j*.24,z-3.1,.14,.14,1.19,0x917453);
+    }
+  }
+  for (const z of [8,31,54]) {
+    b.cyl(-1,3.85,z,.14,7.8,0x72543d);
+    b.box(-1,7.36,z,1.88,.16,.17,0x544837);
+    b.cyl(-.59,6.42,z,.29,.85,0xa1a8aa);
+    for (const x of [-1.78,-1,-.22]) {
+      b.cyl(x,7.5,z,.069,.22,steel);
+      if (z===54) continue;
+      b.beam([x,7.61,z],[x,7.2,z+11.5],.031,.031,shadow);
+      b.beam([x,7.2,z+11.5],[x,7.61,z+23],.031,.031,shadow);
+    }
+  }
+  b.finish();
+  frame.updateMatrixWorld(true);
+  return { buildings, north:south-(gate+width)*size/scale, south:south-gate*size/scale };
+}
+
 // The same street-side blocks seen from East Link, in geographic meters
 // instead of the larger playable 1 Line platform scale.
 function stadiumFrontage(root, b, lots, route, rng) {
@@ -536,8 +703,6 @@ function stadiumFrontage(root, b, lots, route, rng) {
     districtBlock(b, rng, -645, 556, 43, 28, 4, 'office');
     districtBlock(b, rng, -497, 883, 52, 16, 1, 'glass');
     districtBlock(b, rng, -441, 1076, 42, 46, 2, 'shed');
-    districtBlock(b, rng, -484, 766, 44, 65, 2, 'shed');
-    districtBlock(b, rng, -439, 756, 32, 95, 2, 'shed');
   }
   metroGarage(b, -495, route.reverse ? 982 : 946, 52, 77, 3.45, stadiumDistrict.metroBridge[1][1], -550);
   b.box(-647, -.46, 748, 41, 1, 111, 0x777d7c);
@@ -562,9 +727,9 @@ function stadiumFrontage(root, b, lots, route, rng) {
     for (let z = 24; z < 1935; z += 24)
       if (z+4<north || z-4>south) b.box(-686 + k * 5.2, .22, z, .39, .12, 8, white);
   }
-  const east = roadX - 53;
-  roadway.box((-686 + east) / 2, .31, 845, east + 686, .34, 16, roadColor);
-  b.box((-686 + east) / 2, .52, 845, east + 686, .15, .47, 0xe7bc65);
+  const east = (yardFront(route)-root.position.x)/root.scale.x;
+  roadway.box((-686 + east) / 2, .31, royal, east + 686, .34, 2*royalHalf, roadColor);
+  b.box((-686 + east) / 2, .52, royal, east + 686, .15, .47, 0xe7bc65);
   roadway.beam([-749, 4.23, 844], [-686, .3, 845], 16, .49, roadColor);
   // The busway and the tracks jog west together around the Metro shops.
   const alignment = [[-540, 845], [-540, 1100], [-557, 1250], [-557, 1482]];

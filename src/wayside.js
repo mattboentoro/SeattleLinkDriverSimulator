@@ -745,7 +745,7 @@ function containerBody() {
   return keep(shell);
 }
 
-const container = containerBody();
+const container = containerBody(), iron = 0x343638;
 const freightWheel = keep(new T.LatheGeometry([
   [0, -.09], [.45, -.09], [.45, -.07], [.425, -.054], [.425, .071],
   [.35, .071], [.307, .019], [.174, .019], [.15, .119], [0, .119]
@@ -754,10 +754,25 @@ const yardStart = 5530, yardEnd = 5694, freightPitch = 13.25;
 const loads = [0xd4472c, 0x1a61a0, 0x316dae, 0x9e4632, 0xb87142, 0xc7c7bb,
   0x3c777d, 0xac4e36, 0xb98b58, 0x296694, 0x1c5994, 0xc84228];
 
+export function freightContainer(b, paint, center = 1.36) {
+  const latch = 0x929a9b;
+  b.add(container, 0, center, 0, 1, 1, 1, paint);
+  // Doors and locking rods at one end, pressed steel at the other.
+  for (const k of [-1, 1]) {
+    b.box(k * .555, center, 6.013, 1.08, 2.49, .041, paint);
+    for (const u of [.2, .95]) {
+      b.cyl(k * u, center, 6.06, .024, 2.55, latch);
+      b.box(k * u, center - .51, 6.092, .28, .04, .042, iron);
+    }
+    for (const y of [-.91, 0, .91]) b.box(k * 1.092, center + y, 6.09, .19, .099, .045, latch);
+    for (let j = 0; j < 4; j++) b.box(k * (.14 + j * .27), center, -6.018, .129, 2.6, .065, paint);
+  }
+}
+
 function containerCar(b, paint, frame) {
-  const iron = 0x343638, axle = 0x24282d, latch = 0x929a9b;
+  const axle = 0x24282d;
   const wheels = b.layer(railSteel);
-  b.add(container, 0, 2.68, 0, 1, 1, 1, paint);
+  freightContainer(b, paint, 2.68);
   b.box(0, 1.152, 0, 2.62, .214, 12.68, frame);
   b.box(0, .92, 0, .43, .265, 12.68, iron);
   for (const k of [-1, 1]) {
@@ -777,15 +792,6 @@ function containerCar(b, paint, frame) {
         b.box(k * 1.244, y, z, .009, .061, .092, iron);
       }
     }
-    // Doors and locking rods at one end, pressed steel at the other.
-    b.box(k * .555, 2.68, 6.013, 1.08, 2.49, .041, paint);
-    for (const u of [.2, .95]) {
-      b.cyl(k * u, 2.68, 6.06, .024, 2.55, latch);
-      b.box(k * u, 2.17, 6.092, .28, .04, .042, iron);
-    }
-    for (const y of [1.77, 2.68, 3.59]) b.box(k * 1.092, y, 6.09, .19, .099, .045, latch);
-    for (let j = 0; j < 4; j++) b.box(k * (.14 + j * .27), 2.68, -6.018, .129, 2.6, .065, paint);
-
     // Deep side sills taper up over the two bogies.
     const sill = k * 1.233;
     b.box(sill, .897, 0, .148, .36, 5.95, frame);
