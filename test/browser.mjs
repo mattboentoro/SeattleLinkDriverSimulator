@@ -337,7 +337,7 @@ async function play(mobile) {
     return style('#target').color === line && style('#progress').backgroundColor === line &&
       bar.width > innerWidth * .9 && bar.bottom <= innerHeight && bar.top > document.querySelector('.controller').getBoundingClientRect().bottom;
   }));
-  for (const [code, name] of [['2', 'Chase'], ['4', 'Orbit'], ['5', 'Orbit'], ['c', 'Cab']]) {
+  for (const [code, name] of [['2', 'Chase'], ['4', 'Orbit'], ['5', 'Orbit'], ['c', 'Driver']]) {
     await page.keyboard.press(code);
     assert.equal(await get('#view-name'), name);
     await screenshot(name);
@@ -597,7 +597,7 @@ async function play(mobile) {
     await recenter.waitFor({state:'hidden'});
     await look(1,-1);
     await page.mouse.move(viewport.width / 2, viewport.height - 4);
-    assert.ok(await recenter.isHidden(), 'Bottom hover must not reveal Recenter for a centered cab');
+    assert.ok(await recenter.isHidden(), 'Bottom hover must not reveal Recenter in a centered Driver view');
     assert.ok(await page.isHidden('#hud'));
     await page.keyboard.press('d');
     await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close Doors');
@@ -656,8 +656,8 @@ async function play(mobile) {
   await origin.selectOption({ label: district });
   await click('#start');
   assert.equal(await get('#station'), district);
-  assert.equal(await get('#view-name'), 'Cab');
-  for (const name of ['Chase', 'Passenger', 'Orbit', 'Cab']) {
+  assert.equal(await get('#view-name'), 'Driver');
+  for (const name of ['Chase', 'Passenger', 'Orbit', 'Driver']) {
     await click('#view-button');
     assert.equal(await get('#view-name'), name);
     if (name === 'Orbit') await screenshot('stadium-district');

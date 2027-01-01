@@ -101,7 +101,7 @@ Street and Town Center. Look for the timber entrance canopies, colored
 glass and planted walkways on both sides of the crossing.
 
 Underground stations
-Use Cab or Passenger for the ceilings and Orbit for a cutaway. Look for
+Use Driver or Passenger for the ceilings and Orbit for a cutaway. Look for
 the colored bands at Roosevelt, the windows at U District, the illuminated
 blue walls at University of Washington and the high trusses at Capitol Hill.
 Approaching Westlake from Capitol Hill, look up between the stairs for the
@@ -191,7 +191,7 @@ the red light counts as a collision: you lose 50 points and restart at
 the marker if you have points left. Training resets you without a penalty.
 
 Stadium district
-For a view of both parks from the cab, open Practice Mode, choose the
+To see both parks in Driver view, open Practice Mode, choose the
 northbound 2 Line and start at Judkins Park. On the way to
 International District/Chinatown, look for T-Mobile Park to the left of
 Lumen Field. Look for the white and blue Lumen Field logo on the brick
@@ -321,7 +321,7 @@ your new score. Otherwise the total stays in the score tile. If you earn
 two bonuses together, the total updates with each notification: first the
 stop bonus, then Early.
 
-In Cab view, the left screen shows a green check when all doors are
+In Driver view, the left screen shows a green check when all doors are
 closed. While opening, open or closing, the amber warning shows the
 platform side. The large door symbol and the eight pairs on the train
 diagram move with the actual doors.
@@ -345,7 +345,7 @@ center. Platform Ahead is green on the 1 Line and blue on the
 Ahead are yellow. Hiding the controls hides both the bar and the message.
 When you stop in the platform zone, the door button replaces the bar.
 
-Look down in Cab view for the printed Link service map between the
+Look down in Driver view for the printed Link service map between the
 screens and the indicator lamps. The stacked numbers identify the lines
 and stop code. Both lines share the lower strip from Lynnwood through
 International District/Chinatown. The green 1 Line continues right to
@@ -378,9 +378,9 @@ On a touchscreen, hold Power or Brake with one finger and tap the camera
 or another control with a second finger. Pausing or opening the route map
 releases the pedals.
 
-Tap the camera button or press C to cycle through Cab, Chase, Passenger
-and Orbit, then back to Cab. The button shows the current view.
-Drag to look around; pinch to zoom in Orbit. In the cab, tap Recenter
+Tap the camera button or press C to cycle through Driver, Chase, Passenger
+and Orbit, then back to Driver. The button shows the current view.
+Drag to look around; pinch to zoom in Orbit. In Driver view, tap Recenter
 or press 1 to look forward. Recenter stays hidden within one degree of
 center. If the view is off-center and the controls are hidden, hover at
 bottom center to reveal it.

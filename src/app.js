@@ -4,7 +4,7 @@ import { RailMap } from './map.js';
 import { basemap, landmarks } from './geography.js';
 import { Sound } from './audio.js';
 
-const CAMERAS = ['Cab', 'Chase', 'Passenger', 'Orbit'];
+const CAMERAS = ['Driver', 'Chase', 'Passenger', 'Orbit'];
 const CAB_CENTER_TOLERANCE = Math.PI / 180;
 const TOAST_SECONDS = 2.15;
 const el = id => document.getElementById(id);
