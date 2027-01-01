@@ -2557,6 +2557,25 @@ test('SODO flatcars form one continuous line of ribbed containers on the west si
   }
 });
 
+test('Stadium warehouses leave both SODO Busway lanes clear up to Holgate', t => {
+  signCanvas(t);
+  const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,5);
+  for (const reverse of [false,true]) {
+    const route = makeRoute(1,reverse), side = reverse ? -1 : 1;
+    const district = buildStadiumDistrict(new Group(),route);
+    district.updateMatrixWorld(true);
+    const stadium = route.stops.find(stop=>stop.name==='Stadium');
+    const holgate = intersections(route).find(j=>j.name==='S Holgate St');
+    for (let s=stadium.s-24; side*(holgate.s-s)>0; s+=side*2) {
+      for (const lane of [-1.92,1.92]) {
+        ray.ray.origin.set(...route.geo.track.ground(s,roadCenter(side)+lane,STREET_Y+5));
+        assert.equal(ray.intersectObject(district).length,0,`Blocked bus lane ${lane} at ${s}`);
+      }
+    }
+    dispose(district);
+  }
+});
+
 test('SODO and Rainier Valley streets reach both sides of the crossings without blocking the lanes', t => {
   signCanvas(t);
   const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0),0,3.6);

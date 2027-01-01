@@ -202,6 +202,15 @@ async function play(mobile) {
   assert.equal(await page.getAttribute('[data-filter="all"]', 'aria-pressed'), 'true');
   const shared = page.locator('#stop-list button').first();
   assert.deepEqual(await shared.locator('.badge').allTextContents(), ['1', '2']);
+  const gestures = await shared.locator(':scope > span:not(.pin)').evaluate(label => {
+    const selection = getSelection();
+    selection.selectAllChildren(label);
+    const selected = selection.toString();
+    selection.removeAllRanges();
+    const drag = new DragEvent('dragstart', { bubbles:true, cancelable:true });
+    return { selected, canDrag:label.dispatchEvent(drag) };
+  });
+  assert.deepEqual(gestures, { selected:'', canDrag:false });
   assert.ok(await shared.evaluate(row => {
     const name = row.querySelector('span:not(.pin)').getBoundingClientRect();
     const [one, two] = [...row.querySelectorAll('.badge')].map(el => el.getBoundingClientRect());

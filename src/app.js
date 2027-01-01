@@ -476,6 +476,9 @@ const keys = {
 };
 const touches = new Map();
 function wireControls() {
+  document.addEventListener('dragstart', e => {
+    if (e.composedPath().some(node => node instanceof HTMLButtonElement)) e.preventDefault();
+  });
   all('.mode-card').forEach(button => button.onclick = () => openSetup(button.dataset.mode));
   el('close-setup').onclick = () => setup.close();
   el('start').onclick = () => {

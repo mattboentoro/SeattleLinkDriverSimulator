@@ -788,7 +788,9 @@ function southBlocks(root, route) {
     // including the return run's earlier Holgate crossing.
     const westEnd = route.reverse ? 1375 : 1260;
     for (const [x, z, w, d, n] of stadiumDistrict.industrial) {
-      if ((x - w / 2 > -380 && z + d / 2 < 1384) || (x < -580 && z + d / 2 < westEnd))
+      // The full-width busway sidewalk reaches x=-601 here. Keep the
+      // shed's east wall a meter farther west to clear the roof overhang.
+      if ((x - w / 2 > -380 && z + d / 2 < 1384) || (x + w / 2 < -602 && z + d / 2 < westEnd))
         districtBlock(b, rng, x, z, w, d, n, 'shed');
     }
     for (const [x, z, w, d] of [[-273, 918, 39, 66], [-255, 986, 16, 24]])
