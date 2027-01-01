@@ -142,25 +142,28 @@
 
   <main id="hud" hidden>
     <header class="flight">
-      <button class="route-inset tile" id="stations" title="Route Map (M)" aria-label="View Route Map and Progress">
-        <span id="run-line" class="badge"></span>
-        <span class="run-dest"><span class="label" id="stage"></span><strong id="station"></strong></span>
-        <svg><use href="#map"/></svg>
-      </button>
+      <div class="route-inset tile">
+        <button id="stations" title="Route Map (M)" aria-label="View Route Map and Progress" aria-describedby="stage station stop-count">
+          <span id="run-line" class="badge"></span>
+          <span class="run-dest"><span class="label" id="stage"></span><strong id="station"></strong></span>
+          <span id="stop-count"><span id="stop-number"></span> / <span id="stop-total"></span></span>
+        </button>
+        <div class="subrow">
+          <div id="station-timer" class="tile" role="timer" aria-label="Time to next station" hidden><svg aria-hidden="true"><use href="#clock"/></svg><span id="station-time"></span></div>
+          <div class="tile count" title="Passengers on board" data-service><svg><use href="#people"/></svg><span id="onboard">0</span></div>
+          <div class="tile" data-training hidden>Training</div>
+          <button id="view-button" class="tile" title="Cycle Camera (C)" aria-keyshortcuts="C">
+            <svg aria-hidden="true"><use href="#camera"/></svg><span id="view-name" aria-live="polite">Driver</span>
+            <svg aria-hidden="true"><use href="#camera-cycle"/></svg>
+          </button>
+        </div>
+      </div>
       <div class="stats">
         <div class="score tile" title="Score" data-service><svg><use href="#star"/></svg><strong id="points">100</strong></div>
         <button class="tool" data-audio title="Mute Audio" aria-label="Mute Audio"><svg><use href="#sound"/></svg></button>
         <button class="tool" id="pause-btn" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
       </div>
     </header>
-    <div class="subrow">
-      <div id="station-timer" class="tile" role="timer" aria-label="Time to next station" hidden><svg aria-hidden="true"><use href="#clock"/></svg><span id="station-time"></span></div>
-      <div class="tile count" title="Passengers on board" data-service><svg><use href="#people"/></svg><span id="onboard">0</span></div>
-      <button id="view-button" class="tile" title="Cycle Camera (C)" aria-keyshortcuts="C">
-        <svg aria-hidden="true"><use href="#camera"/></svg><span id="view-name" aria-live="polite">Driver</span>
-        <svg aria-hidden="true"><use href="#camera-cycle"/></svg>
-      </button>
-    </div>
     <div id="door-monitor" aria-hidden="true" hidden><span>Door cam</span></div>
     <div id="notices">
       <div id="score-toast" class="tile" role="status" hidden>

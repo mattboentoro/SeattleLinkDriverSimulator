@@ -14,7 +14,9 @@ Tap Route Map beside Select Line in either setup dialog, or press M.
 Browse all 39 stations or filter by the green 1 Line or blue 2 Line.
 Shared stops show both colors. Tap a station to zoom in, except in
 Practice setup, where tapping sets your starting station. While driving,
-tap the station name for your location and history.
+the station card shows the current or next station and your progress
+from the starting point. Tap the station name for your location and history.
+In Practice Mode, Training replaces the timer and passenger count.
 On elevated sections, Chase and Orbit show the viaduct and streets below.
 In Orbit, look along the roof to see the pantographs follow the lower
 contact wire through curves and changes of grade on both tracks.
@@ -101,7 +103,7 @@ Street and Town Center. Look for the timber entrance canopies, colored
 glass and planted walkways on both sides of the crossing.
 
 Underground stations
-Use Driver or Passenger for the ceilings and Orbit for a cutaway. Look for
+Use Driver or Cabin for the ceilings and Orbit for a cutaway. Look for
 the colored bands at Roosevelt, the windows at U District, the illuminated
 blue walls at University of Washington and the high trusses at Capitol Hill.
 Approaching Westlake from Capitol Hill, look up between the stairs for the
@@ -287,7 +289,7 @@ simulate every interchange or lane. Sign placement and panel groupings are
 adapted to the shortened driving distances. Use the trackside signals
 and speed limits, not the road signs, to drive the train.
 
-Passenger view
+Cabin view
 Press 3 to look down the aisle. The overhead LCD highlights the current
 or next stop, with station numbers and connecting lines. The green EXIT
 panel appears on the edge nearest the platform doors with the "Now
@@ -378,7 +380,7 @@ On a touchscreen, hold Power or Brake with one finger and tap the camera
 or another control with a second finger. Pausing or opening the route map
 releases the pedals.
 
-Tap the camera button or press C to cycle through Driver, Chase, Passenger
+Tap the camera button or press C to cycle through Driver, Chase, Cabin
 and Orbit, then back to Driver. The button shows the current view.
 Drag to look around; pinch to zoom in Orbit. In Driver view, tap Recenter
 or press 1 to look forward. Recenter stays hidden within one degree of

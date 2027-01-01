@@ -158,6 +158,7 @@ async function play(mobile) {
   assert.ok(await page.isHidden('#setup'));
   const origin = page.locator('#training-origin'), visibility = page.locator('#hud-toggle');
   const scoreToast = page.locator('#score-toast'), timer = page.locator('#station-timer');
+  const training = page.locator('.subrow [data-training]');
   const timerStyle = () => page.evaluate(() => {
     const pill = document.getElementById('station-timer');
     const { fontSize, backgroundColor, color } = getComputedStyle(pill);
@@ -250,9 +251,13 @@ async function play(mobile) {
   assert.equal(await page.getAttribute('[data-line][aria-pressed=true]', 'data-line'), mobile ? '2' : '1');
   await click('#start');
   assert.equal(await get('#station'), north);
+  assert.equal(await get('#stage'), 'At Station');
+  assert.equal(await get('#stop-count'), `1 / ${mobile ? 26 : 27}`);
+  assert.ok(await training.isHidden());
   assert.equal(await timer.innerText(), '1:00');
   const preview = await timerStyle();
-  assert.equal(preview.backgroundColor, await page.locator('#run-line').evaluate(el => getComputedStyle(el).backgroundColor));
+  assert.equal(await timer.getAttribute('data-tone'), 'line');
+  assert.notEqual(preview.backgroundColor, await page.locator('#run-line').evaluate(el => getComputedStyle(el).backgroundColor));
   await page.mouse.move(viewport.width / 2, 3);
   if (mobile) {
     await page.keyboard.press('h');
@@ -273,35 +278,46 @@ async function play(mobile) {
   assert.ok(await page.isVisible('#door-monitor') && await page.isHidden('#guide'));
   assert.equal(await noticeTop(), beforeBoarding, 'The door camera must not push toasts down');
   assert.equal(await timer.innerText(), '1:00');
-  const hudLayout = () => page.evaluate(() => {
-    const controls = [...document.querySelectorAll('.subrow > *')];
-    const [timer, count, camera] = controls.map(el => el.getBoundingClientRect());
-    const station = document.getElementById('stations').getBoundingClientRect();
-    return {
-      gaps: [timer.top - station.bottom, count.left - timer.right, camera.left - count.right],
-      sizes: controls.map(el => [el.offsetHeight, parseFloat(getComputedStyle(el).fontSize)])
-    };
-  });
+  const hudLayout = async () => {
+    const layout = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const card = box('.route-inset'), name = box('#station'), progress = box('#stop-count');
+      const controls = [...document.querySelectorAll('.subrow > :not([hidden])')];
+      const rects = controls.map(el => el.getBoundingClientRect());
+      return {
+        width: card.width, height: card.height,
+        fits: card.right < box('.stats').left && box('.stats').right <= innerWidth &&
+          name.right < progress.left && name.height === progress.height && progress.right < card.right &&
+          rects.every(r => r.top === rects[0].top && r.bottom < card.bottom && r.right < card.right),
+        gaps: [rects[0].top - box('#stations').bottom, ...rects.slice(1).map((r, i) => r.left - rects[i].right)],
+        sizes: controls.map((el, i) => [rects[i].height, parseFloat(getComputedStyle(el).fontSize)])
+      };
+    });
+    assert.ok(layout.fits, 'Station, progress and controls must fit beside the score and pause button');
+    assert.ok(layout.gaps[0] > 0 && layout.gaps.every(g => Math.abs(g - layout.gaps[0]) < .1));
+    return layout;
+  };
   const layout = await hudLayout();
-  assert.deepEqual(layout.gaps, [7, 7, 7]);
   if (mobile) {
     assert.ok(await page.evaluate(() => document.querySelector('#view-button').getBoundingClientRect().bottom <
       document.querySelector('#door-monitor').getBoundingClientRect().top));
-    for (const size of [{ width: 320, height: 568 }, { width: 828, height: 408 }]) {
-      await page.setViewportSize(size);
-      assert.deepEqual(await hudLayout(), layout);
-    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    const small = await hudLayout();
+    await page.setViewportSize({ width: 828, height: 408 });
+    const landscape = await hudLayout();
+    assert.ok(small.width < layout.width && layout.width < landscape.width);
+    assert.ok(small.height < layout.height && layout.height < landscape.height);
     await page.setViewportSize({ width: 768, height: 1024 });
     const large = await hudLayout();
-    assert.deepEqual(large.gaps, layout.gaps);
-    for (const [i, [height, font]] of layout.sizes.entries())
+    assert.deepEqual(large.gaps, landscape.gaps);
+    for (const [i, [height, font]] of landscape.sizes.entries())
       assert.ok(height < large.sizes[i][0] && font < large.sizes[i][1], 'Controls should shrink with the station card');
     await page.setViewportSize(viewport);
   }
   await screenshot('transfer');
   await click('#view-button');
   await click('#view-button');
-  assert.equal(await get('#view-name'), 'Passenger');
+  assert.equal(await get('#view-name'), 'Cabin');
   await page.waitForFunction(() => document.querySelector('#door').textContent.includes('Close'));
   assert.ok(await page.isHidden('#guide'));
   assert.equal(await get('#onboard'), '16');
@@ -312,13 +328,14 @@ async function play(mobile) {
     await page.keyboard.press('d');
   }
   await page.waitForFunction(() => document.querySelector('#points').textContent === '110');
+  assert.equal(await get('#stage'), 'Next Station');
+  assert.equal(await get('#stop-count'), `2 / ${mobile ? 26 : 27}`);
   if (mobile) {
     assert.equal(await scoreToast.innerText(), '+10 Station Served');
     assert.ok(await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
       const toast = box('#score-toast');
-      return Math.abs(toast.left + toast.width / 2 - innerWidth / 2) < 1 &&
-        toast.top === box('#stations').top && toast.top === box('.stats .score').top;
+      return Math.abs(toast.left + toast.width / 2 - innerWidth / 2) < 1 && toast.top > box('.flight').bottom;
     }));
     assert.ok(await scoreToast.locator('.score').isHidden());
   } else {
@@ -332,7 +349,7 @@ async function play(mobile) {
   assert.equal(countdown.visible, mobile, 'At departure the timer is visible only with controls shown');
   assert.equal(countdown.fontSize, preview.fontSize);
   assert.equal(countdown.backgroundColor, preview.backgroundColor);
-  assert.equal(countdown.color, 'rgb(255, 255, 255)');
+  assert.equal(countdown.color, preview.color);
   if (!mobile) {
     await scoreToast.waitFor({state:'hidden'});
     assert.ok(await page.isHidden('#hud'));
@@ -460,7 +477,7 @@ async function play(mobile) {
   const brakeFinger = await pedal('brake', true);
   if (mobile) {
     await tapWhileHolding(brakeFinger, '#view-button');
-    assert.equal(await get('#view-name'), 'Passenger');
+    assert.equal(await get('#view-name'), 'Cabin');
   }
   await page.waitForFunction(() => parseInt(document.querySelector('#brake-btn .percent').textContent) >= 15);
   await pedal('brake', false);
@@ -540,6 +557,10 @@ async function play(mobile) {
   if (mobile) {
     await origin.selectOption({ label: 'International District/Chinatown' });
     await click('#start');
+    assert.equal(await get('#station'), "Int'l District / Chinatown");
+    await click('#stations');
+    assert.equal(await get('#stop-list .current > span:not(.pin)'), 'International District/Chinatown');
+    await click('#map-done');
     await page.keyboard.down('Space');
     await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 13);
     await page.keyboard.up('Space');
@@ -548,7 +569,8 @@ async function play(mobile) {
     const pill = await page.locator('#target').boundingBox();
     assert.ok(Number(await approach.getAttribute('aria-valuenow')) >= 50);
     assert.ok(await trainAtTip());
-    assert.ok(Math.abs(pill.x + pill.width / 2 - viewport.width / 2) < 1 && pill.y === (await page.locator('#stations').boundingBox()).y);
+    const header = await page.locator('.flight').boundingBox();
+    assert.ok(Math.abs(pill.x + pill.width / 2 - viewport.width / 2) < 1 && pill.y > header.y + header.height);
     await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
     await page.keyboard.up('Backspace');
     await page.getByRole('progressbar', { name: 'Platform Ahead' }).waitFor();
@@ -593,7 +615,9 @@ async function play(mobile) {
   assert.ok(await page.isHidden('#hud') && await visibility.isHidden());
   await page.keyboard.press('h');
   assert.ok(await page.isVisible('#hud'));
-  assert.doesNotMatch(await page.innerText('#hud'), /\bTraining\b/);
+  assert.equal(await training.innerText(), 'Training');
+  assert.equal(await get('#stop-count'), '1 / 2');
+  assert.equal((await hudLayout()).sizes.length, 2);
   assert.ok(await timer.isHidden());
   assert.ok(await page.isHidden('#points'));
   assert.ok(await page.isHidden('#onboard'));
@@ -665,6 +689,7 @@ async function play(mobile) {
   await click('#start');
   assert.equal(await get('#station'), far);
   assert.ok(await page.isVisible('#points'));
+  assert.ok(await training.isHidden());
   assert.equal(await get('#points'), '100');
   assert.ok(await page.isVisible('#onboard'));
   assert.ok(await page.isDisabled('#power-btn'));
@@ -677,9 +702,11 @@ async function play(mobile) {
   await click('#start');
   assert.equal(await get('#station'), district);
   assert.equal(await get('#view-name'), 'Driver');
-  for (const name of ['Chase', 'Passenger', 'Orbit', 'Driver']) {
+  const cameraWidth = (await page.locator('#view-button').boundingBox()).width;
+  for (const name of ['Chase', 'Cabin', 'Orbit', 'Driver']) {
     await click('#view-button');
     assert.equal(await get('#view-name'), name);
+    assert.equal((await page.locator('#view-button').boundingBox()).width, cameraWidth);
     if (name === 'Orbit') await screenshot('stadium-district');
   }
   await click('#pause-btn');
@@ -724,6 +751,14 @@ async function play(mobile) {
   await click('#door');
   await page.waitForFunction(() => document.querySelector('#door span').textContent === 'Close Doors');
   await screenshot('airport');
+  if (mobile) {
+    await click('#door');
+    await page.waitForSelector('#power-btn:enabled');
+    await page.keyboard.down('Space');
+    await page.waitForSelector('#guide:visible');
+    await page.keyboard.up('Space');
+    assert.equal(await get('#station'), "Tukwila Int'l Blvd");
+  }
   assert.ok(await page.isHidden('#notice'));
   assert.equal(await page.evaluate(() => document.querySelector('#scene').getContext('webgl2').getError()), 0);
   await page.close();

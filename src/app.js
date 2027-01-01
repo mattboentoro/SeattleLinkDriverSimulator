@@ -4,12 +4,14 @@ import { RailMap } from './map.js';
 import { basemap, landmarks } from './geography.js';
 import { Sound } from './audio.js';
 
-const CAMERAS = ['Driver', 'Chase', 'Passenger', 'Orbit'];
+const CAMERAS = ['Driver', 'Chase', 'Cabin', 'Orbit'];
 const CAB_CENTER_TOLERANCE = Math.PI / 180;
 const TOAST_SECONDS = 2.15;
 const el = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
 const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+const hudStationName = name => name.replace('International', "Int'l").replace('Boulevard', 'Blvd')
+  .replace('District/Chinatown', 'District / Chinatown');
 const text = (node, value) => {
   if (node.textContent !== String(value)) node.textContent = value;
 };
@@ -273,7 +275,9 @@ function start(training, origin, difficulty) {
   }
   refreshMode();
   document.body.style.setProperty('--run-color', route.color);
+  document.body.style.setProperty('--run-bright', route.bright);
   text(el('run-line'), route.line);
+  text(el('stop-total'), route.stops.length - drive.origin);
   scoreQueue.length = 0;
   toastUntil = scoreUntil = 0;
   clearInputs();
@@ -337,8 +341,9 @@ function draw() {
   view.render(drive, !hud.hidden);
   const d = drive;
   if (!hud.hidden) recenter.hidden = !cabPanned();
-  text(el('station'), d.stop.name);
-  text(el('stage'), `${d.platform ? 'At Station' : 'Next Stop'} · ${d.next + 1 - d.origin} / ${route.stops.length - d.origin}`);
+  text(el('station'), hudStationName(d.stop.name));
+  text(el('stage'), d.platform ? 'At Station' : 'Next Station');
+  text(el('stop-number'), d.next + 1 - d.origin);
   if (!d.training) text(el('onboard'), d.onboard);
   const seconds = d.stationSeconds;
   stationTimer.hidden = seconds === null || d.state !== 'driving';
