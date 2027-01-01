@@ -180,7 +180,7 @@ async function play(mobile) {
     assert.equal(await get('#station'), start);
     assert.equal(await timer.innerText(), end === 'other' ? '1:30' : '1:00');
     await click('#view-button');
-    await click('#views button:nth-child(2)');
+    assert.equal(await get('#view-name'), 'Chase');
     await screenshot(`elevated-${end}`);
     await click('#stations');
     assert.equal(await get('#direction'), `To ${destination}`);
@@ -280,7 +280,7 @@ async function play(mobile) {
   }));
   await screenshot('transfer');
   await click('#view-button');
-  await click('#views button:nth-child(3)');
+  await click('#view-button');
   assert.equal(await get('#view-name'), 'Passenger');
   await page.waitForFunction(() => document.querySelector('#door').textContent.includes('Close'));
   assert.ok(await page.isHidden('#guide'));
@@ -337,7 +337,6 @@ async function play(mobile) {
     return style('#target').color === line && style('#progress').backgroundColor === line &&
       bar.width > innerWidth * .9 && bar.bottom <= innerHeight && bar.top > document.querySelector('.controller').getBoundingClientRect().bottom;
   }));
-  assert.deepEqual(await page.locator('#views button').allTextContents(), ['Cab1', 'Chase2', 'Passenger3', 'Orbit4']);
   for (const [code, name] of [['2', 'Chase'], ['4', 'Orbit'], ['5', 'Orbit'], ['c', 'Cab']]) {
     await page.keyboard.press(code);
     assert.equal(await get('#view-name'), name);
@@ -396,6 +395,16 @@ async function play(mobile) {
       touchPoints: down ? [{ x: x + width / 2, y: y + height / 2 }] : []
     });
   }
+  if (mobile) {
+    // A tap followed by a hold can trigger the iOS loupe on the second touch.
+    await page.locator('.controller').evaluate(controls => {
+      window.pedalTouches = [];
+      controls.addEventListener('touchstart', e => {
+        window.pedalTouches.push([e.target.closest('button').id, e.defaultPrevented]);
+      }, { passive:true });
+    });
+    await page.tap('#power-btn');
+  }
   await pedal('power', true);
   await page.waitForFunction(() => parseInt(document.querySelector('#power-btn .percent').textContent) > 20);
   assert.equal(await get('#traction'), 'Power');
@@ -415,9 +424,13 @@ async function play(mobile) {
   assert.equal(await get('#power-btn .percent'), '100%');
   await pedal('power', false);
   await page.waitForFunction(() => document.querySelector('#traction').textContent === 'Coast');
+  if (mobile) await page.tap('#brake-btn');
   await pedal('brake', true);
   await page.waitForFunction(() => parseInt(document.querySelector('#brake-btn .percent').textContent) >= 15);
   await pedal('brake', false);
+  if (mobile) assert.deepEqual(await page.evaluate(() => window.pedalTouches), [
+    ['power-btn', true], ['power-btn', true], ['brake-btn', true], ['brake-btn', true]
+  ]);
   await page.waitForFunction(() => document.querySelector('#traction').textContent === 'Coast');
   assert.equal(await get('#points'), '110');
   assert.equal(await get('#brake-btn .percent'), '0%');
@@ -625,10 +638,12 @@ async function play(mobile) {
   await origin.selectOption({ label: district });
   await click('#start');
   assert.equal(await get('#station'), district);
-  await click('#view-button');
-  await click('#views button:nth-child(4)');
-  await page.waitForFunction(() => document.querySelector('#view-name').textContent === 'Orbit');
-  await screenshot('stadium-district');
+  assert.equal(await get('#view-name'), 'Cab');
+  for (const name of ['Chase', 'Passenger', 'Orbit', 'Cab']) {
+    await click('#view-button');
+    assert.equal(await get('#view-name'), name);
+    if (name === 'Orbit') await screenshot('stadium-district');
+  }
   await click('#pause-btn');
   await click('#pause-panel [data-home]');
   await click(practice);

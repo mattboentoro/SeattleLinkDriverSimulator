@@ -155,10 +155,9 @@
     <div class="subrow">
       <div id="station-timer" class="tile" role="timer" aria-label="Time to next station" hidden><svg aria-hidden="true"><use href="#clock"/></svg><span id="station-time"></span></div>
       <div class="tile count" title="Passengers on board" data-service><svg><use href="#people"/></svg><span id="onboard">0</span></div>
-      <button id="view-button" class="tile" aria-expanded="false" aria-controls="views" title="Change Camera (C)">
-        <svg><use href="#camera"/></svg><span id="view-name">Cab</span><svg class="caret"><use href="#down"/></svg>
+      <button id="view-button" class="tile" title="Cycle Camera (C)" aria-keyshortcuts="C">
+        <svg aria-hidden="true"><use href="#camera"/></svg><span id="view-name" aria-live="polite">Cab</span>
       </button>
-      <div id="views" class="tile" hidden></div>
     </div>
     <div id="door-monitor" aria-hidden="true" hidden><span>Door cam</span></div>
     <div id="notices">
@@ -286,7 +285,8 @@
         <div>
           <b>Look Around</b>
           <ul>
-            <li>Switch cameras with <kbd>C</kbd> or <kbd>1–4</kbd>; drag to look, zoom in orbit, press <kbd>1</kbd> to recenter.</li>
+            <li>Tap the camera button or press <kbd>C</kbd> to cycle views. Use <kbd>1–4</kbd> to switch directly.</li>
+            <li>Drag to look, zoom in Orbit, and press <kbd>1</kbd> to recenter.</li>
             <li>Open the map with <kbd>M</kbd> (or tap the station name); pause with <kbd>Esc</kbd>.</li>
           </ul>
         </div>

@@ -22,7 +22,7 @@ const guide = el('guide'), aheadToast = el('target');
 const held = { power: new Set(), brake: new Set() };
 const scoreQueue = [];
 let route = makeRoute(1), drive, view, map, onLaunch;
-let page, backToPause, animation, lastFrame, toastUntil, scoreUntil, approach;
+let page, backToPause, animation, lastFrame, toastUntil, cameraHint, scoreUntil, approach;
 const playing = () => drive?.state === 'driving' && !panel.open;
 const pickingOrigin = () => !drive && setup.open && setup.dataset.mode === 'practice';
 // Training also accepts a hardware keyboard in touch emulation.
@@ -172,7 +172,6 @@ function showPage(name) {
   cancelAnimationFrame(animation);
   clearInputs();
   scoreToast.hidden = true;
-  closeViews();
   sound.setPaused(true);
   backToPause = name === 'help' && page === 'pause';
   page = name;
@@ -207,7 +206,6 @@ function home() {
   page = null;
   drive = null;
   clearInputs();
-  closeViews();
   document.body.classList.add('selecting');
   el('home').hidden = false;
   hud.hidden = true;
@@ -223,7 +221,6 @@ function refreshMode() {
 }
 
 function showHud(visible) {
-  closeViews();
   hud.hidden = !visible;
   // Move the live overlays rather than restarting them when the HUD changes.
   if (visible) {
@@ -280,7 +277,7 @@ function start(training, origin, difficulty) {
   toastUntil = scoreUntil = 0;
   clearInputs();
   view.start(route);
-  camera(0, false);
+  camera(0);
   draw();
   beginLoop();
   sound.announce(`${drive.stop.name}. ${route.line} Line to ${route.destination}.`);
@@ -415,24 +412,24 @@ function showScoreChange({ change, text: reason, total }) {
   scoreToast.hidden = false;
 }
 
-function toast(message) {
+function toast(message, isCameraHint = false) {
   text(el('toast'), message);
   toastUntil = drive.time + TOAST_SECONDS;
+  cameraHint = isCameraHint;
 }
 
-function closeViews() {
-  el('views').hidden = true;
-  el('view-button').setAttribute('aria-expanded', false);
+function cycleCamera() {
+  camera((view.mode + 1) % CAMERAS.length);
 }
-function camera(mode, hint = true) {
-  closeViews();
+
+function camera(mode) {
   recenter.hidden = true;
   view.setCamera(mode, terrainAt(route, drive.s).station?.side ?? drive.stop.side);
   hud.classList.toggle('passenger', mode === 2);
   text(el('view-name'), CAMERAS[mode]);
-  Array.from(el('views').children).forEach((b, i) => b.setAttribute('aria-pressed', mode === i));
-  if (hint && mode === 3) toast('Drag to orbit · pinch or scroll to zoom');
-  if (hint && mode === 2) toast('Drag to look around the cabin');
+  if (mode === 3) toast('Drag to orbit · pinch or scroll to zoom', true);
+  else if (mode === 2) toast('Drag to look around the cabin', true);
+  else if (cameraHint) toastUntil = 0;
 }
 
 function audioUI() {
@@ -460,6 +457,11 @@ function releasePedal(name, id) {
 }
 
 function bindPedal(button, name) {
+  // iOS can show the magnifier on a tap followed by a hold even with
+  // user-select disabled. Pointer events still drive the pedal.
+  button.addEventListener('touchstart', event => {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
   button.onpointerdown = event => {
     if (!playing() || event.button !== 0) return;
     event.preventDefault();
@@ -528,7 +530,8 @@ function wireControls() {
   el('map-button').onclick = el('stations').onclick = () => showPage('map');
   all('[data-filter]').forEach(button => button.onclick = () => showMap(button.dataset.filter));
   el('pause-btn').onclick = () => showPage('pause');
-  recenter.onclick = () => camera(0, false);
+  el('view-button').onclick = cycleCamera;
+  recenter.onclick = () => camera(0);
   hudToggle.onclick = () => {
     if (canHideHud()) showHud(hud.hidden);
   };
@@ -550,21 +553,6 @@ function wireControls() {
   door.onclick = () => drive.toggleDoors();
   bindPedal(power, 'power');
   bindPedal(brake, 'brake');
-  for (const [i, name] of CAMERAS.entries()) {
-    const btn = document.createElement('button'), key = document.createElement('kbd');
-    btn.textContent = name;
-    key.textContent = i + 1;
-    btn.append(key);
-    btn.onclick = () => camera(i);
-    el('views').append(btn);
-  }
-  el('view-button').onclick = () => {
-    el('views').hidden = !el('views').hidden;
-    el('view-button').setAttribute('aria-expanded', !el('views').hidden);
-  };
-  document.addEventListener('pointerdown', e => {
-    if (!e.target.closest('#views,#view-button')) closeViews();
-  });
   window.addEventListener('keydown', e => {
     if (!el('loading').hidden || e.altKey || e.ctrlKey || e.metaKey || e.target === trainingOrigin) return;
     if (e.code === 'KeyM' && !e.repeat && (!panel.open || page === 'map')) {
@@ -596,9 +584,8 @@ function wireControls() {
     if (e.repeat) return;
     if (code === 'KeyD' || code === 'KeyO') drive.toggleDoors();
     else if (code === 'KeyH' && canHideHud()) showHud(hud.hidden);
-    else if (code === 'KeyC') camera((view.mode + 1) % CAMERAS.length);
+    else if (code === 'KeyC') cycleCamera();
     else if (/^Digit[1-9]$/.test(code) && Number(code.at(-1)) <= CAMERAS.length) camera(Number(code.at(-1)) - 1);
-    else if (code === 'Escape' && !el('views').hidden) closeViews();
     else if (code === 'Escape' || code === 'KeyP') showPage('pause');
   });
   window.addEventListener('keyup', e => {

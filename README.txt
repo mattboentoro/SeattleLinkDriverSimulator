@@ -358,7 +358,7 @@ Controls
   D           Open or close doors at a stopped, aligned platform
   Space       Hold to build power, release to coast (also W / Up)
   Backspace   Hold to increase braking, release to coast (also S / Down)
-  C / 1-4     Cycle or select cab, chase, passenger, orbit
+  C / 1-4     Cycle cameras or switch directly to a view
   H           Hide or show the controls (desktop)
   M / Esc     Map / pause
 While paused, you can toggle sound or full screen (where supported).
@@ -373,7 +373,9 @@ its speed. Use the brake to slow further or stop. Braking takes priority
 if both pedals are held. Use short applications and release when warned:
 at speed, reaching 60% brake jolts riders and costs 5 points once per
 application in passenger service.
-Drag to look around; pinch to zoom in orbit. In the cab, tap Recenter
+Tap the camera button or press C to cycle through Cab, Chase, Passenger
+and Orbit, then back to Cab. The button shows the current view.
+Drag to look around; pinch to zoom in Orbit. In the cab, tap Recenter
 or press 1 to look forward. Recenter stays hidden within one degree of
 center. If the view is off-center and the controls are hidden, hover at
 bottom center to reveal it.
