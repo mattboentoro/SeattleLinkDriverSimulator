@@ -237,6 +237,17 @@ async function play(mobile) {
     await click('#view-button');
     assert.equal(await get('#view-name'), 'Chase');
     await screenshot(`elevated-${end}`);
+    if (mobile && end === 'other') {
+      // Mobile Chrome can suppress tap zoom on a responsive page even without a touch policy.
+      const surfaces = page.locator('#home, #setup, #panel, #stop-list, #view-name');
+      assert.ok(await surfaces.evaluateAll(nodes => nodes.every(el => getComputedStyle(el).touchAction === 'manipulation')),
+        'Disable tap zoom without blocking scrolling or pinch zoom');
+      const label = await page.locator('#view-name').boundingBox();
+      const scale = await page.evaluate(() => visualViewport.scale);
+      for (let i = 0; i < 3; i++) await page.touchscreen.tap(label.x + label.width / 2, label.y + label.height / 2);
+      assert.equal(await get('#view-name'), 'Driver', 'Each tap should cycle the camera');
+      assert.equal(await page.evaluate(() => visualViewport.scale), scale);
+    }
     const card = await page.locator('#stations').boundingBox();
     const x = card.x + card.width / 2, y = card.y + card.height / 2;
     if (mobile) await page.touchscreen.tap(x, y);

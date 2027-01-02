@@ -411,6 +411,8 @@ application in passenger service.
 
 On a touchscreen, hold Power or Brake with one finger and tap the camera
 or another control with a second finger. Pausing releases the pedals.
+The simulator disables browser tap-to-zoom. If three quick taps magnify
+the entire screen, check your device's accessibility shortcuts.
 
 Tap the camera button or press C to cycle through Driver, Chase, Cabin
 and Orbit, then back to Driver. The button shows the current view.
