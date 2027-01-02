@@ -1,4 +1,3 @@
-import { initialize, notice } from './app.js';
 import { decodeAnnouncements } from './audio.js';
 import { View } from './view.js';
 import { highwayFont } from './road-guides.js';
@@ -36,7 +35,7 @@ async function loadFont(font) {
   if (!faces.length) throw new Error(`Missing embedded font: ${font}.`);
 }
 
-async function loadGame() {
+export async function loadGame() {
   const status = document.getElementById('loading-status');
   status.textContent = 'Preparing trains and scenery…';
   const [mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track, faces, posters, announcements] = await Promise.all([
@@ -53,10 +52,7 @@ async function loadGame() {
   });
   await Promise.all([platform.load(), loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
   document.fonts.add(platform);
-  initialize(View, { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, faces, posters, stationBlocks, announcements,
-    marks: { link, agency, nose } });
+  const assets = { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, faces, posters, stationBlocks, announcements,
+    marks: { link, agency, nose } };
+  return { View, assets };
 }
-
-loadGame()
-  .catch(error => notice(`Could not start Link Simulator. ${error.message || 'Game assets failed to load.'} Reload the page to try again.`))
-  .finally(() => { document.getElementById('loading').hidden = true; });

@@ -14,14 +14,14 @@ if (home && (!['http:', 'https:'].includes(home.protocol) || home.href !== `${ho
 
 const read = file => readFile(file, 'utf8');
 const base64 = async file => (await readFile(file)).toString('base64');
-const bundle = async entry => {
+const bundle = async (entry, globalName) => {
   const result = await build({ entryPoints: [entry], bundle: true, minify: true, write: false,
     loader: { '.svg': 'dataurl', '.webp': 'dataurl', '.hdr': 'dataurl', '.woff2': 'dataurl', '.mp3': 'binary' },
-    format: 'iife', target: 'es2020', legalComments: 'none' });
-  return `<script>${result.outputFiles[0].text}</script>`;
+    format: 'iife', globalName, target: 'es2020', legalComments: 'none' });
+  return result.outputFiles[0].text;
 };
-const [html, css, code, selector, blocks, logo, ui, display, heading, highway, highwayLicense, licenses] = await Promise.all([
-  read('src/index.html'), read('src/style.css'), bundle('src/game.js'), bundle('src/selector.js'),
+const [html, css, code, selector, engine, blocks, logo, ui, display, heading, highway, highwayLicense, licenses] = await Promise.all([
+  read('src/index.html'), read('src/style.css'), bundle('src/standalone.js'), bundle('src/selector.js'), bundle('src/game.js','LinkDriver'),
   read('src/station-blocks.json'),
   read('artwork/seattle-link-simulator.svg'),
   base64('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
@@ -81,13 +81,13 @@ const page = template.replace('<!-- analytics -->', '')
   .replace('<!-- scene -->','<canvas id="scene" aria-label="3D light rail simulation"></canvas>')
   .replace('id="loading" role="status" hidden','id="loading" role="status"')
   .replace('id="home"','id="home" hidden')
-  .replace('<!-- bundle -->', () => code);
+  .replace('<!-- bundle -->', () => `<script>${code}</script>`);
 const index = template.replace('<!-- analytics -->', () => analytics)
   .replace('<!-- metadata -->', () => metadata)
   .replace('<!-- favicon -->', `<link rel="icon" type="image/png" sizes="192x192" href="${favicon}">`)
   .replace('<!-- scene -->','<div id="scene" class="preview" role="img" aria-label="Link train on the Seattle waterfront"></div>')
   .replace('id="download-data"', 'id="download-data" href="Link-Driver-map.json"')
-  .replace('<!-- bundle -->', () => selector);
+  .replace('<!-- bundle -->', () => `<script>${selector}</script>`);
 const site = join(output, 'site');
 const sitemap = join(site, 'sitemap.xml');
 const verificationFile = 'googlec02203834a8b2794.html';
@@ -96,6 +96,7 @@ await mkdir(site, { recursive: true });
 await Promise.all([
   writeFile(join(output, 'Link-Driver.html'), page.replace('<!-- metadata -->','')),
   writeFile(join(site, 'Link-Driver.html'), page.replace('<!-- metadata -->','<meta name="robots" content="noindex">')),
+  writeFile(join(site, 'Link-Driver.js'), engine),
   writeFile(join(site, 'index.html'), index),
   writeFile(join(site, 'Link-Driver-map.json'), JSON.stringify({...basemap,stationBlocks:JSON.parse(blocks),landmarks})),
   writeFile(join(site, 'station-blocks.js'),`window.stationBlocks=${blocks};`),

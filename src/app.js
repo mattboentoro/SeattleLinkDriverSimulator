@@ -13,7 +13,8 @@ const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60
 const text = (node, value) => {
   if (node.textContent !== String(value)) node.textContent = value;
 };
-const canvas = el('scene'), panel = el('panel'), setup = el('setup'), sound = new Sound();
+const scene = el('scene'), panel = el('panel'), setup = el('setup'), sound = new Sound();
+const canvas = scene instanceof HTMLCanvasElement ? scene : document.createElement('canvas');
 const trainingOrigin = el('training-origin'), hud = el('hud'), hudToggle = el('hud-toggle');
 const desktop = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const recenter = el('recenter'), scoreToast = el('score-toast'), stationTimer = el('station-timer');
@@ -22,7 +23,7 @@ const guide = el('guide'), aheadToast = el('target');
 const held = { power: new Set(), brake: new Set() };
 const pedalTaps = new Map();
 const scoreQueue = [];
-let route = makeRoute(1), drive, view, map, onLaunch;
+let route = makeRoute(1), drive, view, map;
 let page, backToPause, animation, lastFrame, toastUntil, cameraHint, scoreUntil, approach;
 const playing = () => drive?.state === 'driving' && !panel.open;
 const pickingOrigin = () => !drive && setup.open && setup.dataset.mode === 'practice';
@@ -50,8 +51,8 @@ function selectRoute(line, reverse = route.reverse) {
   }
   if (view) view.menu(route);
   else {
-    canvas.style.setProperty('--line-x', line===1 ? '0%' : '100%');
-    canvas.style.setProperty('--direction-y', reverse ? '100%' : '0%');
+    scene.style.setProperty('--line-x', line===1 ? '0%' : '100%');
+    scene.style.setProperty('--direction-y', reverse ? '100%' : '0%');
   }
 }
 
@@ -231,7 +232,7 @@ function home() {
   hud.hidden = true;
   stationTimer.hidden = true;
   refreshMode();
-  view.menu(route);
+  view?.menu(route);
 }
 
 function refreshMode() {
@@ -265,21 +266,8 @@ function hideEdgeControls() {
   if (hud.hidden) recenter.hidden = true;
 }
 
-function start(training, origin, difficulty) {
-  setup.close();
-  if (!view) {
-    if (!el('loading').hidden) return;
-    const options = new URLSearchParams({ line:route.line, reverse:+route.reverse, origin,
-      training:+training, muted:+!sound.enabled });
-    if (!training) options.set('difficulty', difficulty);
-    el('home').hidden = true;
-    el('loading').hidden = false;
-    onLaunch?.(route.line, training);
-    location.assign(`Link-Driver.html#${options}`);
-    return;
-  }
+function startRun({ training, origin, difficulty }) {
   cancelAnimationFrame(animation);
-  sound.unlock();
   panel.close();
   page = null;
   document.body.classList.remove('selecting');
@@ -401,7 +389,6 @@ function draw() {
     el('points').parentElement.classList.remove('gain', 'loss');
   }
   el('toast').hidden = d.time >= toastUntil;
-  el('audio-hint').hidden = !sound.needsResume;
 }
 
 function drawApproach(d) {
@@ -521,8 +508,8 @@ const keys = {
   Backspace: 'brake', KeyS: 'brake', ArrowDown: 'brake'
 };
 const touches = new Map();
-function wireControls() {
-  // The game page may not inherit the Start gesture from the route selector.
+function wireControls(start) {
+  // Recover after an OS interruption or when opening a run link without a gesture.
   const retryAudio = () => {
     if (playing() && sound.needsResume) sound.unlock();
   };
@@ -680,44 +667,28 @@ function wireControls() {
   }
 }
 
-export function notice(message) {
+function notice(message) {
   el('notice').hidden = false;
   text(el('notice'), message);
 }
-export function initializeMenu(loadDetails, trackLaunch) {
-  onLaunch = trackLaunch;
-  map = new RailMap(el('route-map'), focusStation, {loadDetails});
-  selectRoute(1);
-  wireControls();
-  window.addEventListener('pageshow', event => {
-    // Back may restore the selector from the browser's page cache.
-    if (!event.persisted && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
-    setup.close();
-    el('loading').hidden = true;
-    el('home').hidden = false;
-  });
-}
 
-export function initialize(View, assets) {
+function initializeView(View, assets) {
   sound.announcements = assets.announcements;
   // Don't leave a live, unmonitored WebGL context waiting for image decoding.
   const gl = canvas.getContext('webgl2', { antialias: true });
-  if (!gl) {
-    notice('Link Simulator requires WebGL 2. Open this file in a current browser with hardware acceleration enabled.');
-    return;
-  }
-  const options = new URLSearchParams(location.hash.slice(1));
-  const line = Number(options.get('line')), first = Number(options.get('origin'));
-  const launch = (line===1 || line===2) && Number.isInteger(first) && first>=0 && first<lines[line].stops.length-1;
-  if (launch) {
-    sound.enabled = options.get('muted')!=='1';
-    audioUI();
-    selectRoute(line,options.get('reverse')==='1');
+  if (!gl) throw new Error('WebGL 2 is required. Use a current browser with hardware acceleration enabled.');
+  if (scene !== canvas) {
+    canvas.id = 'scene';
+    canvas.setAttribute('aria-label', '3D light rail simulation');
+    scene.replaceWith(canvas);
   }
   view = new View(canvas, gl, assets);
-  map = new RailMap(el('route-map'), focusStation, assets);
-  const data = { ...basemap, stationBlocks:assets.stationBlocks, landmarks };
-  el('download-data').href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  map.aerial = assets.aerial;
+  map.stationBlocks = assets.stationBlocks;
+  if (!el('download-data').hasAttribute('href')) {
+    const data = { ...basemap, stationBlocks:assets.stationBlocks, landmarks };
+    el('download-data').href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  }
   new ResizeObserver(() => {
     if (gl.isContextLost()) return;
     view.resize();
@@ -739,8 +710,80 @@ export function initialize(View, assets) {
     } else view.menu(route);
     el('notice').hidden = true;
   });
-  if (!launch) selectRoute(1);
-  wireControls();
-  if (launch) start(options.get('training')==='1', first, options.get('difficulty') ?? undefined);
-  else el('home').hidden = false;
+}
+
+export function initialize(loadGame, site) {
+  const loading = el('loading');
+  let gameLoad, pendingRun;
+  map = new RailMap(el('route-map'), focusStation, { loadDetails: site?.loadDetails });
+
+  async function openGame(run) {
+    pendingRun = run;
+    try {
+      if (!view) {
+        el('home').hidden = true;
+        loading.hidden = false;
+        const { View, assets } = await (gameLoad ??= loadGame());
+        // Back can cancel a launch while the game is downloading.
+        if (pendingRun !== run) return;
+        initializeView(View, assets);
+      }
+      if (run) startRun(run);
+      else {
+        selectRoute(1);
+        el('home').hidden = false;
+      }
+    } catch (error) {
+      if (!view) gameLoad = null;
+      if (pendingRun !== run) return;
+      sound.setPaused(true);
+      notice(`Could not start Link Simulator. ${error.message || 'Game assets failed to load.'} Reload the page to try again.`);
+    } finally {
+      if (pendingRun === run) {
+        pendingRun = null;
+        loading.hidden = true;
+      }
+    }
+  }
+
+  function start(training, origin, difficulty) {
+    if (!loading.hidden) return;
+    // Keep the AudioContext created by this tap alive through the first 3D load.
+    sound.unlock();
+    setup.close();
+    if (site && !drive) {
+      site.trackLaunch(route.line, training);
+      const options = new URLSearchParams({ line:route.line, reverse:+route.reverse, origin,
+        training:+training, muted:+!sound.enabled });
+      if (!training) options.set('difficulty', difficulty);
+      const url = `${location.protocol === 'file:' ? '' : 'Link-Driver.html'}#${options}`;
+      if (history.state?.inGame) history.replaceState({ inGame: true }, '', url);
+      else history.pushState({ inGame: true }, '', url);
+    }
+    openGame({ training, origin, difficulty });
+  }
+
+  function openLocation() {
+    const options = new URLSearchParams(location.hash.slice(1));
+    const line = Number(options.get('line')), origin = Number(options.get('origin'));
+    setup.close();
+    if ((line===1 || line===2) && Number.isInteger(origin) && origin>=0 && origin<lines[line].stops.length-1) {
+      sound.enabled = options.get('muted')!=='1';
+      audioUI();
+      selectRoute(line, options.get('reverse')==='1');
+      openGame({ training:options.get('training')==='1', origin, difficulty:options.get('difficulty') ?? undefined });
+    } else if (site) {
+      pendingRun = null;
+      if (!view) el('notice').hidden = true;
+      loading.hidden = true;
+      home();
+    } else openGame();
+  }
+
+  wireControls(start);
+  if (site) {
+    selectRoute(1);
+    window.addEventListener('popstate', openLocation);
+  }
+  if (!site || location.hash) openLocation();
 }

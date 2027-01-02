@@ -6,8 +6,10 @@ driving. In the setup dialog, choose a line and direction. Main Game
 starts at the terminal and lets you choose Easy, Medium (default) or Hard.
 Drive Again keeps your difficulty. Practice Mode lets you pick a starting
 station instead.
-The website loads Link-Driver.html only when you start a run. This
-self-contained file includes its own 3D menu and requires WebGL 2.
+Start activates audio in either mode unless you've muted it. Drive Again
+also respects your mute setting. The website loads the 3D game on the
+first Start; the standalone Link-Driver.html includes its own 3D menu.
+Both require WebGL 2.
 Listen for a descending two-note chime before each station announcement.
 Both lines use the same onboard voice, included in the game for offline play.
 At the start you'll hear the station, line and destination. The doors
@@ -17,9 +19,8 @@ a short delay before the doors move. Closing takes 3.1 seconds in total.
 After departure you'll hear the next stop, and on approach you'll hear
 which doors to use.
 Pausing or muting cancels the current announcement.
-If you see "Tap for sound" after loading, tap the scene or a control
-to start audio. On supported iPhones, game audio plays in Silent Mode
-at the media volume and may pause other apps' music or podcasts.
+On supported iPhones, game audio plays in Silent Mode at the media
+volume and may pause other apps' music or podcasts.
 Pausing or muting the game releases the media playback session.
 
 Tap Route Map beside Select Line in either setup dialog, or press M.
@@ -486,8 +487,11 @@ Import the GitHub repository into Netlify and select main as the production
 branch. Leave the base directory at the repository root. netlify.toml
 selects Node 22, runs npm run build, and publishes dist/site. The index is
 the main menu, not an extra landing page. It uses a static preview;
-the detailed map layers load on zoom. Start opens Link-Driver.html with
-the selected line, direction, station, difficulty, training and audio settings.
+the detailed map layers load on zoom. Start loads Link-Driver.js in
+the same page so the game can use the audio context opened by the tap.
+The run URL keeps the selected line, direction, station, difficulty,
+training and audio settings. Back returns to the menu. Link-Driver.html
+remains self-contained for direct links and offline use.
 Production builds use Netlify's URL for the canonical page, link previews,
 game metadata and sitemap.xml. Set PUBLIC_SITE_URL to the public origin
 (including https://) to override it or prepare a manual production build.
@@ -506,8 +510,7 @@ of the game HTML omit the tag. The tag sends page_view on page load and
 play_click when Start is confirmed, not when the setup dialog opens or
 the game finishes loading. The Play event includes route_id (1 or 2) and
 game_mode (main or practice). Keep play_click marked as a key event in
-GA4 Admin > Events so Google sends it immediately instead of waiting to
-batch it as the browser leaves the home page. No Tag Manager workspace
+GA4 Admin > Events so Google sends it immediately. No Tag Manager workspace
 is needed. Verify both events in GA4 Realtime on the production site.
 
 Mount Rainier and the Cascades

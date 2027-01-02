@@ -11,24 +11,32 @@ const mainGame = '.mode-card[data-mode="main"]', practice = '.mode-card[data-mod
 const pauseHome = '.pause-actions [data-home]', currentStop = '#stop-list .current .stop-name';
 
 // Hold one decoded image past the page load event, even on a warm cache.
-async function delayGameImage(page) {
-  await page.addInitScript(() => {
-    const decode = HTMLImageElement.prototype.decode;
-    HTMLImageElement.prototype.decode = async function () {
-      HTMLImageElement.prototype.decode = decode;
-      await decode.call(this);
-      await new Promise(resolve => { window.releaseImage = resolve; });
-    };
-  });
+function delayGameImage() {
+  const decode = HTMLImageElement.prototype.decode;
+  HTMLImageElement.prototype.decode = async function () {
+    HTMLImageElement.prototype.decode = decode;
+    await decode.call(this);
+    await new Promise(resolve => { window.releaseImage = resolve; });
+  };
 }
 
 async function launchFromMenu() {
-  const page = await browser.newPage({viewport:{width:779,height:813}});
+  const page = await browser.newPage({viewport:{width:779,height:813},hasTouch:true,isMobile:true});
   const menu = pathToFileURL(resolve('dist/site/index.html')).href;
   const requests = [], analytics = [];
   await page.exposeFunction('captureAnalytics', (...args) => { analytics.push(args); });
   await page.addInitScript(() => {
     if (location.pathname.endsWith('/index.html')) window.gtag = window.captureAnalytics;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop) window.trainAudio = this.context;
+      else window.voiceAudio = this.context;
+      return start.apply(this, args);
+    };
+    // Observe the context before the Start click finishes bubbling.
+    document.addEventListener('click', e => {
+      if (e.target.closest('#start')) window.tapAudio = window.trainAudio;
+    });
   });
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',request=>{
@@ -68,7 +76,6 @@ async function launchFromMenu() {
   await page.click('#home [data-help]');
   assert.equal(await page.locator('#help-panel a[download]').count(), 0);
   await page.click('#understood');
-  await page.click('#home .tools [data-audio]');
   await page.click(practice);
   assert.ok(await page.isHidden('#difficulty'));
   assert.equal(await startGap('#training-origin'),mainGap);
@@ -97,12 +104,14 @@ async function launchFromMenu() {
   assert.equal(await page.getAttribute('[data-line="2"]','aria-pressed'), 'true');
   assert.equal(await page.getAttribute('[data-terminal="other"]','aria-pressed'), 'true');
   assert.equal(await page.locator('#training-origin option:checked').textContent(),'Judkins Park');
-  assert.ok(!requests.includes('Link-Driver.html'));
+  assert.ok(!requests.includes('Link-Driver.js') && !requests.includes('Link-Driver.html'));
   assert.deepEqual(analytics, []);
-  await delayGameImage(page);
-  await page.click('#start');
+  await page.evaluate(delayGameImage);
+  await page.tap('#start');
   await page.waitForFunction(()=>!!window.releaseImage);
   assert.ok(await page.isVisible('#loading') && await page.isHidden('#home'));
+  assert.ok(await page.evaluate(() => !!window.tapAudio && !window.voiceAudio), 'Unlock during Start, before assets finish');
+  await page.waitForFunction(() => window.tapAudio.currentTime > 0);
   await page.evaluate(()=>window.releaseImage());
   await page.waitForSelector('#hud:visible, #notice:visible');
   assert.ok(await page.isVisible('#hud'),await page.textContent('#notice'));
@@ -111,7 +120,8 @@ async function launchFromMenu() {
   assert.equal(await page.textContent('#run-line'),'2');
   assert.ok(await page.isHidden('#points') && await page.isHidden('#loading'));
   assert.deepEqual(analytics, [['event', 'play_click', { route_id: '2', game_mode: 'practice' }]]);
-  assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable Audio');
+  assert.ok(await page.evaluate(() => window.voiceAudio === window.tapAudio && window.tapAudio.state === 'running'),
+    'The first announcement must use the context unlocked by Start');
   await page.click('#pause-btn');
   assert.equal(await page.textContent('#pause-line'),'2');
   assert.equal(await page.textContent('#direction'),'To Lynnwood City Center');
@@ -121,17 +131,21 @@ async function launchFromMenu() {
   await page.waitForSelector('#home:visible');
   assert.equal(page.url(),menu);
   assert.ok(await page.isHidden('#setup') && await page.isHidden('#loading'));
+  await page.tap('#home .tools [data-audio]');
+  await page.evaluate(() => { window.voiceAudio = null; });
   await page.click(mainGame);
   await page.click('[data-line="1"]');
   assert.ok(await page.isHidden('#training-origin'));
   assert.equal(await page.textContent('#start span'),'Start Main Game');
   await difficulty.getByRole('button', { name: 'Easy' }).click();
-  await page.click('#start');
-  await page.waitForFunction(()=>!!window.releaseImage);
+  await page.tap('#start');
   assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('difficulty'), 'easy');
-  await page.evaluate(()=>window.releaseImage());
   await page.waitForSelector('#station-timer:visible');
   assert.equal(await page.textContent('#station-time'), '1:30');
+  assert.equal(await page.locator('#hud [data-audio]').getAttribute('aria-label'),'Enable Audio');
+  assert.equal(await page.evaluate(() => window.voiceAudio), null, 'Respect an explicit mute on the next run');
+  assert.equal(requests.filter(file => file === 'Link-Driver.js').length, 1);
+  assert.ok(!requests.includes('Link-Driver.html'));
   assert.deepEqual(analytics, [
     ['event', 'play_click', { route_id: '2', game_mode: 'practice' }],
     ['event', 'play_click', { route_id: '1', game_mode: 'main' }]
@@ -186,7 +200,7 @@ async function play(mobile) {
       earliest = when + duration;
     }
   };
-  await delayGameImage(page);
+  await page.addInitScript(delayGameImage);
   await page.goto(url);
   await page.waitForFunction(() => !!window.releaseImage);
   assert.ok(await page.isVisible('#loading'));
@@ -246,10 +260,9 @@ async function play(mobile) {
         await window.gameAudio.suspend();
         return window.gameAudio.currentTime;
       });
-      await page.waitForSelector('#audio-hint');
+      assert.equal(await page.getByText('Tap for sound', { exact:true }).count(), 0);
       await page.tap('#scene');
       await page.waitForFunction(t => window.gameAudio.currentTime > t, stoppedAt);
-      await page.locator('#audio-hint').waitFor({ state: 'hidden' });
     }
     await click('#view-button');
     assert.equal(await get('#view-name'), 'Chase');
