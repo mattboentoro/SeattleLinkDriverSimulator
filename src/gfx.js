@@ -277,7 +277,9 @@ export function dispose(root, includingShared = false) {
     if (o.geometry && (includingShared || !shared.has(o.geometry))) items.add(o.geometry);
     if (o.material && (includingShared || !shared.has(o.material))) {
       items.add(o.material);
-      if (o.material.map && (includingShared || !shared.has(o.material.map))) items.add(o.material.map);
+      for (const map of [o.material.map, o.material.aoMap, o.material.normalMap]) {
+        if (map && (includingShared || !shared.has(map))) items.add(map.renderTarget ?? map);
+      }
     }
   });
   root.removeFromParent();

@@ -5,13 +5,13 @@ import { windscreen } from './carbody.js';
 import { cabConsole, cabSurround } from './cab-console.js';
 import { displayGlass } from './transit-display.js';
 
-const green = '#38aa68', amber = '#f57b14', cyan = '#daf8ff';
+const green = '#47e680', amber = '#ff9238', cyan = '#e7f8ff';
 
-function instrument() {
-  const map = texture(864, 456, c => {
+function instrument(width, height) {
+  const map = texture(width * 3, height * 3, c => {
     c.scale(3, 3);
     c.fillStyle = '#040d18';
-    c.fillRect(0, 0, 288, 152);
+    c.fillRect(0, 0, width, height);
   });
   const lcd = new T.MeshBasicMaterial({ map });
   lcd.color.multiplyScalar(1.36);
@@ -22,101 +22,62 @@ function instrument() {
 
 function statusScreen(c, phase, slide, side) {
   const closed = phase === 'CLOSED';
-  const color = closed ? green : amber, background = closed ? '#09291d' : '#251607';
+  const color = closed ? green : amber, outline = closed ? '#31ac65' : '#b7782d';
+  const background = closed ? '#04150f' : '#211405';
   c.fillStyle = background;
-  c.fillRect(5, 5, 278, 142);
+  c.fillRect(0, 0, 288, 152);
   c.lineJoin = c.lineCap = 'round';
 
-  const title = `DOORS ${phase}`;
-  c.font = 'bold 25px Arial';
-  c.textAlign = 'left';
-  const titleWidth = Math.min(212, c.measureText(title).width);
-  c.save();
-  c.translate(140 - titleWidth / 2, 28);
+  c.textAlign = 'center';
   c.fillStyle = color;
-  c.fillText(title, 20, 9, titleWidth);
-  if (closed) {
-    c.beginPath();
-    c.arc(0, 0, 12, 0, Math.PI * 2);
-    c.fill();
-    c.lineWidth = 3;
-    c.strokeStyle = background;
-    c.stroke(new Path2D('M-6 0L-2 4L6 -5'));
-  } else {
-    c.fill(new Path2D('M-13 10L0 -12L13 10Z'));
-    c.fillStyle = background;
-    c.fill(new Path2D('M-1.6 -5H1.6L1 3H-1Z M-1.4 5H1.4V8H-1.4Z'));
-  }
-  c.restore();
-
-  function pair(x, y, width, height, gap) {
-    for (const left of [x - gap - width, x + gap]) {
-      c.fillStyle = color;
-      c.fillRect(left, y, width, height);
-      c.fillStyle = background;
-      c.beginPath();
-      c.roundRect(left + width*.16, y + height*.1, width*.68, height*.43, width*.1);
-      c.fill();
-    }
-  }
-
-  // Mirror the side cue, not its lettering. Center the closed doors and
-  // omit the platform side once the interlock is set.
-  const x = 144 + side*47, gap = 1.5 + slide*7;
-  pair(x, 56, 21, 44, gap);
-  c.fillStyle = color;
-  for (const y of [50, 103]) c.fillRect(x - 23 - gap, y, 46 + 2*gap, 3);
+  c.font = closed ? 'bold 27px Arial' : 'bold 21px Arial';
+  c.fillText(`DOORS: ${phase}`, 144 - side*49, 34, closed ? 252 : 164);
   if (!closed) {
-    c.strokeStyle = color;
-    c.lineWidth = 3.5;
-    for (const k of [-1, 1]) {
-      c.save();
-      c.translate(x + k*(32 + gap), 78);
-      c.scale(phase === 'CLOSING' ? -k : k, 1);
-      c.stroke(new Path2D('M-3 -7L4 0L-3 7'));
-      c.restore();
-    }
-    c.save();
-    c.translate(144 - side*17, 78);
-    c.scale(side, 1);
-    c.stroke(new Path2D('M-9 0H8M1 -6L8 0L1 6'));
-    c.restore();
     c.font = 'bold 17px Arial';
-    c.textAlign = side < 0 ? 'left' : 'right';
-    c.fillText(side < 0 ? 'LEFT SIDE' : 'RIGHT SIDE', 144 - side*34, 84, 91);
+    c.fillText(side < 0 ? 'LEFT SIDE' : 'RIGHT SIDE', 144 + side*76, 33, 77);
+    c.strokeStyle = color;
+    c.lineWidth = 3;
+    c.save();
+    c.translate(144 + side*125, 26);
+    c.scale(side, 1);
+    c.stroke(new Path2D('M-7 0H7M1 -6L7 0L1 6'));
+    c.restore();
   }
 
-  // The strip below the large symbol shows four moving door pairs per car.
-  c.lineWidth = 1.5;
-  c.strokeStyle = c.fillStyle = closed ? '#346a50' : '#81573a';
-  c.stroke(new Path2D('M15 136V130L21 119Q22 117 25 117H141V136Z M147 136V117H263Q266 117 267 119L273 130V136Z M141 132H147 M14 140H274'));
-  c.fill(new Path2D('M23 121H27V127H20Z M261 121H265L268 127H261Z'));
-  for (const start of [37, 161]) {
+  // One car per row, with all four pairs sliding in sync with its door leaves.
+  const gap = 1.4 + slide*6.5;
+  for (const y of [47, 95]) {
+    c.save();
+    c.translate(0, y);
+    c.lineWidth = 2;
+    c.strokeStyle = outline;
+    c.stroke(new Path2D('M14 35V21L23 5Q25 2 31 2H257Q263 2 265 5L274 21V35Z M12 40H276'));
+    c.fillStyle = c.strokeStyle;
+    c.fill(new Path2D('M20 21L27 9H32V21Z M268 21L261 9H256V21Z'));
+    c.restore();
     for (let i = 0; i < 4; i++) {
-      const mid = start + 30*i;
-      pair(mid, 120, 5.5 - 2*slide, 14, .7 + slide*3.4);
-      if (i < 3) {
-        c.fillStyle = c.strokeStyle;
-        c.fillRect(mid + 10, 121, 10, 5);
+      const x = 57 + 58*i;
+      for (const left of [x - gap - 10, x + gap]) {
+        c.fillStyle = color;
+        c.fillRect(left, y+8, 10, 26);
+        c.fillStyle = background;
+        c.beginPath();
+        c.roundRect(left+2, y+11, 6, 9, 1.4);
+        c.fill();
       }
+      c.fillStyle = outline;
+      if (i < 3) c.fillRect(x+20, y+9, 18, 11);
     }
   }
 }
 
 function speedScreen(c, { mph, speedText, limit, traction, overspeeding }) {
   const tint = overspeeding ? '#ff7864' : cyan;
-  c.fillStyle = '#031224';
-  c.fillRect(5, 5, 278, 142);
-  c.lineWidth = 1.5;
-  c.strokeStyle = '#568fa9';
-  c.beginPath();
-  c.roundRect(9, 9, 270, 134, 6);
-  c.stroke();
-  c.fillStyle = '#8adbff';
-  c.fill(new Path2D('M15 126h3v10h10v3H15Z M273 26h-3V16h-10v-3h13Z'));
+  c.fillStyle = '#03101c';
+  c.fillRect(0, 0, 224, 160);
 
   // 0 to 60 mph sweeps three quarters of a turn around the readout.
-  const x = 90, y = 84;
+  const x = 76, y = 80;
   const angle = speed => Math.PI * (.75 + speed / 40);
   function arc(radius, width, color, value) {
     c.beginPath();
@@ -134,42 +95,40 @@ function speedScreen(c, { mph, speedText, limit, traction, overspeeding }) {
     c.strokeStyle = color;
     c.stroke();
   }
-  arc(60, 10, '#103f59', 60);
-  arc(55, 1, '#568eab', 60);
-  arc(65, 2, '#77d6fa', 60);
-  arc(60, 5, overspeeding ? tint : '#4ed8ed', mph);
-  for (let i = 0; i <= 60; i += 2.5) tick(i, 54, i % 5 ? -4 : -8, 1.5, '#99cce5');
-  tick(mph, 46, 15, 4, '#ffcc93');
-  c.textAlign = 'center';
-  c.fillStyle = tint;
-  c.font = 'bold 64px Arial';
-  c.shadowColor = '#5fdcff77';
-  c.shadowBlur = 12;
-  c.fillText(speedText, x, 99, 75);
-  c.shadowBlur = 0;
-  c.font = 'bold 18px Arial';
-  c.fillText('MPH', x, 121);
-
-  c.fillStyle = '#0d394b';
   c.beginPath();
-  c.roundRect(183, 29, 82, 68, 5);
-  c.fill();
-  c.strokeStyle = overspeeding ? tint : '#8cd6ed';
+  c.arc(x, y, 66, 0, Math.PI*2);
+  c.strokeStyle = overspeeding ? tint : '#93d9ff';
   c.lineWidth = 2;
   c.stroke();
-  c.fillRect(183, 104, 82, 24);
+  arc(60, 7, '#123952', 60);
+  arc(60, 6, overspeeding ? tint : '#41dcff', mph);
+  for (let i = 0; i <= 60; i += 2.5) tick(i, 56, i % 5 ? -4 : -8, 2, '#b4e1fa');
+  tick(mph, 48, 15, 4, '#ffcc93');
+  c.textAlign = 'center';
   c.fillStyle = tint;
-  c.font = 'bold 16px Arial';
-  c.fillText('LIMIT', 224, 48);
-  c.font = 'bold 47px Arial';
-  c.fillText(String(limit), 224, 89);
+  c.font = 'bold 70px Arial';
+  c.shadowColor = '#5fdcff77';
+  c.shadowBlur = 12;
+  c.fillText(speedText, x, 97, 79);
+  c.shadowBlur = 0;
+  c.font = 'bold 19px Arial';
+  c.fillText('MPH', x, 120);
+
+  c.strokeStyle = overspeeding ? tint : '#b5e5ff';
+  c.lineWidth = 2.5;
+  c.strokeRect(152, 33, 60, 68);
+  c.fillStyle = tint;
+  c.font = 'bold 17px Arial';
+  c.fillText('LIMIT', 182, 54);
+  c.font = 'bold 39px Arial';
+  c.fillText(String(limit), 182, 93);
   c.fillStyle = traction === 'Brake' ? amber : cyan;
   c.font = 'bold 19px Arial';
-  c.fillText(traction.toUpperCase(), 224, 123, 74);
+  c.fillText(traction.toUpperCase(), 182, 128, 65);
 }
 
 export function cabDetail(cab) {
-  const status = instrument(), lcd = instrument();
+  const status = instrument(288, 152), lcd = instrument(224, 160);
   const move = cabConsole(cab, status, lcd);
   const glass = new T.Mesh(windscreen(), new T.ShaderMaterial({
     ...film,
@@ -231,7 +190,7 @@ const film = {
       return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
     }
     void main() {
-      vec2 p = vec2((vUv.x - .5) * 2.44, vUv.y);
+      vec2 p = vec2((vUv.x - .5) * 1.57, vUv.y);
       float swept = 0., smear = 0.;
       for (int k = 0; k < 2; k++) {
         vec2 pivot = vec2(k == 0 ? -.52 : .52, -.12);
@@ -252,12 +211,14 @@ const film = {
       float glare = daylight * (pow(toward, 5.) * .5 + pow(toward, 60.) * 3.);
       // Soft, inverted images of the two real instruments in the bottom
       // laminate. Sample their existing mipmaps rather than render a camera.
-      vec2 screen = vec2((p.x - .044) / .38, .8 - p.y * 5.6);
+      vec2 screen = vec2(p.x / .21 + .5, .86 - p.y * 6.);
       vec3 desk = vec3(0.);
-      if (abs(screen.x) < 1. && screen.y > 0.) {
-        desk = screen.x < 0. ? textureLod(trainPanel,fract(screen),3.).rgb
-                             : textureLod(speedPanel,fract(screen),3.).rgb;
-      }
+      if (screen.x > 0. && screen.x < 1. && screen.y > 0.)
+        desk = textureLod(speedPanel,screen,3.).rgb;
+      screen.x = (p.x - .24) / .26;
+      screen.y -= .14 * screen.x;
+      if (screen.x > 0. && screen.x < 1. && screen.y > 0.)
+        desk = textureLod(trainPanel,screen,3.).rgb;
       float shine = .025 + .04 * (1. - abs(dot(view,normalize(facing))));
       vec3 color = mix(vec3(.62, .6, .55), vec3(1.25, 1.18, 1.05), min(glare, 1.));
       float alpha = dirt * (.057 + .55 * glare) + glare * .05;

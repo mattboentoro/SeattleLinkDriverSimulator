@@ -2,7 +2,7 @@ import * as T from 'three';
 import { clamp } from './drive.js';
 import { DECK_HEIGHT, terrainAt } from './routes.js';
 import { inBellevue, landmarks, nearBellevue } from './geography.js';
-import { dispose, ease, group, keep, pitch, point, setTrack, yaw } from './gfx.js';
+import { dispose, ease, group, keep, mix, pitch, point, setTrack, yaw } from './gfx.js';
 import { titleScene, sky } from './scenery.js';
 import { leaves, sightline } from './vegetation.js';
 import { outdoorTime, rainfall, rainStreaks, reflectionLight, skyLight, sunDirection } from './daylight.js';
@@ -19,6 +19,7 @@ import { portraits } from './rider-details.js';
 import { Governor, standard, ultra } from './quality.js';
 
 const passengerEye = 11.93;
+const cabPan = .63, cabDown = .68, cabUp = .19;
 
 export class View {
   constructor(canvas, context, assets) {
@@ -121,11 +122,28 @@ export class View {
     if (this.mode === 3) {
       this.pan -= dx * s;
       this.tilt = clamp(this.tilt + dy * s, -.59, 1.24);
-    } else if (this.mode === 0 || this.mode === 2) {
-      const limit = this.mode === 2 ? Math.PI : 1.17;
-      this.pan = clamp(this.pan - dx * s, -limit, limit);
+    } else if (this.mode === 0) {
+      this.pan = clamp(this.pan - dx * s, -cabPan, cabPan);
+      this.tilt = clamp(this.tilt - dy * s, -cabDown, cabUp);
+    } else if (this.mode === 2) {
+      this.pan = clamp(this.pan - dx * s, -Math.PI, Math.PI);
       this.tilt = clamp(this.tilt - dy * s, -.54, .43);
     }
+  }
+  frameDriver(platform = 0) {
+    const c = this.camera, side = ease(Math.abs(this.pan) / cabPan);
+    const down = Math.max(0, -this.tilt / cabDown), up = Math.max(0, this.tilt / cabUp);
+    const glance = mix(side, 1, ease(down + up));
+    // Widen the view on tablets and lift the eye over the desk on a downward look.
+    c.fov = clamp(Math.atan(1.1 / c.aspect) * 360 / Math.PI, mix(69, 75, glance), 76);
+    c.position.set(0, 2.071 + .084 * side * (1 - up - down) + .32 * ease(down), 1.759);
+    const level = mix(.035, -.2, side);
+    // Keep the rails and platform sign together on phones, but let a
+    // manual look reach either side window regardless of the platform.
+    const halfAngle = Math.atan(c.aspect * Math.tan(c.fov * Math.PI / 360));
+    const look = platform * (1 - glance) * clamp(.58 - halfAngle, 0, Math.max(0, halfAngle - .15));
+    c.rotation.set(mix(level, down ? -.57 : .16 - .055 * side, down + up),
+      this.pan * clamp(1.1 / c.aspect, 1, 1.44) - look, 0, 'YXZ');
   }
   changeZoom(amount) { this.zoom = clamp(this.zoom * amount, 6, 42); }
   changeTrain(route) {
@@ -249,18 +267,21 @@ export class View {
     const wide = c.aspect > 2;
     sightline.value = 0;
     if (this.mode === 0 || this.mode === 2) {
-      const cab = this.mode === 0;
-      c.fov = (cab ? 65 : 54) + (c.aspect < 1 ? 11 : wide ? -6 : 0);
-      c.position.set(0, (cab ? 2.071 : 1.824) + vibration, (cab ? 1.759 : passengerEye) - .159 * d.jolt);
+      if (this.mode === 0) {
+        const station = terrain.station;
+        this.frameDriver(station ?
+          station.side * ease(clamp((22 - Math.abs(station.s - s)) / 16, 0, 1)) : 0);
+      } else {
+        c.fov = 54 + (c.aspect < 1 ? 11 : wide ? -6 : 0);
+        c.position.set(0, 1.824, passengerEye);
+        c.rotation.set(this.tilt - .03, this.pan, 0, 'YXZ');
+      }
+      c.position.y += vibration;
+      c.position.z -= .159 * d.jolt;
       this.train.cab.localToWorld(c.position);
-      // Keep the approaching nameboard and the rails together on narrow
-      // phones. Fade out as the train departs, not when the doors close.
-      const station = terrain.station;
-      const halfAngle = Math.atan(c.aspect * Math.tan(c.fov * Math.PI / 360));
-      const look = cab && station ? station.side * clamp(.58 - halfAngle, 0, .27) *
-        ease(clamp((22 - Math.abs(station.s - s)) / 16, 0, 1)) : 0;
-      c.rotation.set(pitch(s - 6.3) + (cab ? -.037 : -.03) + this.tilt - .076 * d.jolt,
-        yaw(s - 6.3) + this.pan - look, vibration * .16, 'YXZ');
+      c.rotation.x += pitch(s - 6.3) - .076 * d.jolt;
+      c.rotation.y += yaw(s - 6.3);
+      c.rotation.z = vibration * .16;
     } else if (this.mode === 1) {
       sightline.value = 22;
       c.fov = wide ? 49 : 58;

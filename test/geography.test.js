@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
+import { Box3, Color, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Scene, Texture, Vector2, Vector3 } from 'three';
 import { makeRoute, platformDestinations, terrainAt, trackStep } from '../src/routes.js';
 import { Drive, MPH, OBSTACLE_BUFFER, SIGNAL_HOLD } from '../src/drive.js';
 import { airportAt, inExtension, platformAt, project, stadiumDistrict } from '../src/geography.js';
@@ -1943,37 +1943,127 @@ test('each Pioneer Square balcony has a dark recessed clock facing the stopped c
   }
 });
 
-test('the wide windshield and both window sills frame the same centered cab view', async t => {
+// Exercise the same drag limits and eye position as the game, without a renderer.
+function driverCamera(View, dx=0, dy=0, width=1344, height=756, platform=0) {
+  const view = Object.create(View.prototype);
+  view.canvas = { clientWidth:width, clientHeight:height };
+  view.camera = new PerspectiveCamera(52,width/height,.049,1560);
+  view.setCamera(0);
+  view.drag(dx,dy);
+  view.frameDriver(platform);
+  view.camera.updateProjectionMatrix();
+  view.camera.updateMatrixWorld(true);
+  return view.camera;
+}
+
+test('Driver frames the track above the speedometer and looks through both raked side windows', async t => {
   signCanvas(t);
-  const { cabDetail } = await import('../src/cab-detail.js');
-  const cab = new Group(), camera = new PerspectiveCamera(59,1785/881,.049,1560);
-  cabDetail(cab)(new Drive(makeRoute(1)));
-  cab.updateMatrixWorld(true);
-  camera.position.set(0,2.071,1.759);
-  camera.rotation.x = -.037;
-  camera.updateMatrixWorld(true);
-  const ray = new Raycaster();
-  function hit(x,y) {
+  const { View } = await import('../src/view.js');
+  const { Train } = await import('../src/train.js');
+  const route = makeRoute(1), drive = new Drive(route), logo = { naturalWidth:1, naturalHeight:1 };
+  setTrack(route);
+  const train = new Train(new Group(),route,{link:logo,agency:logo,nose:logo});
+  train.showCab(drive);
+  train.root.updateMatrixWorld(true);
+  const cab = train.cab, ray = new Raycaster(), camera = driverCamera(View);
+  ray.layers.enable(1);
+  function hit(camera,x,y) {
     ray.setFromCamera({x,y},camera);
     return ray.intersectObject(cab).find(h=>h.object.isMesh);
   }
   const glass = cab.getObjectByName('Cab windscreen');
-  for (const x of [-.8,0,.8]) for (const y of [0,.93])
-    assert.equal(hit(x,y)?.object,glass,`Header or pillar blocks the windshield at ${x},${y}`);
-  // Measure outside the red grip, which is in front of the left sill.
-  for (const x of [.93,.96,.98]) {
-    const left = hit(-x,-.66), right = hit(x,-.66);
-    assert.ok(left && right && !left.object.material.transparent && !right.object.material.transparent);
-    assert.ok(Math.abs(left.distance-right.distance)<.001,`Mismatched sill at ${x}`);
+  for (const x of [-.55,0,.55]) for (const y of [.96,.8,0,-.34]) {
+    ray.setFromCamera({x,y},camera);
+    const meshes = ray.intersectObject(cab).filter(h=>h.object.isMesh);
+    assert.ok(meshes.length && meshes.every(h=>h.object===glass),`Obstructed windshield at ${x},${y}`);
   }
-  dispose(cab);
+  const speed = cab.getObjectByName('Cab speed display'), doors = cab.getObjectByName('Cab train status');
+  const center = speed.getWorldPosition(new Vector3()).project(camera);
+  assert.ok(Math.abs(center.x)<.01 && center.y<-.33 && center.y>-.8 && hit(camera,0,center.y)?.object===speed);
+  const status = doors.getWorldPosition(new Vector3()).project(camera);
+  assert.ok(status.x>.25 && status.x<.7 && status.y>-1 && hit(camera,status.x,status.y)?.object===doors);
+  for (const side of [-1,1]) {
+    const phone = driverCamera(View,0,0,390,844,side);
+    for (const x of [-.48,.48])
+      assert.ok(Math.abs(speed.localToWorld(new Vector3(x,0,0)).project(phone).x)<1,'Speed clipped on phone');
+  }
+  const up = driverCamera(View,0,-250);
+  assert.ok(hit(up,0,.91)?.object.material.transparent===false && hit(up,0,.67)?.object===glass);
+  assert.equal(hit(camera,-.835,-.36)?.object.name,'Left mirror');
+  assert.equal(hit(camera,.835,-.36)?.object.name,'Right mirror');
+  for (const k of [-1,1]) for (const dy of [0,-250]) {
+    const side = driverCamera(View,k*350,dy);
+    const at = (y,z) => {
+      const p = new Vector3(k*1.218,y,z).project(side);
+      assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1,'Side window out of frame');
+      return hit(side,p.x,p.y);
+    };
+    assert.ok(!at(1.93,.93) && !at(2.45,1.23),'Side window blocked by the car shell');
+    assert.ok(at(2.38,.93),'The leading edge must rake back at the top');
+    if (!dy) assert.ok(at(1.45,1.56),'Missing sill');
+  }
+  dispose(train.root);
 });
 
-test('the recessed gauges and both branches of the desk map stay clear of the controller', async t => {
+test('the cab mirrors show independent rear views on the correct sides, even with the doors closed', async t => {
+  signCanvas(t);
+  const { Train } = await import('../src/train.js');
+  const { outdoorTime } = await import('../src/daylight.js');
+  const route = makeRoute(2,true), scene = new Scene(), logo = { naturalWidth:1, naturalHeight:1 };
+  scene.background = new Color();
+  const time = outdoorTime.value;
+  t.after(()=>{ outdoorTime.value=time; });
+  setTrack(route);
+  const train = new Train(scene,route,{link:logo,agency:logo,nose:logo});
+  const drive = new Drive(route,0,{training:true});
+  const targets = new Set(), ray = new Raycaster();
+  let target, rear;
+  const renderer = {
+    shadowMap:{autoUpdate:true}, getRenderTarget:()=>null, setRenderTarget:t=>{ target=t; },
+    render(world,camera) {
+      assert.ok(world===scene);
+      rear=camera;
+      targets.add(target);
+    }
+  };
+  for (const moving of [false,true]) {
+    if (moving) drive.tick(2,true);
+    outdoorTime.value=drive.time;
+    train.showCab(drive);
+    train.move(drive.s,drive.slide,drive.stop.side);
+    scene.updateMatrixWorld(true);
+    for (const side of [-1,1]) {
+      const screen = train.cab.getObjectByName(side<0 ? 'Left mirror' : 'Right mirror');
+      const map = screen.material.map;
+      rear = null;
+      screen.onBeforeRender(renderer,scene);
+      assert.ok(rear && targets.has(map.renderTarget) && !screen.layers.test(rear.layers));
+      assert.ok(!target && renderer.shadowMap.autoUpdate && scene.matrixWorldAutoUpdate && !scene.fog);
+      map.updateMatrix();
+      function sight(x) {
+        const uv = map.transformUv(new Vector2(x,.5));
+        ray.setFromCamera(uv.multiplyScalar(2).subScalar(1),rear);
+        return ray.intersectObject(train.cab).find(h=>h.object.isMesh);
+      }
+      const hit = sight(.5-side*.25);
+      assert.ok(hit,'The train should be on the inboard edge of the mirror');
+      const p = train.cab.worldToLocal(hit.point);
+      assert.ok(p.x*side>1.3 && p.z>3,'View must face back along its own side');
+      assert.ok(!sight(.5+side*.25),'Train blocks the platform side of the mirror');
+    }
+  }
+  assert.equal(targets.size,2);
+  for (const target of targets) target.addEventListener('dispose',()=>targets.delete(target));
+  dispose(train.root);
+  assert.equal(targets.size,0,'Release both camera buffers when replacing the train');
+});
+
+test('the throttle travels forward under power and back under braking without hiding the gauges', async t => {
   signCanvas(t);
   const { cabDetail } = await import('../src/cab-detail.js');
+  const { View } = await import('../src/view.js');
   const cab = new Group(), update = cabDetail(cab);
-  const desk = cab.getObjectByName('Cab desk'), card = cab.getObjectByName('Link service map');
+  const card = cab.getObjectByName('Link service map');
   const labels = card.material.map.image.labels.join(' ');
   assert.match(labels,/1 2 40 Lynnwood City Center/);
   assert.match(labels,/1 2 53 Int'l District \/ Chinatown 1 54 Stadium/);
@@ -1981,78 +2071,85 @@ test('the recessed gauges and both branches of the desk map stay clear of the co
   assert.match(labels,/2 54 Judkins Park/);
   assert.match(labels,/2 65 Downtown Redmond/);
   const drive = new Drive(makeRoute(2,true),0,{training:true});
-  const eye = new Vector3(0,2.071,1.759), ray = new Raycaster();
-  const camera = new PerspectiveCamera(59,836/415,.049,1560);
-  camera.position.copy(eye);
-  camera.rotation.x = -.037 - .54;
-  camera.updateMatrixWorld(true);
-  cab.updateMatrixWorld(true);
-  const screen = cab.getObjectByName('Cab speed display');
-  const screenBottom = screen.localToWorld(new Vector3(0,-.5,0)).project(camera);
-  const mapTop = card.localToWorld(new Vector3(0,.5,0)).project(camera);
-  assert.ok((screenBottom.y-mapTop.y)*415/2 > 15, 'Leave clear desk above the map');
-  const faces = desk.parent.children.filter(o => o.name.endsWith(' gauge') && o.position.x<0);
-  const right = cab.getObjectByName('LINE gauge');
-  assert.equal(faces.length,3);
-  for (const face of faces) {
-    assert.equal(face.scale.x,right.scale.x,'Match the right-hand dial diameter');
-    assert.ok(face.material.map.image.labels.every(s=>/^[\d.]+$/.test(s)), 'Analog scales show numbers only');
-    assert.ok(desk.worldToLocal(face.getWorldPosition(new Vector3())).y<0,`${face.name} above the desk`);
-  }
-  // At full downward tilt, the top dial is midway between the throttle
-  // and LCD, and the bottom dial between the slot's continuation and map.
-  const column = ['BRAKE','POWER','SPEED'].map(name=>cab.getObjectByName(`${name} gauge`));
-  const xs = column.map(face=>(1+face.getWorldPosition(new Vector3()).project(camera).x)*836/2);
-  assert.ok(Math.abs(xs[0]-(162+282)/2)<4 && Math.abs(xs[2]-(77+279)/2)<4,'Off-center dial column');
-  const [top,middle,bottom] = column.map(face=>face.position);
-  assert.ok(top.clone().lerp(bottom,.5).distanceTo(middle)<.001,'Uneven dial spacing');
-  assert.ok(middle.z-top.z>right.scale.x*2,'Overlapping gauges');
-  function faceAt(mesh,x,y) {
-    const point = mesh.localToWorld(new Vector3(x,y,0));
-    ray.set(eye,point.sub(eye).normalize());
+  const camera = driverCamera(View,0,350), ray = new Raycaster();
+  const grip = cab.getObjectByName('Throttle grip');
+  const meter = cab.getObjectByName('Cab effort meter').material.map.image.getContext('2d');
+  let bars = 0;
+  meter.fillRect = () => {
+    const {r,g} = new Color(meter.fillStyle);
+    if (g>r*3) bars++;
+    if (r>g*3) bars--;
+  };
+  const faces = ['BRAKE','POWER','SPEED'].map(name=>cab.getObjectByName(`${name} gauge`));
+  function faceAt(eye,mesh,x,y) {
+    const p = mesh.localToWorld(new Vector3(x,y,0)).project(eye);
+    assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1,`${mesh.name} out of frame`);
+    ray.setFromCamera(p,eye);
     return ray.intersectObject(cab).find(h=>h.object.isMesh)?.object;
   }
-  const arm = cab.getObjectByName('Master controller'), positions = new Set();
-  for (const effort of [-1,0,1]) {
-    drive.brakeLevel = Math.max(0,-effort);
-    drive.powerLevel = Math.max(0,effort);
+  function position() {
+    bars=0;
     update(drive);
     cab.updateMatrixWorld(true);
-    positions.add(arm.rotation.x);
+    assert.ok(faceAt(camera,grip,0,0)===grip,'Throttle hidden when looking down');
     for (const face of faces) {
       for (const x of [-.59,.59]) for (const y of [-.32,.32]) {
-        const hit = faceAt(face,x,y);
-        assert.ok(hit===face || hit?.parent===face,`${face.name} covered at ${effort}`);
+        const hit = faceAt(camera,face,x,y);
+        assert.ok(hit===face || hit?.parent===face,`${face.name} covered during ${drive.traction}`);
       }
     }
-    for (const x of [-.46,0,.46]) for (const y of [-.46,.46])
-      assert.equal(faceAt(card,x,y),card,'Desk hardware covers the map');
+    return grip.getWorldPosition(new Vector3()).z;
   }
-  assert.equal(positions.size,3);
+  const neutral = position();
+  assert.equal(bars,0);
+  drive.tick(2,true);
+  const power = position();
+  const powerBars = bars;
+  drive.tick(2,true);
+  const fullPower = position();
+  assert.ok(bars>powerBars && powerBars>0,'Green power bars should fill as the handle advances');
+  assert.ok(fullPower<power && power<neutral,'More power must push the grip toward the windscreen');
+  drive.v = 35/MPH;
+  drive.tick(3,true,true);
+  const brake = position();
+  const brakeBars = bars;
+  drive.tick(3,false,true);
+  const fullBrake = position();
+  assert.ok(bars<brakeBars && brakeBars<0,'Red brake bars should fill as the handle pulls back');
+  assert.ok(fullBrake>brake && brake>neutral,'Braking must pull the grip toward the seat');
+  assert.ok(fullBrake-fullPower>.15,'The grip should sweep most of the controller slot');
+  drive.coast();
+  assert.equal(position(),neutral);
+  assert.equal(bars,0);
+  const right = driverCamera(View,350,350);
+  for (const x of [-.46,0,.46]) for (const y of [-.46,.46])
+    assert.ok(faceAt(right,card,x,y)===card,'Console covers the side map');
   dispose(cab);
 });
 
-test('the cab door display shows the platform side and moves the large doors with all eight pairs', async t => {
+test('the cab door display shows two rows of four moving pairs and the active platform side', async t => {
   signCanvas(t);
   const { cabDetail } = await import('../src/cab-detail.js');
   const cab = new Group(), update = cabDetail(cab);
   const { map } = cab.getObjectByName('Cab train status').material;
   const ctx = map.image.getContext('2d'), leaves = [];
   ctx.fillRect = (x,y,w,h) => {
-    if (h > w) leaves.push({ x, w, color:ctx.fillStyle });
+    if (h > w) leaves.push({ x, y, w, color:ctx.fillStyle });
   };
   function draw(drive, label) {
     leaves.length = map.image.labels.length = 0;
     update(drive);
     const closed = label === 'CLOSED', side = drive.stop.side < 0 ? 'LEFT SIDE' : 'RIGHT SIDE';
-    assert.deepEqual(map.image.labels,closed ? ['DOORS CLOSED'] : [`DOORS ${label}`,side]);
-    const [left,right,...strip] = leaves;
-    const { r,g } = new Color(left.color);
+    assert.deepEqual(map.image.labels,closed ? ['DOORS: CLOSED'] : [`DOORS: ${label}`,side]);
+    const { r,g } = new Color(leaves[0].color);
     assert.ok(closed ? g > r : r > g, 'Only fully closed doors should be green');
-    assert.equal(strip.length,16);
-    const gaps = strip.filter((_,i)=>i%2===0).map(({x,w},i)=>strip[2*i+1].x-x-w);
+    assert.equal(leaves.length,16);
+    assert.ok(leaves[0].y<leaves[8].y);
+    for (const row of [leaves.slice(0,8),leaves.slice(8)])
+      assert.ok(row.every((leaf,i)=>leaf.y===row[0].y && (!i || leaf.x>row[i-1].x+row[i-1].w)));
+    const gaps = leaves.filter((_,i)=>i%2===0).map(({x,w},i)=>leaves[2*i+1].x-x-w);
     assert.ok(gaps.every(gap=>Math.abs(gap-gaps[0])<.001));
-    return [right.x-left.x-left.w,gaps[0]];
+    return gaps[0];
   }
   for (const training of [false,true]) {
     const drive = new Drive(makeRoute(1),training ? 2 : 0,{training});
@@ -2062,18 +2159,18 @@ test('the cab door display shows the platform side and moves the large doors wit
     const opening = draw(drive,'OPENING');
     drive.tick(1.2);
     const open = draw(drive,'OPEN');
-    assert.ok(open.every((gap,i)=>gap>opening[i]));
+    assert.ok(open>opening);
     const version = map.version;
     drive.tick(10);
     update(drive);
     assert.equal(map.version,version,'Boarding and ready have the same graphic');
     drive.toggleDoors();
     drive.tick(.7);
-    assert.deepEqual(draw(drive,'CLOSING'),open,'The closing chime precedes door motion');
+    assert.equal(draw(drive,'CLOSING'),open,'The closing chime precedes door motion');
     drive.tick(1.2);
-    assert.deepEqual(draw(drive,'CLOSING'),opening);
+    assert.equal(draw(drive,'CLOSING'),opening);
     drive.tick(1.2);
-    assert.ok(draw(drive,'CLOSED').every((gap,i)=>gap<opening[i]));
+    assert.ok(draw(drive,'CLOSED')<opening);
   }
   dispose(cab);
 });
@@ -2083,6 +2180,13 @@ test('the cab display follows speed, traction and changes of speed limit', async
   const { cabDetail } = await import('../src/cab-detail.js');
   const cab = new Group(), update = cabDetail(cab);
   const { map } = cab.getObjectByName('Cab speed display').material;
+  const ctx = map.image.getContext('2d'), text = ctx.fillText;
+  let box, hold;
+  ctx.strokeRect = (x,y,w,h) => { box={center:x+w/2,bottom:y+h}; };
+  ctx.fillText = function(label,x,y,...args) {
+    if (label==='HOLD') hold={x,y,height:parseFloat(this.font.split(' ')[1])};
+    text.call(this,label,x,y,...args);
+  };
   const speed = cab.getObjectByName('SPEED gauge').children[0];
   const power = cab.getObjectByName('POWER gauge').children[0];
   const drive = new Drive(makeRoute(1),0,{training:true});
@@ -2092,6 +2196,7 @@ test('the cab display follows speed, traction and changes of speed limit', async
     return map.image.labels.join(' ');
   }
   assert.equal(read(),'0 MPH LIMIT 25 HOLD');
+  assert.ok(Math.abs(hold.x-box.center)<1 && hold.y-hold.height>box.bottom,'HOLD belongs below the limit box');
   const stopped = speed.rotation.z, idle = power.rotation.z;
   const version = map.version;
   update(drive);

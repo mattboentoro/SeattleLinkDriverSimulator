@@ -2,7 +2,7 @@ import * as T from 'three';
 import { CONTACT_HEIGHT, PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, print, random, texture, unlit, yaw } from './gfx.js';
 import { reflective } from './daylight.js';
 import { PassengerInfo, passengerCabin, shufflePosters } from './interior.js';
-import { HALF, cabPanels, cabWall, doorCenters, opposingTrack, sidePanel, windowBays } from './carbody.js';
+import { HALF, cabPanels, cabSideWindow, cabWall, doorCenters, opposingTrack, sidePanel, windowBays } from './carbody.js';
 import { makeRoute } from './routes.js';
 import { cabDetail } from './cab-detail.js';
 
@@ -201,7 +201,7 @@ function sideFinish(sign, marks) {
     logo(2.326,.393,marks.link,1.087);
     logo(8.151,.351,marks.agency,2.169);
     c.save();
-    c.translate(1.406,.851);
+    c.translate(1.406,.767);
     c.scale(sign > 0 ? -.0087 : .0087,.01);
     c.fillStyle = '#283a5d';
     c.textAlign = 'center';
@@ -215,7 +215,14 @@ function sideFinish(sign, marks) {
       rounded(c,x+.058,y+.061,w-.116,h-.122,r-.042,'#000');
       c.globalCompositeOperation = 'source-over';
     };
-    window(.948,.925,.889,1.11,.107);
+    for (const [border, color] of [[.055,'#79868a'],[.044,'#0c141b'],[0,'#000']]) {
+      c.beginPath();
+      for (const p of cabSideWindow(border).getPoints(10)) c.lineTo(p.x,3.485-p.y);
+      c.fillStyle = color;
+      if (!border) c.globalCompositeOperation = 'destination-out';
+      c.fill();
+    }
+    c.globalCompositeOperation = 'source-over';
     for (const { posts, sill } of windowBays) {
       for (let i = 1; i < posts.length; i++)
         window(posts[i-1]+.066,.779,posts[i]-posts[i-1]-.132,2.706-sill,.095);
@@ -289,10 +296,11 @@ function buildHalf(route, info, marks) {
   passengerCabin(body, info);
   b.box(0, .36, 6.56, 2.68, .27, 12.09, 0x57616d);
   b.box(0, .51, 6.48, 2.68, .06, 12.22, 0x657584);
-  b.box(0, .79, .83, 2.51, .94, .41, enamel);
+  b.box(0, .79, .45, 2.51, .94, .41, enamel);
   b.box(0, 3.15, 6.89, 2.65, .67, 11.42, enamel);
   b.box(0, 3.25, 1.053, 2.3, .38, .27, enamel);
-  b.box(0, 2.83, 6.57, 2.56, .1, 12, 0xd3dadc);
+  // End the ceiling at the sloping windshield header, not over the glass.
+  b.box(0, 2.83, 6.77, 2.56, .1, 11.6, 0xd3dadc);
   b.box(0, .24, .215, 1.92, .199, .57, rubber);
   b.box(0, .285, -.115, .43, .155, .195, 0x1d2631);
   for (const sign of [-1, 1]) {
@@ -302,11 +310,19 @@ function buildHalf(route, info, marks) {
     b.box(x, 3.044, 6.872, .095, .755, 11.45, enamel);
     b.box(x, .294, 6.49, .095, .205, 12.22, skirt);
     b.box(x, 2.017, 1.889, .096, 1.66, .154, enamel);
-    b.box(x, 1.87, .872, .091, 1.29, .108, enamel);
-    for (const y of [1.477, 2.534]) b.box(x, y, 1.394, .058, .07, .817, rubber);
-    const cabMid = (cabWall+.82)/2;
-    b.box(x, .922, cabMid, .096, 1.014, cabWall-.82, enamel);
-    panel(body, reflection, sign*1.348, 2.055, cabMid, cabWall-.82, 1.317, ry);
+    b.beam([x,1.55,.524],[x,2.66,1.001],.09,.067,enamel);
+    const cabMid = (cabWall+.61)/2;
+    b.box(x, .967, cabMid, .096, 1.104, cabWall-.61, enamel);
+    // Cut the glazing to the same outline: a rectangular pane sticks
+    // through the raked nose above the leading edge of the window.
+    const glass = new T.ShapeGeometry(cabSideWindow(.027));
+    const uv = glass.attributes.uv;
+    for (let i=0; i<uv.count; i++)
+      uv.setXY(i,.5-sign*(uv.getX(i)-1.2)/1.2,(uv.getY(i)-1.55)/1.1);
+    const pane = new T.Mesh(glass.rotateY(-PI/2),reflection);
+    pane.position.x = sign*1.348;
+    pane.scale.x = -sign;
+    body.add(pane);
     for (const { start, end, posts, sill } of windowBays) {
       const z = (start+end)/2, length = end-start;
       b.box(x, (sill+.415)/2, z, .096, sill-.415, length, enamel);

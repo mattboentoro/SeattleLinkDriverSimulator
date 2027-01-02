@@ -350,15 +350,18 @@ your new score. Otherwise the total stays in the score tile. If you earn
 two bonuses together, the total updates with each notification: first the
 stop bonus, then Early.
 
-In Driver view, the left screen shows a green check when all doors are
-closed. While opening, open or closing, the amber warning shows the
-platform side. The large door symbol and the eight pairs on the train
-diagram move with the actual doors.
-The right screen shows mph under the arc, with the speed limit and
-traction beside it. Both the cab and HUD show 1 mph while creeping
-below 1 mph and 0 only at a full stop. The gauge turns red when the
-overspeed warning is active.
-Both screens stay live even with the controls hidden.
+In Driver view, the center display shows mph inside the circular dial.
+To its right, the traction state (Hold, Power, Coast or Brake) sits
+below the speed limit box. Both the cab and HUD show 1 mph while
+creeping below 1 mph and 0 only at a full stop. The gauge turns red
+when the overspeed warning is active.
+The angled display on the right shows DOORS: CLOSED in green. Each
+row shows one car's four door pairs moving with the actual doors.
+While opening, open or closing, the display turns amber and shows
+the platform side. The dim screens on the windshield pillars show
+live rear views along the left and right sides of the train, even
+with the doors closed. The mirrors and instruments stay live with
+the controls hidden. The separate door camera appears only on the HUD.
 
 White signs beside the track show LIMIT above the speed in Highway Gothic.
 On the HUD, LIMIT shows the current speed limit. The NEXT ring appears
@@ -373,14 +376,16 @@ center. Platform Ahead is green on the 1 Line and blue on the
 Ahead are yellow. Hiding the controls hides both the bar and the message.
 When you stop in the platform zone, the door button replaces the bar.
 
-Look down in Driver view for the printed Link service map between the
-screens and the indicator lamps. The stacked numbers identify the lines
-and stop code. Both lines share the lower strip from Lynnwood through
-International District/Chinatown. The green 1 Line continues right to
-Federal Way; the blue 2 Line turns back along the top to Redmond.
-Three recessed analog gauges form a single column between the red
-controller and the map. From top to bottom, their needles follow
-braking, power and speed. The controller moves with power and braking.
+Look down or left in Driver view to see the red throttle. It moves
+forward as you build power, pulls back as you brake and centers when
+you release the controls. The analog gauges on the left show braking,
+power and speed. The vertical bars show brake effort in red and power
+in green.
+Look down and right for the printed Link service map below the side
+window. The stacked numbers identify the lines and stop code. Both
+lines share the lower strip from Lynnwood through International
+District/Chinatown. The green 1 Line continues right to Federal Way;
+the blue 2 Line turns back along the top to Redmond.
 
 Controls
   D           Open or close doors at a stopped, aligned platform
@@ -546,9 +551,10 @@ Lake Washington reflects the surroundings; smaller water surfaces reflect
 the sky. Wind and ripples follow the simulation clock, including pause.
 
 The panoramic cab glass carries wiper arcs, rain, sun glare and faint
-reflections of the live instruments. Both side windows share the same
-sill profile. The operator's desk uses the noon sky for highlights and a
-one-time ambient occlusion pass around the screens and controls.
+reflections of the live instruments. The rounded leading edges of both
+side windows follow the sloping windshield pillars. The wraparound
+desk uses the noon sky for highlights and baked contact shading around
+the controls. The two instrument displays light their own bezels.
 
 The panorama and four detail channels in src\surface-detail.webp are
 from Poly Haven (CC0). The 2x2 atlas in src\ground-cover.webp combines

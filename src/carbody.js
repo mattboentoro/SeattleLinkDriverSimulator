@@ -60,9 +60,21 @@ const profile = (u, v) => {
     -.221 + rake(v) + .35*edge**4 + .18*Math.max(0,(v-.82)/.18)**2];
 };
 
-// The inner glazing and its layered seal share one tapered opening. The
-// exterior livery still follows the more sharply raked fiberglass nose.
-const windowWidth = 1.214, windowHeight = .5;
+// Elevation in (distance from the nose, height). The painted surround,
+// inner molding and rubber seal all follow the same swept front edge.
+export function cabSideWindow(border = 0) {
+  const sill = 1.593 - border, top = 2.606 + border, back = 1.75 + border;
+  const front = y => .64 + (y - 1.593) * .43 - border * 1.09;
+  const r = .105 + border, bend = .206 + border;
+  return new T.Shape().moveTo(back-r,sill)
+    .quadraticCurveTo(back,sill,back,sill+r).lineTo(back,top-r)
+    .quadraticCurveTo(back,top,back-r,top).lineTo(front(top)+bend,top)
+    .quadraticCurveTo(front(top),top,front(top-bend),top-bend).lineTo(front(sill+r),sill+r)
+    .quadraticCurveTo(front(sill),sill,front(sill)+r,sill).closePath();
+}
+
+// The inner glazing and its layered seal share one tapered opening.
+const windowWidth = .98, windowHeight = .625;
 function taper(g) {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - .068 * p.getY(i)));
