@@ -79,12 +79,48 @@ const vinyl = keep(new T.MeshPhongMaterial({
   }))
 }));
 const interior = keep(new T.MeshLambertMaterial());
+export const posterAtlas = keep(new T.Texture());
+posterAtlas.colorSpace = T.SRGBColorSpace;
+posterAtlas.anisotropy = 8;
+const paper = keep(new T.MeshLambertMaterial({ map: posterAtlas }));
 // The ceiling strips also illuminate the car when the external sun is
 // obstructed. Keep the light proportional to the painted panel color.
-vinyl.onBeforeCompile = interior.onBeforeCompile = shader => {
+paper.onBeforeCompile = vinyl.onBeforeCompile = interior.onBeforeCompile = shader => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
     'totalEmissiveRadiance += diffuseColor.rgb * vec3(.33, .307, .26);');
 };
+
+// Each atlas row pairs a wide print with its bench-sized artwork, with
+// 20 px of bleed around the edges shared with other prints.
+function posterFace(row, x, width) {
+  const face = keep(new T.PlaneGeometry()), uv = face.attributes.uv;
+  for (let j = 0; j < uv.count; j++)
+    uv.setXY(j,(x+width*uv.getX(j))/1536,(row*128+20+88*uv.getY(j))/1024);
+  return face;
+}
+const prints = Array.from({ length:8 }, (_,i) => ({
+  wide: posterFace(i,0,1024), bench: posterFace(i,1064,472)
+}));
+
+export function shufflePosters(root) {
+  const wide = root.getObjectsByProperty('name','Cabin poster');
+  const benches = root.getObjectsByProperty('name','Bench poster');
+  const stock = prints.slice(), perCar = wide.length/2;
+  for (const [i, poster] of wide.entries()) {
+    const [design] = stock.splice(Math.floor(Math.random()*stock.length),1);
+    poster.geometry = design.wide;
+    // Put the matching short print in the other car, never in the same sightline.
+    benches[(i+perCar)%benches.length].geometry = design.bench;
+  }
+}
+
+function framedPoster(rail, k, at, bench) {
+  const width = bench ? .84 : 2.08, height = bench ? .156 : .18;
+  rail.box(.951*k,2.486,at,width+.024,height+.024,.046,cream,.155,-k*PI/2);
+  const poster = panel(rail.parent,paper,.926*k,2.482,at,width,height,-k*PI/2,.155);
+  poster.name = bench ? 'Bench poster' : 'Cabin poster';
+  poster.geometry = bench ? prints[0].bench : prints[0].wide;
+}
 
 function seat(rail, inserts, { x, z, facing }, bench = false) {
   const height = cabinRise(z), w = bench ? .423 : .454;
@@ -258,6 +294,9 @@ function windows(b, rail, k) {
   const middle = (cabWall+HALF)/2;
   b.box(1.119*k,2.556,middle,.336,.32,HALF-cabWall,cream);
   b.box(1.064*k,2.393,middle,.285,.112,HALF-cabWall,0xcccac3,0,0,k*.49);
+  // Stay clear of the angled door maps and the blue gangway surround.
+  framedPoster(rail,k,(endDoor+centerDoor)/2-.2,false);
+  framedPoster(rail,k,centerDoor+1.41,true);
   for (const { start, end, posts, sill } of windowBays) {
     const z = (start+end)/2, length = end-start;
     b.box(1.241*k,(sill+.55)/2,z,.088,sill-.53,length,cream);
@@ -320,10 +359,10 @@ function ceiling(b, rail, light) {
     for (const z of [7.09,7.54,7.99,8.37,8.82,11.94]) {
       b.box(u,2.449,z,.036,.063,.046,0x454645);
       for (const sign of [-1,1]) {
-        b.rod([u,2.423,z],[u+sign*.041,2.233,z+.031*sign],.008,0x403d39);
-        b.rod([u+sign*.041,2.233,z+.031*sign],[u+sign*.023,2.196,z+.018*sign],.008,0x403d39);
+        b.rod([u,2.423,z],[u+sign*.041,2.233,z-k*.031*sign],.008,0x403d39);
+        b.rod([u+sign*.041,2.233,z-k*.031*sign],[u+sign*.023,2.196,z-k*.018*sign],.008,0x403d39);
       }
-      b.rod([u-.023,2.196,z-.018],[u+.023,2.196,z+.018],.009,0x403d39);
+      b.rod([u-.023,2.196,z+k*.018],[u+.023,2.196,z-k*.018],.009,0x403d39);
     }
   }
 }

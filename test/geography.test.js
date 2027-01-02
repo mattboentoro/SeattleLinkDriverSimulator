@@ -2136,18 +2136,17 @@ test('the cabin has two steps to the end rows, staggered wheelchair bays and a c
   dispose(root);
 });
 
-test('the cabin grab loops hang in front of plain walls above the seats', async t => {
+test('the cabin posters span the window bay behind the grab loops', async t => {
   signCanvas(t);
   const { PassengerInfo, passengerCabin } = await import('../src/interior.js');
   const root = new Group(), ray = new Raycaster();
   passengerCabin(root, new PassengerInfo(makeRoute(2)));
   root.updateMatrixWorld(true);
-  for (const side of [-1, 1]) for (const z of [7.09, 7.54, 8.82]) {
-    // Look through the bottom grips over the low-floor seating bay.
+  for (const side of [-1, 1]) for (const z of [7.09, 7.54, 7.99, 8.37, 8.82]) {
     ray.set(new Vector3(0, 1.78, z), new Vector3(side, .78, 0).normalize());
     const [grip, wall] = ray.intersectObject(root);
     assert.ok(grip && Math.abs(grip.point.x) < .6, 'Missing hand strap');
-    assert.ok(wall && Math.abs(wall.point.x) > .85 && !wall.object.material.map, 'Sign behind hand strap');
+    assert.ok(wall && Math.abs(wall.point.x) > .85 && wall.object.name === 'Cabin poster', `Missing print at ${z}`);
   }
   dispose(root);
 });
@@ -2182,21 +2181,43 @@ test('both Link branches are readable above each cabin doorway, independently of
   dispose(root);
 });
 
-test('the route LCD is unobstructed looking down the aisle and back through the gangway', async t => {
+test('each car uses eight distinct posters and keeps the route LCD and gangway view clear', async t => {
   signCanvas(t);
   const { Train } = await import('../src/train.js');
   const route = makeRoute(1), root = new Group(), logo = { naturalWidth:1, naturalHeight:1 };
   const train = new Train(root,route,{link:logo,agency:logo,nose:logo});
   root.updateMatrixWorld(true);
-  const eye = train.cab.localToWorld(new Vector3(0,1.824,11.93)), ray = new Raycaster();
-  for (const { cabin } of train.segments.slice(0,2)) {
+  const camera = new PerspectiveCamera(54,1.6,.049,1560), ray = new Raycaster();
+  camera.rotation.set(-.03,Math.PI,0,'YXZ');
+  const designs = new Set();
+  for (const { cabin, rear } of train.segments) {
+    if (!rear) {
+      camera.position.copy(cabin.localToWorld(new Vector3(0,1.824,11.93)));
+      camera.updateMatrixWorld(true);
+      designs.clear();
+    }
     const amber = cabin.getObjectsByProperty('material',train.info.station);
     assert.ok(amber.length === 1 && amber[0].position.z < doorCenters[0],'Amber sign belongs at the cab end only');
-    const face = cabin.getObjectByName('Route LCD:1');
-    for (const x of [-.49,0,.49]) for (const y of [-.46,0,.46]) {
-      const target = face.localToWorld(new Vector3(x,y,0));
-      ray.set(eye,target.sub(eye).normalize());
-      assert.ok(ray.intersectObject(train.root)[0]?.object === face,`LCD blocked at ${x},${y}`);
+    const posters = cabin.getObjectsByProperty('name','Cabin poster');
+    const benches = cabin.getObjectsByProperty('name','Bench poster');
+    for (const pair of [posters, benches]) {
+      assert.equal(pair.length,2);
+      assert.ok(pair[0].position.x*pair[1].position.x < 0,'Keep one poster per side');
+      for (const p of pair) designs.add(p.geometry.attributes.uv.getY(0));
+    }
+    if (rear) assert.equal(designs.size,8,'Repeated design in one car');
+    const visible = [cabin.getObjectByName('Route LCD:1'), ...posters];
+    if (rear) visible.push(...benches);
+    for (const face of visible) {
+      for (const x of [-.49,0,.49]) for (const y of [-.46,0,.46]) {
+        const target = face.localToWorld(new Vector3(x,y,0));
+        if (benches.includes(face)) {
+          const p = target.clone().project(camera);
+          assert.ok(Math.abs(p.x)<1 && p.y>.5 && p.y<1,'Bench print cropped in the rear view');
+        }
+        ray.set(camera.position,target.sub(camera.position).normalize());
+        assert.ok(ray.intersectObject(train.root)[0]?.object === face,`${face.name} blocked at ${x},${y}`);
+      }
     }
   }
   dispose(root);

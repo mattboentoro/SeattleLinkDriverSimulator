@@ -12,6 +12,7 @@ import { water } from './water.js';
 import { busAtlas, carAtlas, plateAtlas } from './vehicles.js';
 import { busLivery } from './service-vehicles.js';
 import { DOORS, Train, LENGTH } from './train.js';
+import { posterAtlas, shufflePosters } from './interior.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
 import { portraits } from './rider-details.js';
@@ -47,6 +48,8 @@ export class View {
     trackScans.needsUpdate = true;
     portraits.image = assets.faces;
     portraits.needsUpdate = true;
+    posterAtlas.image = assets.posters;
+    posterAtlas.needsUpdate = true;
     leaves.image = assets.canopies;
     leaves.needsUpdate = true;
     plateAtlas.image = assets.plates;
@@ -98,6 +101,7 @@ export class View {
     cover.dispose();
     trackScans.dispose();
     portraits.dispose();
+    posterAtlas.dispose();
     plateAtlas.dispose();
     busAtlas.dispose();
     carAtlas.dispose();
@@ -125,7 +129,8 @@ export class View {
   }
   changeZoom(amount) { this.zoom = clamp(this.zoom * amount, 6, 42); }
   changeTrain(route) {
-    if (this.train?.route.line === route.line && this.train.route.reverse === route.reverse) return;
+    if (this.train?.route.line === route.line && this.train.route.reverse === route.reverse)
+      return shufflePosters(this.train.root);
     if (this.train) dispose(this.train.root);
     this.train = new Train(this.scene, route, this.marks);
   }

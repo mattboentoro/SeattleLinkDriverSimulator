@@ -311,6 +311,9 @@ Press 3 to look down the aisle. Two yellow-edged steps lead up to the
 paired seats behind the cab. Between the doors, folded seats leave room
 for wheelchairs on alternating sides. Drag to look back through the
 flexible joint at the inward-facing benches in the center of the car.
+Look for wide posters between the doors and shorter ones above the
+benches on both sides of the gangway. Each run shuffles eight Seattle
+designs, with each design appearing once per car.
 
 The double-sided overhead LCD highlights the current or next stop,
 with station numbers and connecting lines. The green EXIT

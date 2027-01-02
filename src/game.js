@@ -16,6 +16,7 @@ import canopiesUrl from './canopies.webp';
 import plateUrl from './washington.webp';
 import trackUrl from './track-materials.webp';
 import facesUrl from './rider-faces.webp';
+import postersUrl from './cabin-posters.webp';
 import busUrl from './metro-bus.svg';
 import carUrl from './car-trim.svg';
 import linkUrl from './link-logo.svg';
@@ -38,10 +39,10 @@ async function loadFont(font) {
 async function loadGame() {
   const status = document.getElementById('loading-status');
   status.textContent = 'Preparing trains and scenery…';
-  const [mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track, faces, announcements] = await Promise.all([
+  const [mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, link, agency, nose, track, faces, posters, announcements] = await Promise.all([
     image(mountainsUrl), image(aerialUrl), image(detailUrl), image(groundUrl), image(canopiesUrl), new HDRLoader().loadAsync(skyUrl),
     image(plateUrl), image(busUrl), image(carUrl), image(linkUrl), image(agencyUrl), image(noseUrl), image(trackUrl), image(facesUrl),
-    decodeAnnouncements(voiceData)
+    image(postersUrl), decodeAnnouncements(voiceData)
   ]);
   if (document.readyState !== 'complete') {
     await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
@@ -52,7 +53,7 @@ async function loadGame() {
   });
   await Promise.all([platform.load(), loadFont(highwayFont(48)), loadFont('500 16px Inter'), loadFont('italic 800 48px Barlow')]);
   document.fonts.add(platform);
-  initialize(View, { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, faces, stationBlocks, announcements,
+  initialize(View, { mountains, aerial, detail, ground, canopies, panorama, plates, bus, cars, track, faces, posters, stationBlocks, announcements,
     marks: { link, agency, nose } });
 }
 

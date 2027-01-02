@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { CONTACT_HEIGHT, PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, print, random, texture, unlit, yaw } from './gfx.js';
 import { reflective } from './daylight.js';
-import { PassengerInfo, passengerCabin } from './interior.js';
+import { PassengerInfo, passengerCabin, shufflePosters } from './interior.js';
 import { HALF, cabPanels, cabWall, doorCenters, opposingTrack, sidePanel, windowBays } from './carbody.js';
 import { makeRoute } from './routes.js';
 import { cabDetail } from './cab-detail.js';
@@ -441,6 +441,7 @@ export class Train {
         this.segments.push({ pivot, rear, leaves, cabin, arm, offset: base + (rear ? CAR - HALF / 2 : HALF / 2) });
       }
     }
+    shufflePosters(this.root);
     this.straighten();
   }
 
