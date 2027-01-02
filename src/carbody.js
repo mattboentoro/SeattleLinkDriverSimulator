@@ -3,7 +3,21 @@ import { PI, ease, roundedOutline } from './gfx.js';
 import { opposingPoint } from './roads.js';
 
 export const HALF = 12.6;
-export const doorCenters = [3.55, 10.44];
+export const cabWall = 2.07;
+export const doorCenters = [5.92, 10.44];
+const doorHalfWidth = .75;
+
+// The shell, glazing and inner wall share the same posts. The two windows
+// above the end truck have a higher sill than the low-floor saloon.
+function bay(start, end, sill, panes) {
+  const posts = Array.from({ length: panes + 1 }, (_, i) => start + (end - start) * i / panes);
+  return { start, end, sill, posts };
+}
+export const windowBays = [
+  bay(cabWall, doorCenters[0] - doorHalfWidth, 1.62, 2),
+  bay(doorCenters[0] + doorHalfWidth, doorCenters[1] - doorHalfWidth, 1.39, 2),
+  bay(doorCenters[1] + doorHalfWidth, HALF, 1.39, 1)
+];
 
 // Use the rails in the active scene, not a separately smoothed reverse route.
 // The outer track is longer on a bend. Measure offsets along it so the
@@ -100,7 +114,7 @@ export function cabPanels() {
 // across every doorway. Moving leaves sample the same paint at rest.
 export function sidePanel(sign, dir = 0) {
   const doors = doorCenters.map(z => {
-    const x = -sign * (z + .36 * dir), r = dir ? .356 : .75;
+    const x = -sign * (z + .36 * dir), r = dir ? .356 : doorHalfWidth;
     return new T.Shape([
       new T.Vector2(x-r,.54), new T.Vector2(x+r,.54),
       new T.Vector2(x+r,2.748), new T.Vector2(x-r,2.748)

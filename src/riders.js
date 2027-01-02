@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { PI, TAU, Parts, ease, keep, mix, pitch, point, yaw } from './gfx.js';
+import { HALF, doorCenters } from './carbody.js';
+import { boardingPlaces, cabinRise } from './interior.js';
 import { DOORS } from './train.js';
 import { clamp } from './drive.js';
 import { ultra } from './quality.js';
@@ -107,8 +109,8 @@ function person(riders,id,s,x,facing,time,walk=0,travel=0,sitting=0,lean=0,sway=
   mesh.scale.set(size*(.933+(id*7%8)*.016),mix(size,1,sitting),size);
   if (segment) {
     // Aboard the train, follow the rigid car half, not a fresh track sample.
-    const {rear,offset,pivot} = segment, sign = rear ? -1 : 1;
-    mesh.position.set(sign*x,.548,sign*(s-offset)).applyQuaternion(pivot.quaternion).add(pivot.position);
+    const {rear,offset,pivot} = segment, sign = rear ? -1 : 1, z = sign*(s-offset);
+    mesh.position.set(sign*x,.548+cabinRise(z+HALF/2),z).applyQuaternion(pivot.quaternion).add(pivot.position);
     mesh.quaternion.copy(pivot.quaternion);
     if (rear) mesh.rotateY(PI);
   } else {
@@ -146,24 +148,27 @@ function queueProgress(slots,slot,progress) {
 function passenger(riders,d,slot,progress,exiting) {
   const di = slot%8, row = Math.floor(slot/8);
   const doorZ = DOORS[di], doorS = d.s-doorZ, sign = d.stop.side;
-  const seat = row<4, side = row%2 ? 1 : -1;
-  const dist = seat ? 1.39+.84*Math.floor(row/2) : -.36;
-  const z = doorZ+(di%2 ? -1 : 1)*dist, x = side*(seat ? .984 : .79);
-  const seatedFacing = seat ? (di%2 ? PI : 0) : -side*PI/2;
   const t = queueProgress(exiting ? d.plan.leave : d.plan.board,slot,progress);
-  if (t===1) {
-    const lean = .074*d.accel-.29*d.jolt;
-    const sway = .018*Math.sin(d.time*2.31+slot)+d.v*.00157*Math.sin(d.s/44);
-    person(riders,slot,z,x,seatedFacing,d.time,0,0,Number(seat),lean,sway,riders.train.segments[Math.floor(di/2)]);
-    return;
-  }
+  const waitFacing = -sign*PI/2;
   const waitS = d.stop.s-doorZ+(exiting ? 1 : -1)*(.427+row*.57);
   const narrow = d.stop.ramp || d.stop.name==='SeaTac/Airport' || narrowIsland(d.stop);
   const waitX = sign*(narrow ? 2.12+(slot%3)*.1 : 2.63+(slot%3)*.42);
-  const waitFacing = -sign*PI/2;
   if (!t) return person(riders,slot,waitS,waitX,waitFacing,d.time);
-  const path = [[waitS,waitX],[doorS,1.92*sign],[doorS,0],[d.s-z,0],[d.s-z,x]];
-  const lengths = [Math.hypot(doorS-waitS,waitX-1.92*sign),1.92,Math.abs(dist),Math.abs(x)];
+
+  const segment = riders.train.segments[Math.floor(di/2)], dir = segment.rear ? -1 : 1;
+  const door = segment.rear ? 1-di%2 : di%2, place = boardingPlaces[door][row];
+  const dist = dir*(place.z-doorCenters[door]), z = doorZ+dist, x = dir*place.x;
+  const seatedFacing = place.facing+(segment.rear ? PI : 0), seat = !place.standing;
+  if (t===1) {
+    const lean = .074*d.accel-.29*d.jolt;
+    const sway = .018*Math.sin(d.time*2.31+slot)+d.v*.00157*Math.sin(d.s/44);
+    person(riders,slot,z,x,seatedFacing,d.time,0,0,Number(seat),lean,sway,segment);
+    return;
+  }
+  // Angle toward the inward-facing benches before reaching the camera in the gangway.
+  const aisleX = place.z > doorCenters[1] ? x*.4 : 0;
+  const path = [[waitS,waitX],[doorS,1.92*sign],[doorS,0],[d.s-z,aisleX],[d.s-z,x]];
+  const lengths = [Math.hypot(doorS-waitS,waitX-1.92*sign),1.92,Math.hypot(dist,aisleX),Math.abs(x-aisleX)];
   const total = lengths[0]+lengths[1]+lengths[2]+lengths[3];
   const at = distance => {
     let i = 0;
@@ -175,8 +180,9 @@ function passenger(riders,d,slot,progress,exiting) {
   const [s,u] = at(travel), a = at(travel-.26*direction), b = at(travel+.26*direction);
   const start = smooth(travel/.39), finish = smooth((total-travel)/.77);
   const heading = turn(waitFacing,Math.atan2(b[1]-a[1],a[0]-b[0]),start);
-  person(riders,slot,s,u,turn(heading,seatedFacing,1-finish),d.time,start*finish,
-    exiting ? total-travel : travel,seat ? 1-finish : 0);
+  const aboard = travel >= lengths[0] && Math.abs(u) <= 1.34;
+  person(riders,slot,aboard ? d.s-s : s,u,turn(heading,seatedFacing,1-finish),d.time,start*finish,
+    exiting ? total-travel : travel,seat ? 1-finish : 0,0,0,aboard ? segment : undefined);
 }
 
 export class Riders {

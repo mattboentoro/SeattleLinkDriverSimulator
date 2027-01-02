@@ -1,11 +1,41 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { doorCenters } from './carbody.js';
+import { HALF, cabWall, doorCenters, windowBays } from './carbody.js';
+import { reflective } from './daylight.js';
 import { PI, Parts, group, keep, ledText, panel, print, random, texture, unlit } from './gfx.js';
 import { codePill, codeWidth, lineBadge, linkServiceMap } from './signs.js';
 import { displayCase } from './transit-display.js';
 
-const cream = 0xede8dd, gray = 0x969a99, rubber = 0x1b2024;
+const cream = 0xede8dd, gray = 0x969a99, rubber = 0x1b2024, yellow = 0xffc647;
+const [endDoor, centerDoor] = doorCenters;
+const firstStep = endDoor-.85, tread = .25, rise = .18;
+const displayZ = centerDoor-.85, displayWidth = 1.13;
+
+// Coordinates run from the operator's end toward the articulation in both
+// half-cars. Each transverse row is anchored at its window seat.
+const sides = [-1,1].map(k => {
+  const priority = k > 0 ? centerDoor : endDoor;
+  return {
+    k, priority,
+    upper: [0,1,2,3].map(i => ({ x:k*.99, z:cabWall+.38+i*.67, facing:0 })),
+    lower: [1.22,1.92].map(d => ({
+      x:k*.99, z:k > 0 ? endDoor+d : centerDoor-d, facing:k > 0 ? 0 : PI
+    })),
+    bench: [1.05,1.48,1.91].map(d => ({ x:k*.94, z:centerDoor+d, facing:-k*PI/2 })),
+    standing: { x:k*.66, z:priority-k*1.32, facing:-k*PI/2, standing:true }
+  };
+});
+const [left, right] = sides;
+export const boardingPlaces = [
+  [left.upper[2], right.lower[0], right.upper[1], right.lower[1], left.standing],
+  [left.lower[0], right.bench[1], left.lower[1], left.bench[1], right.standing]
+];
+
+export function cabinRise(z) {
+  return rise * (T.MathUtils.smoothstep(firstStep-z,-tread/2,tread/2) +
+    T.MathUtils.smoothstep(firstStep-tread-z,-tread/2,tread/2));
+}
+
 const steel = keep(new T.MeshPhongMaterial({
   color: 0xd9d8d1, emissive: 0x313236, shininess: 61, specular: 0xffffff
 }));
@@ -16,21 +46,21 @@ steel.onBeforeCompile = shader => {
     outgoingLight = outgoingLight * (.6 + .27*abs(r.y)) + vec3(1.,.93,.78) * strip * .56;
   `);
 };
-const dividerGlass = keep(new T.MeshPhongMaterial({
+const dividerGlass = keep(reflective(new T.MeshPhongMaterial({
   color: 0xb1c8d3, specular: 0xcbe4f5, shininess: 42, side: T.DoubleSide,
-  transparent: true, depthWrite: false, opacity: .145
-}));
+  transparent: true, depthWrite: false, forceSinglePass: true, opacity: .23
+}), .16));
 const rounded = keep(new RoundedBoxGeometry(1,1,1,1,.075));
 const vinyl = keep(new T.MeshPhongMaterial({
   specular: 0x485677, shininess: 32,
   map: keep(texture(256, 288, (c,w,h) => {
     const r = random(110);
-    c.fillStyle = '#283c69';
+    c.fillStyle = '#2b416c';
     c.fillRect(0,0,w,h);
     for (let i = -1; i < 7; i++) {
       for (let j = -1; j < 5; j++) {
         const x = 64*j + (i%2)*32, y = 48*i;
-        c.fillStyle = ['#364d79','#304874','#2e4370','#243762'][Math.floor(r()*4)];
+        c.fillStyle = ['#3d527b','#344c74','#304771','#263c64'][Math.floor(r()*4)];
         c.beginPath();
         c.moveTo(x,y); c.lineTo(x+32,y+48); c.lineTo(x-32,y+48); c.fill();
       }
@@ -51,26 +81,36 @@ const vinyl = keep(new T.MeshPhongMaterial({
 const interior = keep(new T.MeshLambertMaterial());
 // The ceiling strips also illuminate the car when the external sun is
 // obstructed. Keep the light proportional to the painted panel color.
-interior.onBeforeCompile = shader => {
+vinyl.onBeforeCompile = interior.onBeforeCompile = shader => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
     'totalEmissiveRadiance += diffuseColor.rgb * vec3(.33, .307, .26);');
 };
 
-function seat(b, rail, inserts, x, z, dir) {
-  const back = z - dir * .235;
-  rail.beam([Math.sign(x)*1.225,.611,z],[x,.91,z],.113,.07,gray);
-  rail.add(rounded,x,.917,z,.465,.078,.486,cream);
-  rail.add(rounded,x,1.292,back,.466,.727,.082,cream,-dir*.087);
-  for (const y of [1.128,1.464])
-    b.add(rounded,x,y,back-(.052+(y-1.29)*.087)*dir,.403,.275,.021,0x74797d,-dir*.087);
-  inserts.add(rounded,x,.983,z+.028*dir,.442,.102,.449,0xffffff);
-  inserts.add(rounded,x,1.299,back+.058*dir,.428,.631,.095,0xffffff,-dir*.087);
-  const y = 1.638;
-  for (const k of [-1,1]) {
-    rail.rod([x+.217*k,1.049,back],[x+.217*k,y,back-.028*dir],.019,cream);
-    rail.rod([x+.217*k,y,back-.028*dir],[x+.179*k,y+.038,back-.028*dir],.019,cream);
+function seat(rail, inserts, { x, z, facing }, bench = false) {
+  const height = cabinRise(z), w = bench ? .423 : .454;
+  if (!bench) rail.beam([Math.sign(x)*1.205,.611+height,z],[x,.91+height,z],.097,.065,gray);
+  rail.transform = inserts.transform = new T.Matrix4().makeRotationY(facing).setPosition(x,height,z);
+  rail.add(rounded,0,.924,0,w,.071,.477,cream);
+  rail.add(rounded,0,1.264,-.236,w,.659,.067,cream,-.095);
+  inserts.add(rounded,0,.985,.017,w-.025,.092,.446,0xffffff);
+  inserts.add(rounded,0,1.292,-.186,w-.031,.58,.088,0xffffff,-.095);
+  if (!bench) {
+    for (const k of [-1,1]) {
+      rail.rod([.212*k,1.493,-.259],[.212*k,1.674,-.274],.016,cream);
+      rail.rod([.212*k,1.674,-.274],[.18*k,1.706,-.274],.016,cream);
+    }
+    rail.rod([-.18,1.706,-.274],[.18,1.706,-.274],.016,cream);
   }
-  rail.rod([x-.179,y+.038,back-.028*dir],[x+.179,y+.038,back-.028*dir],.019,cream);
+  rail.transform = inserts.transform = null;
+}
+
+function wheelchair(c) {
+  c.lineWidth = 16;
+  c.lineJoin = c.lineCap = 'round';
+  c.beginPath();
+  c.arc(-25,-62,16,0,2*PI);
+  c.fill();
+  c.stroke(new Path2D('M-40 -8 A49 49 0 1 0 27 45 M-24 -34 L-17 15 H35 L60 61 H72 M-21 -13 H17'));
 }
 
 function wheelchairDecal() {
@@ -85,15 +125,10 @@ function wheelchairDecal() {
     c.fillText('LIFT SEAT FOR WHEELCHAIR ACCESS',w/2,53,w-80);
     const lines = ['PASSENGERS REQUIRING','ADDITIONAL TIME TO EXIT','USE EMERGENCY INTERCOM','TO NOTIFY OPERATOR'];
     for (const [i, line] of lines.entries()) c.fillText(line,w/2,134+i*51,w-364);
-    c.lineWidth = 16;
-    c.lineJoin = c.lineCap = 'round';
     for (const x of [93,w-93]) {
       c.save();
       c.translate(x,192);
-      c.beginPath();
-      c.arc(-25,-62,16,0,2*PI);
-      c.fill();
-      c.stroke(new Path2D('M-40 -8 A49 49 0 1 0 27 45 M-24 -34 L-17 15 H35 L60 61 H72 M-21 -13 H17'));
+      wheelchair(c);
       c.restore();
     }
     // Raised six-dot lettering under the heading and the instructions.
@@ -114,24 +149,148 @@ function wheelchairDecal() {
   return new T.MeshBasicMaterial({ map, alphaTest: .5 });
 }
 
-function divider(b, rail, screen, x, z, direction) {
-  const k = Math.sign(x);
-  b.add(rounded,x,1.054,z,.79,.78,.041,0x174853);
-  screen.box(x,1.779,z,.774,.641,.021,0xc7e4eb);
-  for (const h of [.656,1.444,2.105]) rail.box(x,h,z,.805,.033,.056,cream);
-  for (const u of [.451,1.247]) rail.cyl(k*u,1.351,z,.021,1.57,cream);
-  rail.rod([k*.451,2.084,z],[k*.67,2.197,z],.021,cream);
-  rail.cyl(k*.67,2.447,z,.022,.518,cream);
-  rail.cyl(k*.451,.566,z,.052,.029,gray);
-  rail.box(k*.454,2.078,z,.089,.098,.055,gray);
-  rail.rod([k*1.183,1.039,z],[k*1.183,1.11,z+direction*.095],.018,cream);
-  rail.cyl(k*1.183,1.346,z+direction*.095,.018,.488,cream);
-  rail.rod([k*1.183,1.586,z+direction*.095],[k*1.183,1.639,z],.018,cream);
+const accessIcon = keep(new T.MeshBasicMaterial({
+  alphaTest: .3, map: keep(texture(192,192,c => {
+    c.translate(96,96);
+    c.fillStyle = c.strokeStyle = '#ffffff';
+    wheelchair(c);
+  }))
+}));
+const luggage = keep(new T.MeshBasicMaterial({
+  map: keep(texture(160,176,c => {
+    c.fillStyle = '#101c36';
+    c.fillRect(0,0,160,176);
+    c.fillStyle = c.strokeStyle = '#f8fafc';
+    c.lineWidth = 7;
+    c.strokeRect(65,24,30,26);
+    c.beginPath();
+    c.roundRect(25,41,110,62,8);
+    c.fill();
+    c.fill(new Path2D('M74 111H86V135L102 120V135L80 156L58 135V120L74 135Z'));
+    c.fillStyle = '#17223f';
+    for (const x of [40,114]) c.fillRect(x,41,6,62);
+  }))
+}));
+const badge = keep(new T.PlaneGeometry());
+
+function prioritySeats(b, rail, inserts, k, door) {
+  const marks = b.layer(accessIcon);
+  for (let i = 0; i < 3; i++) {
+    const z = door-k*(1.116+i*.45);
+    inserts.add(rounded,k*1.162,1.364,z,.079,.541,.426,0xffffff);
+    marks.add(badge,k*1.12,1.511,z,.159,.159,1,0xffffff,0,-k*PI/2);
+    rail.add(rounded,k*1.104,1.038,z,.091,.544,.442,gray);
+    b.add(rounded,k*1.051,1.038,z,.026,.484,.407,0x535d64);
+    rail.box(k*1.034,1.291,z,.039,.042,.418,cream);
+    rail.cyl(k*1.103,.783,z,.034,.437,cream,PI/2);
+    for (const sign of [-1,1])
+      rail.rod([k*1.04,1.177,z+sign*.153],[k*.938,1.177,z+sign*.135],.015,cream);
+    rail.rod([k*.938,1.177,z-.135],[k*.938,1.177,z+.135],.015,cream);
+  }
+}
+
+// A single outline keeps the bent stainless rail and the glass together.
+const dividerEdge = new T.Shape().moveTo(.8,2.253).quadraticCurveTo(0,1.98,0,1.34)
+  .lineTo(0,.905).quadraticCurveTo(0,.688,.217,.688).lineTo(.654,.688)
+  .quadraticCurveTo(.8,.688,.8,.848).lineTo(.8,1.32);
+const sweep = keep(new T.TubeGeometry(new T.CatmullRomCurve3(
+  dividerEdge.getPoints(8).map(p => new T.Vector3(p.x,p.y,0))
+), 32, .019, 8));
+const guard = keep(new T.ShapeGeometry(dividerEdge,8));
+
+function divider(rail, screen, k, z, narrow) {
+  const edge = narrow ? .6 : .374, width = 1.207-edge, x = k*edge, turn = k > 0 ? 0 : PI;
+  screen.add(guard,x,0,z,width/.8,1,1,0xe2f3ff,0,turn);
+  rail.add(sweep,x,0,z,width/.8,1,1,cream,0,turn);
+  for (const h of [1.295,2.248]) rail.box(k*1.202,h,z,.082,.103,.066,gray);
+  for (const h of [.918,1.322]) {
+    rail.add(rounded,x+k*.044,h,z,.128,.064,.052,gray);
+    for (const u of [.052,.086]) rail.cyl(x+k*u,h,z,.009,.059,cream,PI/2);
+  }
+}
+
+function floor(b, rail) {
+  b.box(0,.534,(HALF+cabWall)/2,2.586,.02,HALF-cabWall,0xaaa9a2);
+  for (const z of doorCenters) {
+    b.box(0,.546,z,2.59,.009,1.39,0xb1b2ae);
+    for (let i = -16; i <= 16; i++) b.box(0,.552,z+i*.041,2.585,.005,.009,0x999a95);
+  }
+  for (const { start, end } of windowBays) {
+    const z = (start+end)/2, y = .547+cabinRise(z);
+    const limit = start === cabWall ? firstStep-tread : end-.08;
+    for (let i = -13; i <= 13; i++) b.box(i*.02,y,(start+limit)/2,.005,.006,limit-start,0x878982);
+    for (const k of [-1,1]) rail.box(k*.321,y,(start+limit)/2,.013,.006,limit-start,gray);
+  }
+}
+
+function raisedEnd(root, b, rail, screen, station) {
+  const z = cabWall;
+  b.box(0,2.551,z+.043,1.722,.32,.095,cream);
+  b.add(rounded,0,2.55,z+.112,1.07,.204,.061,0x090b0d);
+  panel(root,station,0,2.55,z+.145,1.005,.157);
+  panel(root,print('119B','#f5f0e6','#292c34',240,112),-.708,2.604,z+.093,.236,.102);
+  b.box(0,1.629,z+.038,.736,1.488,.077,0x24518a);
+  b.box(0,1.984,z+.082,.59,.651,.029,0x1a2735);
+  b.box(0,1.985,z+.099,.522,.565,.016,0x33536d);
+  rail.rod([-.289,1.475,z+.128],[.289,1.475,z+.128],.022,cream);
+
+  for (let i = 0; i < 2; i++) {
+    const edge = firstStep-i*tread, top = .544+(i+1)*rise;
+    b.box(0,top-rise/2,(z+edge)/2,2.58,rise,edge-z,0x8d8c86);
+    rail.box(0,top-.042,edge,.713,.084,.014,gray);
+    b.box(0,top,edge-.026,.713,.018,.068,yellow);
+  }
+  const caution = print('WATCH YOUR STEP','#1e1d1c','#ffc345',512,96);
+  panel(root,caution,0,.808,firstStep-tread+.009,.475,.091);
+  for (const k of [-1,1]) {
+    b.box(k*.823,.814,firstStep-tread/2,.937,rise,tread,0x666966);
+    b.box(k*.353,.911,(firstStep-tread+z)/2,.031,.012,firstStep-tread-z,yellow);
+    b.add(rounded,k*.784,1.247,firstStep,.829,.655,.044,0x36516c);
+    screen.box(k*.784,1.923,firstStep,.819,.689,.015,0xd6e8f1);
+    for (const x of [.36,1.205]) rail.cyl(k*x,1.454,firstStep,.019,1.658,cream);
+    for (const h of [.922,1.577,2.263]) rail.box(k*.784,h,firstStep,.867,.033,.054,cream);
+    rail.rod([k*.36,1.464,firstStep],[k*.36,1.647,firstStep-.414],.021,cream);
+    rail.cyl(k*.36,1.839,firstStep-.414,.021,.397,cream);
+  }
+}
+
+function windows(b, rail, k) {
+  const middle = (cabWall+HALF)/2;
+  b.box(1.119*k,2.556,middle,.336,.32,HALF-cabWall,cream);
+  b.box(1.064*k,2.393,middle,.285,.112,HALF-cabWall,0xcccac3,0,0,k*.49);
+  for (const { start, end, posts, sill } of windowBays) {
+    const z = (start+end)/2, length = end-start;
+    b.box(1.241*k,(sill+.55)/2,z,.088,sill-.53,length,cream);
+    rail.box(1.236*k,sill+.012,z,.106,.04,length,gray);
+    for (const h of [sill+.045,2.365]) b.box(1.244*k,h,z,.047,.036,length,rubber);
+    for (const post of posts) {
+      b.box(1.241*k,(sill+2.39)/2,post,.09,2.39-sill,.137,cream);
+      b.box(1.254*k,(sill+2.39)/2,post,.045,2.39-sill,.181,rubber);
+    }
+  }
+}
+
+const portal = keep(new T.ExtrudeGeometry(new T.Shape()
+  .moveTo(-1.28,.54).lineTo(-1.28,2.79).lineTo(1.28,2.79).lineTo(1.28,.54)
+  .lineTo(.91,.54).lineTo(.91,2.37).quadraticCurveTo(.91,2.575,.70,2.575)
+  .lineTo(-.70,2.575).quadraticCurveTo(-.91,2.575,-.91,2.37).lineTo(-.91,.54).closePath(),
+{ depth:.047, bevelEnabled:false, curveSegments:8 }));
+
+function centerSection(b, rail, inserts) {
+  b.add(portal,0,0,HALF-.041,1,1,1,0x497098);
+  rail.box(0,.549,HALF-.044,1.818,.011,.095,gray);
+  for (const { k, bench } of sides) {
+    const z = bench[1].z;
+    b.add(rounded,k*.978,.727,z,.546,.37,1.286,cream);
+    rail.box(k*.707,.605,z,.023,.12,1.267,gray);
+    for (const place of bench) seat(rail,inserts,place,true);
+  }
 }
 
 function ceiling(b, rail, light) {
-  b.box(0,2.774,7.5,2.55,.089,10.24,cream);
-  for (const z of [3.53,7.01,10.39]) {
+  const middle = (HALF+cabWall)/2, length = HALF-cabWall;
+  b.box(0,2.774,middle,2.55,.089,length,cream);
+  for (const z of [3.53,8.18,centerDoor+.24]) {
     b.box(0,2.728,z,.521,.023,.524,gray);
     for (let i = -8; i <= 8; i++) b.box(.027*i,2.712,z,.013,.014,.441,0x4b5150);
     b.cyl(0,2.705,z-.442,.079,.052,0x252e36);
@@ -139,27 +298,32 @@ function ceiling(b, rail, light) {
   }
   for (const k of [-1,1]) {
     const x = k*.76;
-    rail.box(x,2.702,7.51,.298,.065,10.19,0x92989b);
+    rail.box(x,2.702,middle,.255,.065,length,0x92989b);
     for (let i = 0; i < 7; i++) {
-      light.box(x,2.665,3.154+i*1.45,.272,.027,1.42,0xfff9e5);
-      b.box(0,2.723,3.886+i*1.45,.938,.011,.009,gray);
+      const z = cabWall+(i+.5)*length/7;
+      light.box(x,2.665,z,.226,.027,length/7-.032,0xfff8e2);
+      b.box(0,2.723,z+length/14,1.23,.011,.009,gray);
     }
-    rail.rod([.533*k,2.473,5.49],[.533*k,2.473,12.55],.022,cream);
-    rail.rod([.533*k,2.473,5.49],[.677*k,2.473,4.41],.022,cream);
-    for (const z of [5.99,8.016,11.62]) {
-      rail.cyl(.533*k,2.581,z,.022,.274,cream);
-      rail.cyl(.533*k,2.702,z,.05,.025,gray);
-      rail.cyl(.533*k,2.48,z,.033,.061,gray);
+    // Pass outside the LCD, then return inboard above the sightline to the map.
+    const u = .533*k, outer = (displayWidth/2+.076)*k;
+    const run = [[u,2.473,firstStep],[u,2.473,displayZ-.7],[outer,2.473,displayZ-.23],
+      [outer,2.546,displayZ+.15],[u,2.51,centerDoor+.24],[u,2.473,centerDoor+.8],[u,2.473,HALF-.055]];
+    for (let i = 1; i < run.length; i++) rail.rod(run[i-1],run[i],.019,cream);
+    rail.rod([u,2.473,firstStep],[.632*k,2.569,firstStep-.62],.019,cream);
+    rail.rod([.632*k,2.569,firstStep-.62],[.632*k,2.569,cabWall],.019,cream);
+    for (const z of [firstStep,endDoor+.78,8.18,centerDoor+.8,12.33]) {
+      rail.rod([u,2.473,z],[k*.603,2.538,z],.018,cream);
+      rail.cyl(k*.603,2.627,z,.018,.182,cream);
+      rail.cyl(k*.603,2.702,z,.042,.025,gray);
     }
     // Keep the straps to either side of the view up to the door map.
-    for (const z of [5.83,6.29,6.73,7.54,8.04,9.29,9.8,11.94]) {
-      const u = .533*k;
-      b.box(u,2.449,z,.039,.067,.052,rubber);
+    for (const z of [7.09,7.54,7.99,8.37,8.82,11.94]) {
+      b.box(u,2.449,z,.036,.063,.046,0x454645);
       for (const sign of [-1,1]) {
-        b.rod([u,2.423,z],[u+sign*.044,2.23,z+.031*sign],.009,rubber);
-        b.rod([u+sign*.044,2.23,z+.031*sign],[u+sign*.025,2.196,z+.018*sign],.01,rubber);
+        b.rod([u,2.423,z],[u+sign*.041,2.233,z+.031*sign],.008,0x403d39);
+        b.rod([u+sign*.041,2.233,z+.031*sign],[u+sign*.023,2.196,z+.018*sign],.008,0x403d39);
       }
-      b.rod([u-.025,2.196,z-.018],[u+.025,2.196,z+.018],.01,rubber);
+      b.rod([u-.023,2.196,z-.018],[u+.023,2.196,z+.018],.009,0x403d39);
     }
   }
 }
@@ -261,7 +425,7 @@ export class PassengerInfo {
     for (const k of [-1,1]) {
       const active = d.stop.side === k && imminent;
       const blink = Math.sin(d.time * 7) > -.45;
-      this.indicators[k].color.set(!active ? 0x8996a3 : open ? 0x4cfbb1 : blink ? 0x479fff : 0x2756af);
+      this.indicators[k].color.set(!active ? 0x294bcd : open ? 0x4cfbb1 : blink ? 0x479fff : 0x2756af);
     }
     if (this.next === d.next && this.side === side && this.open === open) return;
     if (this.next !== d.next) {
@@ -282,106 +446,80 @@ export class PassengerInfo {
   }
 }
 
+function routeDisplay(root, b, light, info) {
+  // E-Suite retrofit: a double-sided route LCD and a dome camera.
+  const width = displayWidth+.094;
+  b.add(rounded,0,2.52,displayZ,width,.396,.143,0x11151c);
+  b.box(0,2.715,displayZ,width-.05,.038,.12,0x23282d);
+  for (const k of [-1,1]) {
+    for (const y of [2.365,2.675]) {
+      b.box(0,y,displayZ+.071*k,width-.035,.018,.013,0x292e33);
+      b.box(0,y+.009,displayZ+.078*k,width-.038,.003,.004,0x54585b);
+    }
+    const face = panel(root,info.lcd[k],0,2.52,displayZ+.073*k,displayWidth,.22,k > 0 ? 0 : PI);
+    face.name = `Route LCD:${k}`;
+    displayCase(b,face);
+  }
+  b.cyl(0,2.324,displayZ,.074,.041,0x12181b);
+  b.ball(0,2.298,displayZ,.052,.052,.052,0x1c2932);
+  light.box(-displayWidth/2+.035,2.345,displayZ+.073,.018,.012,.005,0x69dfab);
+}
+
 let doorMap;
+function doorways(root, b, rail, info, k) {
+  doorMap ??= keep(new T.MeshBasicMaterial({ map: keep(linkServiceMap({ overDoor: true })), color: 0xfff8ea }));
+  const indicators = group(root);
+  indicators.name = `door-indicators:${k}`;
+  const led = new Parts(indicators, info.indicators[k]);
+  for (const z of doorCenters) {
+    b.box(1.079*k,2.579,z,.417,.259,1.87,cream);
+    b.box(1.11*k,2.446,z,.36,.037,1.88,gray);
+    // The printed system map slopes down toward the aisle on the fixed header.
+    b.add(rounded,.841*k,2.512,z,1.79,.391,.068,cream,.68,-k*PI/2);
+    panel(root,doorMap,.812*k,2.488,z,1.6,.34,-k*PI/2,.68).name = 'Door service map';
+    b.add(rounded,1.04*k,2.322,z,.16,.04,.26,cream);
+    b.box(.956*k,2.321,z,.013,.024,.17,rubber);
+    b.box(1.254*k,.558,z,.059,.009,1.411,yellow);
+    led.box(1.256*k,2.417,z,.046,.042,.54,0xffffff);
+    for (const dz of [-.761,.761]) {
+      b.box(1.26*k,1.488,z+dz,.121,1.886,.109,cream);
+      b.box(1.195*k,1.556,z+dz,.018,.116,.076,0xb8382d);
+      led.box(1.193*k,1.998,z+dz,.024,.681,.021,0xffffff);
+      rail.cyl(1.15*k,1.197,z+dz,.017,.496,cream);
+      for (const y of [.95,1.444]) rail.cyl(1.18*k,y,z+dz,.017,.069,cream,0,0,PI/2);
+    }
+  }
+  led.finish();
+}
+
 export function passengerCabin(body, info) {
   const root = group(body), b = new Parts(root,interior), rail = new Parts(root,steel);
   root.name = 'Passenger cabin';
   const screen = new Parts(root,dividerGlass), light = new Parts(root,unlit), inserts = new Parts(root,vinyl);
-  doorMap ??= keep(new T.MeshBasicMaterial({ map: keep(linkServiceMap({ overDoor: true })), color: 0xfff8ea }));
-  const emergency = print('EMERGENCY', '#ffffff', '#ad392c', 372, 105);
-  const number = print('119B', '#f5f0e6', '#292c34', 240, 112);
-  b.box(0,2.551,2.42,1.722,.32,.095,cream);
-  b.add(rounded,0,2.55,2.489,1.07,.204,.061,0x090b0d);
-  panel(root,info.station,0,2.55,2.522,1.005,.157);
-  // E-Suite retrofit: a double-sided route LCD and a dome camera.
-  const overhead = 9.588;
-  b.add(rounded,0,2.52,overhead,1.03,.384,.143,0x11151c);
-  b.box(0,2.715,overhead,.98,.038,.12,0x23282d);
-  for (const k of [-1,1]) {
-    for (const y of [2.39,2.65]) {
-      b.box(0,y,overhead+.071*k,.999,.018,.013,0x292e33);
-      b.box(0,y+.009,overhead+.078*k,.995,.003,.004,0x54585b);
+  const emergency = print('EMERGENCY', '#ffffff', '#ad392c', 372, 105), access = wheelchairDecal();
+  floor(b,rail);
+  raisedEnd(root,b,rail,screen,info.station);
+  centerSection(b,rail,inserts);
+  routeDisplay(root,b,light,info);
+  for (const { k, upper, lower, priority } of sides) {
+    windows(b,rail,k);
+    doorways(root,b,rail,info,k);
+    divider(rail,screen,k,endDoor+.85,priority === endDoor);
+    divider(rail,screen,k,centerDoor-.85,priority === centerDoor);
+    divider(rail,screen,k,centerDoor+.827,true);
+    for (const row of [...upper,...lower]) {
+      seat(rail,inserts,row);
+      seat(rail,inserts,{ ...row, x:k*.534 });
     }
-    const face = panel(root,info.lcd[k],0,2.52,overhead+.073*k,.946,.183,k > 0 ? 0 : PI);
-    face.name = `Route LCD:${k}`;
-    displayCase(b,face);
+    b.layer(luggage).add(badge,k*.61,1.264,lower[0].z-k*.272,.16,.176,1,0xffffff,.095,k > 0 ? PI : 0);
+    prioritySeats(b,rail,inserts,k,priority);
+    const z = priority-k*.85, turn = k > 0 ? 0 : PI;
+    panel(root,access,k*.921,1.184,z+k*.005,.49,.18,turn);
+    b.add(rounded,k*1.092,1.611,z+k*.033,.191,.307,.065,cream);
+    panel(root,emergency,k*1.092,1.718,z+k*.067,.18,.051,turn);
+    b.box(k*1.092,1.594,z+k*.067,.142,.157,.011,gray);
+    b.cyl(k*1.092,1.551,z+k*.083,.032,.026,0xda462d,PI/2);
   }
-  b.cyl(0,2.324,overhead,.074,.041,0x12181b);
-  b.ball(0,2.298,overhead,.052,.052,.052,0x1c2932);
-  light.box(-.439,2.358,overhead+.073,.018,.012,.005,0x69dfab);
-  panel(root,number,-.708,2.604,2.471,.236,.102);
-  b.box(0,1.629,2.459,.873,1.488,.091,0x325783);
-  b.box(0,1.984,2.508,.638,.651,.029,0x1a2735);
-  b.box(0,1.985,2.525,.559,.574,.016,0x33536d);
-  rail.rod([-.315,1.475,2.561],[.315,1.475,2.561],.022,cream);
-  for (let i = 0; i < 2; i++) {
-    const z = 2.723 - .197*i, y = .634+.18*i;
-    rail.box(0,y,z,1.32,.179,.195,cream);
-    b.box(0,y+.083,z+.066,1.32,.032,.076,0xffc647);
-  }
-  b.box(0,.534,7.52,2.586,.016,10.185,0xabb7bf);
-  for (const z of doorCenters) {
-    b.box(0,.546,z,2.59,.009,1.39,0xbac1c3);
-    for (let i = -16; i <= 16; i++) b.box(0,.553,z+i*.041,2.585,.006,.009,0x9ba4aa);
-  }
-  for (let i = -13; i <= 13; i++) b.box(i*.02,.549,6.995,.005,.008,5.4,0x899495);
-  for (const k of [-1,1]) {
-    const indicators = group(root);
-    indicators.name = `door-indicators:${k}`;
-    const led = new Parts(indicators, info.indicators[k]);
-    b.box(k*.321,.554,7.5,.013,.008,10.1,0x8a949b);
-    b.box(1.241*k,1.034,6.995,.088,.985,5.36,cream);
-    b.box(1.119*k,2.556,7.51,.336,.32,10.13,cream);
-    b.box(1.064*k,2.393,7.51,.285,.112,10.13,0xbabbb7,0,0,k*.49);
-    for (const z of doorCenters) {
-      b.box(1.079*k,2.579,z,.417,.259,1.87,cream);
-      b.box(1.11*k,2.446,z,.36,.037,1.88,gray);
-      // The printed system map slopes down toward the aisle on the fixed header.
-      b.add(rounded,.841*k,2.512,z,1.79,.391,.068,cream,.68,-k*PI/2);
-      panel(root,doorMap,.812*k,2.488,z,1.6,.34,-k*PI/2,.68).name = 'Door service map';
-      b.add(rounded,1.04*k,2.322,z,.16,.04,.26,cream);
-      b.box(.956*k,2.321,z,.013,.024,.17,rubber);
-      led.box(1.256*k,2.417,z,.046,.042,.54,0xffffff);
-      for (const dz of [-.761,.761]) {
-        b.box(1.272*k,1.488,z+dz,.095,1.886,.109,cream);
-        b.box(1.222*k,1.558,z+dz,.013,.174,.087,0xb8382d);
-        led.box(1.216*k,1.973,z+dz,.025,.548,.033,0xffffff);
-      }
-    }
-    led.finish();
-    b.box(1.089*k,2.482,6.995,.359,.393,5.288,cream);
-    for (const z of [4.39,5.68,6.98,8.27,9.57]) {
-      b.box(1.254*k,1.906,z,.067,.887,.141,cream);
-      b.box(1.199*k,1.92,z,.046,.875,.02,gray);
-    }
-    for (const y of [1.517,2.276]) rail.box(1.236*k,y,6.995,.103,.043,5.27,gray);
-    divider(b,rail,screen,.848*k,4.408,-1);
-    divider(b,rail,screen,.848*k,9.588,1);
-    for (const z of [4.94,5.78,8.21,9.05]) {
-      for (const x of [.536,.993]) seat(b,rail,inserts,x*k,z,z < 7 ? 1 : -1);
-    }
-    // Stainless doglegs rise from the seat backs, leaving the aisle open.
-    for (const z of [5.49,8.51]) {
-      rail.cyl(.315*k,1.787,z,.021,.484,cream);
-      rail.rod([.315*k,2.022,z],[.533*k,2.138,z],.021,cream);
-      rail.cyl(.533*k,2.425,z,.021,.587,cream);
-      rail.rod([.315*k,1.716,z],[.649*k,1.716,z],.018,cream);
-    }
-    for (const v of [6.73,7.26]) {
-      const y = .983;
-      rail.add(rounded,.95*k,y-.066,v,.563,.079,.514,gray);
-      inserts.add(rounded,.96*k,y,v,.52,.092,.495,0xffffff);
-      inserts.add(rounded,1.166*k,1.307,v,.084,.559,.495,0xffffff);
-      rail.rod([1.19*k,.986,v-.25],[1.19*k,1.62,v-.25],.017,cream);
-      rail.rod([1.19*k,1.62,v-.25],[1.19*k,1.62,v+.25],.017,cream);
-    }
-    b.box(.611*k,1.636,2.426,.089,1.397,.073,gray);
-    b.box(.89*k,1.321,2.408,.314,.573,.054,cream);
-    panel(root,emergency,.89*k,1.514,2.438,.304,.093);
-    b.box(.885*k,1.315,2.453,.198,.231,.035,0x6c7476);
-    b.cyl(.883*k,1.234,2.492,.037,.052,0xda462d,PI/2);
-  }
-  panel(root,wheelchairDecal(),.822,1.28,9.612,.64,.235);
   ceiling(b,rail,light);
   b.finish();
   rail.finish();

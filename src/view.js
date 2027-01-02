@@ -11,7 +11,7 @@ import { cover, detail, trackScans } from './surfaces.js';
 import { water } from './water.js';
 import { busAtlas, carAtlas, plateAtlas } from './vehicles.js';
 import { busLivery } from './service-vehicles.js';
-import { Train, LENGTH } from './train.js';
+import { DOORS, Train, LENGTH } from './train.js';
 import { World } from './world.js';
 import { Riders } from './riders.js';
 import { portraits } from './rider-details.js';
@@ -306,9 +306,9 @@ export class View {
   drawDoorMonitor(d) {
     const { x, bottom, width, height } = this.monitorBox.getBoundingClientRect();
     const y = this.canvas.clientHeight - bottom, side = d.stop.side;
-    const c = this.monitor;
-    c.position.set(...point(d.s - 1.17, 3.41 * side, 2.81));
-    c.lookAt(...point(d.s - 3.85, side * 1.64, 1.55));
+    const c = this.monitor, door = d.s - DOORS[0];
+    c.position.set(...point(door + 2.38, 3.41 * side, 2.81));
+    c.lookAt(...point(door - .3, side * 1.64, 1.55));
     c.aspect = width / height;
     c.updateProjectionMatrix();
     const renderer = this.renderer;

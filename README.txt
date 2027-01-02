@@ -307,15 +307,20 @@ adapted to the shortened driving distances. Use the trackside signals
 and speed limits, not the road signs, to drive the train.
 
 Cabin view
-Press 3 to look down the aisle. The overhead LCD highlights the current
-or next stop, with station numbers and connecting lines. The green EXIT
+Press 3 to look down the aisle. Two yellow-edged steps lead up to the
+paired seats behind the cab. Between the doors, folded seats leave room
+for wheelchairs on alternating sides. Drag to look back through the
+flexible joint at the inward-facing benches in the center of the car.
+
+The double-sided overhead LCD highlights the current or next stop,
+with station numbers and connecting lines. The green EXIT
 panel appears on the edge nearest the platform doors at the start of the
 "Now entering" announcement, even with sound off. Its arrow points toward
-the doors from either face of the display. Blue door lights turn green on
-the boarding side when the doors are open. A smaller amber display above
-the far cab door repeats the station name. Drag to look up above either
-doorway for the printed map of both Link lines, or look to the right
-for the wheelchair-access decal.
+the doors from either face of the display. Blue light strips on the door
+frames and sliding panels turn green on the boarding side when the doors
+are open. A smaller amber display above the far cab door repeats the
+station name. Look up above either doorway for a printed map of both
+Link lines, or look to the right for the wheelchair-access decal.
 
 Practice Mode
 Choose a starting station from the dropdown or use Select on the Route Map.
@@ -619,10 +624,19 @@ live destinations and times use bold. The font is embedded for offline play.
 https://github.com/notofonts/latin-greek-cyrillic
 
 The two-car model is based on Seattle's Kinkisharyo Series 1 vehicles.
-The interior combines elements of the E-Suite refurbishment with the
-older amber station display. Dimensions and fittings are illustrative.
+The interior combines the older amber cab-end sign with E-Suite displays
+and fittings seen on the newer Siemens cars. The seating bays and door
+spacing are adapted to the simulator's shorter articulated cars.
 https://www.kinkisharyo.com/projects/seattle-wa-sound-transit-st/
 https://www.soundtransit.org/blog/platform/our-oldest-trains-are-getting-new-look-whole-lot-more
+https://www.mobility.siemens.com/us/en/portfolio/references/connecting-seattle-with-modern-light-rail-vehicles.html
+
+Cabin references (no footage or audio from these videos is embedded):
+Raised end and steps, 0:04 https://www.youtube.com/shorts/KC4EpsMhVQ8
+Folded seats and overhead rails, 0:11-0:19 https://youtu.be/99VQtyMLHu8
+Gangway and door lights, 8:43-8:51 https://youtu.be/dljyiEzG7qQ
+Glass partitions and luggage markings, 4:46 https://youtu.be/1qk_qbY8l3c
+
 The Link and Sound Transit lettering uses vector outlines from Sound
 Transit's signage manual via Wikimedia Commons (public-domain text logos,
 resized and recolored). The trademarks belong to Sound Transit.

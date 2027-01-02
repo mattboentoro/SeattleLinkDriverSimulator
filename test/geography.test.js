@@ -7,7 +7,7 @@ import { airportAt, inExtension, platformAt, project, stadiumDistrict } from '..
 import stationBlocks from '../src/station-blocks.json' with { type: 'json' };
 import { expressway, freewayDrop, freewaySeam, frontage, intersections, LANE, MID, OTHER, opposingPoint, RIM, riverBanks,
   northRamps, roadCenter, roadSurface, stadiumAvenues, STAR_LAKE_EXIT, STREET_Y, trail520 } from '../src/roads.js';
-import { Parts, dispose, setTrack, trackStrip } from '../src/gfx.js';
+import { Parts, dispose, point, setTrack, trackStrip } from '../src/gfx.js';
 import { technologyBridge } from '../src/technology.js';
 import { airportLayout, airportPierGap, airportRoads, stationFrame } from '../src/airport-roads.js';
 import { airfield, buildAirport, terminal } from '../src/airport.js';
@@ -443,6 +443,51 @@ test('boarding keeps a support foot planted and seated passengers follow the art
   for (const [i,slot] of [...drive.plan.stay,...drive.plan.leave].entries())
     assert.ok(relative(slot,i).distanceTo(seats.get(slot))<.001,'Passenger moved relative to their car');
   for (const mesh of riders.pool.slice(seats.size)) assert.equal(mesh.visible,false);
+  dispose(root);
+});
+
+test('all eight boarding paths clear the open leaves and lead to real seats on both car halves', async t => {
+  signCanvas(t);
+  const { Riders } = await import('../src/riders.js');
+  const { DOORS, Train } = await import('../src/train.js');
+  const route = makeRoute(2), drive = new Drive(route), root = new Group();
+  const logo = { naturalWidth:1, naturalHeight:1 }, ray = new Raycaster();
+  setTrack(route);
+  const train = new Train(root,route,{link:logo,agency:logo,nose:logo});
+  for (const side of [-1,1]) {
+    train.move(drive.s,1,side);
+    root.updateMatrixWorld(true);
+    for (const [i,door] of DOORS.entries()) {
+      const { cabin } = train.segments[Math.floor(i/2)];
+      for (const k of [-1,1]) for (const across of [-.55,.55]) {
+        const s = drive.s-door+across, from = new Vector3(...point(s,0,1.08));
+        ray.set(from,new Vector3(...point(s,k,1.08)).sub(from).normalize());
+        ray.far = 1.8;
+        assert.equal(ray.intersectObject(cabin.parent).length === 0,k === side,`Door ${i}, side ${k}`);
+      }
+    }
+  }
+
+  const riders = new Riders(root,train);
+  drive.plan.board = Array.from({length:40},(_,i) => i);
+  drive.transfer = 1;
+  riders.update(drive,train.segments[0].pivot.position);
+  root.updateMatrixWorld(true);
+  for (const slot of drive.plan.board) {
+    const { cabin } = train.segments[Math.floor((slot%8)/2)], rider = riders.pool[slot];
+    const hit = (y,dir) => {
+      ray.set(rider.localToWorld(new Vector3(0,y,0)),dir.transformDirection(rider.matrixWorld));
+      return ray.intersectObject(cabin)[0];
+    };
+    const below = hit(.58,new Vector3(0,-1,0));
+    if (slot >= 32) {
+      assert.ok(Math.abs(below.distance-.58*rider.scale.y)<.015,`Standing place ${slot} obstructed`);
+    } else {
+      const behind = hit(.76,new Vector3(0,0,-1));
+      assert.ok(below?.object.material.map && below.distance<.14,`Missing cushion beneath rider ${slot}`);
+      assert.ok(behind?.object === below.object && behind.distance<.21,`Seat faces away from rider ${slot}`);
+    }
+  }
   dispose(root);
 });
 
@@ -2067,14 +2112,38 @@ test('the cab display follows speed, traction and changes of speed limit', async
   dispose(cab);
 });
 
+test('the cabin has two steps to the end rows, staggered wheelchair bays and a clear center aisle', async t => {
+  signCanvas(t);
+  const { PassengerInfo, passengerCabin } = await import('../src/interior.js');
+  const root = new Group(), ray = new Raycaster(), [end, center] = doorCenters;
+  passengerCabin(root,new PassengerInfo(makeRoute(2)));
+  root.updateMatrixWorld(true);
+  const height = (x,z) => {
+    ray.set(new Vector3(x,1.56,z),new Vector3(0,-1,0));
+    return ray.intersectObject(root)[0].point.y;
+  };
+  const floor = height(0,end), step = height(0,end-.96), deck = height(0,end-1.36);
+  assert.ok(step-floor>.15 && deck-step>.15);
+  for (const k of [-1,1]) {
+    const near = end+1.25, far = center-1.25;
+    const row = height(k*.54,k > 0 ? near : far), bay = height(k*.72,k > 0 ? far : near);
+    assert.ok(row>floor+.44 && Math.abs(bay-floor)<.02,'A folded seat blocks the wheelchair bay');
+    assert.ok(Math.abs(height(k*.54,end-1.46)-deck-(row-floor))<.02,'End seats must rise with the deck');
+    assert.ok(Math.abs(height(k*.94,center+1.48)-row)<.01,'Missing seat beside the gangway');
+  }
+  for (let z = end; z < HALF-.1; z += .1)
+    assert.ok(Math.abs(height(0,z)-floor)<.02,`Obstructed aisle at ${z}`);
+  dispose(root);
+});
+
 test('the cabin grab loops hang in front of plain walls above the seats', async t => {
   signCanvas(t);
   const { PassengerInfo, passengerCabin } = await import('../src/interior.js');
   const root = new Group(), ray = new Raycaster();
   passengerCabin(root, new PassengerInfo(makeRoute(2)));
   root.updateMatrixWorld(true);
-  for (const side of [-1, 1]) for (const z of [5.83, 7.54]) {
-    // Look through the bottom grip toward each former map or notice.
+  for (const side of [-1, 1]) for (const z of [7.09, 7.54, 8.82]) {
+    // Look through the bottom grips over the low-floor seating bay.
     ray.set(new Vector3(0, 1.78, z), new Vector3(side, .78, 0).normalize());
     const [grip, wall] = ray.intersectObject(root);
     assert.ok(grip && Math.abs(grip.point.x) < .6, 'Missing hand strap');
@@ -2102,12 +2171,32 @@ test('both Link branches are readable above each cabin doorway, independently of
         const map = maps.find(m => m.position.x * side > 0 && m.position.z === z);
         assert.ok(map && map.position.y > 2.4);
         const from = cabin.localToWorld(z === doorCenters[1] ? eye.clone() : new Vector3(0, eye.y, z));
-        for (const x of [-.46, 0, .46]) for (const y of [-.46, .46]) {
+        for (const x of [-.46, 0, .46]) for (const y of [-.46, 0, .3, .46]) {
           const target = map.localToWorld(new Vector3(x, y, 0));
           ray.set(from, target.sub(from).normalize());
           assert.ok(ray.intersectObject(cabin.parent)[0]?.object === map, 'Door hardware covers the map');
         }
       }
+    }
+  }
+  dispose(root);
+});
+
+test('the route LCD is unobstructed looking down the aisle and back through the gangway', async t => {
+  signCanvas(t);
+  const { Train } = await import('../src/train.js');
+  const route = makeRoute(1), root = new Group(), logo = { naturalWidth:1, naturalHeight:1 };
+  const train = new Train(root,route,{link:logo,agency:logo,nose:logo});
+  root.updateMatrixWorld(true);
+  const eye = train.cab.localToWorld(new Vector3(0,1.824,11.93)), ray = new Raycaster();
+  for (const { cabin } of train.segments.slice(0,2)) {
+    const amber = cabin.getObjectsByProperty('material',train.info.station);
+    assert.ok(amber.length === 1 && amber[0].position.z < doorCenters[0],'Amber sign belongs at the cab end only');
+    const face = cabin.getObjectByName('Route LCD:1');
+    for (const x of [-.49,0,.49]) for (const y of [-.46,0,.46]) {
+      const target = face.localToWorld(new Vector3(x,y,0));
+      ray.set(eye,target.sub(eye).normalize());
+      assert.ok(ray.intersectObject(train.root)[0]?.object === face,`LCD blocked at ${x},${y}`);
     }
   }
   dispose(root);

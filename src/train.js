@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { CONTACT_HEIGHT, PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, random, texture, unlit, yaw } from './gfx.js';
+import { CONTACT_HEIGHT, PI, Parts, ease, group, keep, ledText, lit, panel, pitch, point, print, random, texture, unlit, yaw } from './gfx.js';
 import { reflective } from './daylight.js';
 import { PassengerInfo, passengerCabin } from './interior.js';
-import { HALF, cabPanels, doorCenters, opposingTrack, sidePanel } from './carbody.js';
+import { HALF, cabPanels, cabWall, doorCenters, opposingTrack, sidePanel, windowBays } from './carbody.js';
 import { makeRoute } from './routes.js';
 import { cabDetail } from './cab-detail.js';
 
@@ -185,7 +185,7 @@ function sideFinish(sign, marks) {
     c.fillRect(.23,2.73,HALF,.017);
     c.fillStyle = '#080f20';
     c.fillRect(.23,3.232,HALF,.064);
-    for (const z of [1.86, 2.775, 4.325, 5.75, 7, 8.24, 9.664, 11.215, 12.51]) {
+    for (const z of [1.86, ...windowBays.flatMap(bay => bay.posts)]) {
       c.fillStyle = '#3e536e82';
       c.fillRect(z,2.033,.009,1.21);
       c.fillStyle = '#c1d5e292';
@@ -216,9 +216,10 @@ function sideFinish(sign, marks) {
       c.globalCompositeOperation = 'source-over';
     };
     window(.948,.925,.889,1.11,.107);
-    window(2.002,.777,.637,1.164,.103);
-    for (let i = 0; i < 4; i++) window(4.442+1.293*i,.779,1.176,1.167,.095);
-    window(11.35,.779,1.142,1.167,.095);
+    for (const { posts, sill } of windowBays) {
+      for (let i = 1; i < posts.length; i++)
+        window(posts[i-1]+.066,.779,posts[i]-posts[i-1]-.132,2.706-sill,.095);
+    }
     for (const z of doorCenters) {
       for (const k of [-1,1]) {
         window(z+.36*k-.243,.955,.486,1.127,.094);
@@ -240,13 +241,6 @@ function skin(parent, material, sign, dir = 0) {
   const shell = new T.Mesh(sidePanel(sign,dir),material);
   shell.castShadow = shell.receiveShadow = true;
   parent.add(shell);
-}
-
-function cabPartition(b) {
-  b.box(0, 1.62, 2.33, 2.64, 2.22, .09, 0xd0dcde);
-  b.box(0, 1.67, 2.39, .84, 2.15, .045, 0x516474);
-  b.box(0, 1.97, 2.422, .66, .93, .025, 0x132a39);
-  b.box(.31, 1.33, 2.455, .045, .22, .065, silver);
 }
 
 const hinge = 4.05, shoeZ = 11.3, reach = CONTACT_HEIGHT - hinge;
@@ -286,11 +280,12 @@ function equipment(b) {
 
 function buildHalf(route, info, marks) {
   const sideDisplay = new T.MeshBasicMaterial({ map: texture(768, 112, c => led(c, route, 0, 0, 768, 112)) });
+  const push = print('PUSH BUTTON', '#18212a', '#fff6d9', 256, 82);
   const body = new T.Group();
   const b = new Parts(body, lit, true), lights = new Parts(body, unlit);
   nose(body, route, marks);
   equipment(b);
-  cabPartition(b);
+  b.box(0, 1.62, cabWall-.045, 2.64, 2.22, .09, 0xd0dcde);
   passengerCabin(body, info);
   b.box(0, .36, 6.56, 2.68, .27, 12.09, 0x57616d);
   b.box(0, .51, 6.48, 2.68, .06, 12.22, 0x657584);
@@ -309,20 +304,21 @@ function buildHalf(route, info, marks) {
     b.box(x, 2.017, 1.889, .096, 1.66, .154, enamel);
     b.box(x, 1.87, .872, .091, 1.29, .108, enamel);
     for (const y of [1.477, 2.534]) b.box(x, y, 1.394, .058, .07, .817, rubber);
-    for (const [a, end] of [[0, 2.8], [4.3, 9.69], [11.19, HALF]]) {
-      const z = (a + end) * .5, d = end - a;
-      const inset = a === 0 ? .82 : 0;
-      b.box(x, .922, z+inset/2, .096, 1.014, d-inset, enamel);
-      panel(body, reflection, sign*1.348, 2.055, z+inset/2, d-inset, 1.317, ry);
-      b.box(x, 1.438, z+inset/2, .096, .069, d-inset, 0x8c9a9e);
+    const cabMid = (cabWall+.82)/2;
+    b.box(x, .922, cabMid, .096, 1.014, cabWall-.82, enamel);
+    panel(body, reflection, sign*1.348, 2.055, cabMid, cabWall-.82, 1.317, ry);
+    for (const { start, end, posts, sill } of windowBays) {
+      const z = (start+end)/2, length = end-start;
+      b.box(x, (sill+.415)/2, z, .096, sill-.415, length, enamel);
+      panel(body, reflection, sign*1.348, (sill+2.77)/2, z, length, 2.77-sill, ry);
+      for (const post of posts) b.box(x, (sill+2.82)/2, post, .091, 2.82-sill, .116, enamel);
     }
-    for (let i = 0; i <= 4; i++) b.box(x,2.06,4.381+i*1.293,.091,1.325,.146,enamel);
     for (const doorZ of doorCenters) {
       b.box(x,3.113,doorZ,.095,.739,1.504,enamel);
       b.box(x,.366,doorZ,.095,.345,1.504,skirt);
       b.box(sign*1.38,.476,doorZ,.037,.045,1.377,silver);
     }
-    panel(body, sideDisplay, sign * 1.371, 2.978, 5.58, 2.18, .282, ry);
+    panel(body, sideDisplay, sign * 1.371, 2.978, windowBays[0].end-1.14, 2.10, .282, ry);
     b.box(sign*1.414,2.459,1.927,.091,.173,.155,enamel);
     b.box(sign*1.434,2.438,1.918,.067,.081,.163,rubber);
     for (const y of [.996,1.158]) b.cyl(sign*1.373,y,.816,.055,.029,y>1 ? gold : silver,0,0,PI/2);
@@ -344,26 +340,31 @@ function buildHalf(route, info, marks) {
     for (const dir of [-1, 1]) {
       const leaf = group(body);
       leaf.name = `leaf${sign}:${dir}`;
-      const d = new Parts(leaf, lit, true);
+      const d = new Parts(leaf, lit, true), blue = 0x3065af;
+      const strip = new Parts(group(leaf),info.indicators[sign]);
+      strip.parent.name = `door-indicators:${sign}`;
       skin(leaf,paint,sign,dir);
       for (const z0 of doorCenters) {
         const z = z0 + .36 * dir;
-        d.box(1.378*sign,.978,z,.052,.876,.713,0x5884ad);
-        d.box(1.378*sign,2.613,z,.052,.252,.713,0x5884ad);
+        d.box(1.378*sign,.978,z,.052,.876,.713,blue);
+        d.box(1.378*sign,2.613,z,.052,.252,.713,blue);
         for (const e of [-1,1]) {
-          d.box(1.38*sign,1.965,z+.295*e,.045,1.12,.116,0x5884ad);
+          d.box(1.38*sign,1.965,z+.295*e,.045,1.12,.116,blue);
           d.box(1.348*sign,1.965,z+.229*e,.019,1.126,.035,rubber);
+          d.box(1.348*sign,1.965+.548*e,z,.019,.031,.427,rubber);
         }
+        strip.box(1.334*sign,1.965,z+.234*dir,.013,1.088,.017,0xffffff);
         d.box(1.381 * sign, 1.63, z - .34 * dir, .075, 2.21, .032, rubber);
         panel(leaf, reflection, 1.395*sign, 1.965, z, .47, 1.097, ry);
         d.box(1.364*sign,.586,z,.121,.048,.692,silver);
         d.cyl(1.421*sign,1.195,z-.18*dir,.045,.028,0xc6e5de,0,0,PI/2);
-        if (dir === sign) {
-          d.cyl(1.328*sign,1.274,z-.207*dir,.054,.025,silver,0,0,PI/2);
-          d.cyl(1.308*sign,1.274,z-.207*dir,.041,.023,0xe34d2c,0,0,PI/2);
-        }
+        const button = z-.218*dir, active = dir === -sign;
+        d.cyl(1.334*sign,1.288,button,.06,.039,silver,0,0,PI/2);
+        d.cyl(1.311*sign,1.288,button,.043,.017,active ? 0xfa4827 : rubber,0,0,PI/2);
+        if (active) panel(leaf,push,1.35*sign,1.187,button,.133,.044,-ry);
       }
       d.finish();
+      strip.finish();
     }
   }
   b.finish();
@@ -426,8 +427,9 @@ export class Train {
         const leaves = [];
         for (const side of [-1, 1]) {
           const physical = rear ? -side : side;
-          const indicators = body.getObjectByName(`door-indicators:${side}`);
-          for (const lamp of indicators.children) lamp.material = this.info.indicators[physical];
+          for (const indicators of body.getObjectsByProperty('name', `door-indicators:${side}`)) {
+            for (const lamp of indicators.children) lamp.material = this.info.indicators[physical];
+          }
           body.getObjectByName(`Route LCD:${side}`).material = this.info.lcd[physical];
           for (const dir of [-1, 1]) {
             leaves.push({ obj: body.getObjectByName(`leaf${side}:${dir}`), dir, side: physical });
