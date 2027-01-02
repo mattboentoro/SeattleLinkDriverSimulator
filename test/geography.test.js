@@ -2209,26 +2209,42 @@ test('the throttle travels forward under power and back under braking without hi
   dispose(cab);
 });
 
-test('the cab door display shows two rows of four moving pairs and the active platform side', async t => {
+test('the cab door display shows two coupled cars, the platform side and a check only when secured', async t => {
   signCanvas(t);
   const { cabDetail } = await import('../src/cab-detail.js');
   const cab = new Group(), update = cabDetail(cab);
   const { map } = cab.getObjectByName('Cab train status').material;
-  const ctx = map.image.getContext('2d'), leaves = [];
+  const ctx = map.image.getContext('2d'), leaves = [], labels = [], badges = [], cars = [];
+  let layout;
+  ctx.translate = (x,y) => cars.push([x,y]);
+  ctx.fillText = (text,x,y) => labels.push({text,x,y,color:ctx.fillStyle});
+  ctx.arc = (x,y) => badges.push({x,y});
   ctx.fillRect = (x,y,w,h) => {
-    if (h > w) leaves.push({ x, y, w, color:ctx.fillStyle });
+    if (h>w && ctx.fillStyle===labels[0]?.color) leaves.push({x,y,w,h});
   };
   function draw(drive, label) {
-    leaves.length = map.image.labels.length = 0;
+    leaves.length = labels.length = badges.length = cars.length = 0;
     update(drive);
-    const closed = label === 'CLOSED', side = drive.stop.side < 0 ? 'LEFT SIDE' : 'RIGHT SIDE';
-    assert.deepEqual(map.image.labels,closed ? ['DOORS: CLOSED'] : [`DOORS: ${label}`,side]);
-    const { r,g } = new Color(leaves[0].color);
+    const closed = label === 'CLOSED', side = drive.stop.side < 0 ? 'LEFT' : 'RIGHT';
+    const header = closed ? 'DOORS CLOSED' : `${side} DOORS ${label}`;
+    assert.deepEqual(labels.map(l=>l.text),[header,'CAR 1','CAR 2']);
+    assert.equal(cars.length,2);
+    const positions = [...cars,...labels.slice(1).map(({x,y})=>[x,y])];
+    layout ??= positions;
+    assert.deepEqual(positions,layout,'Cars and labels must stay fixed while the doors move');
+    assert.equal(badges.length,closed ? 1 : 0);
+    if (closed) assert.ok(badges[0].x>labels[0].x);
+    const { r,g } = new Color(labels[0].color);
     assert.ok(closed ? g > r : r > g, 'Only fully closed doors should be green');
-    assert.equal(leaves.length,16);
-    assert.ok(leaves[0].y<leaves[8].y);
-    for (const row of [leaves.slice(0,8),leaves.slice(8)])
-      assert.ok(row.every((leaf,i)=>leaf.y===row[0].y && (!i || leaf.x>row[i-1].x+row[i-1].w)));
+    assert.equal(leaves.length,8);
+    leaves.sort((a,b)=>a.x-b.x);
+    assert.ok(leaves.every((leaf,i)=>leaf.y===leaves[0].y &&
+      (!i || leaf.x>leaves[i-1].x+leaves[i-1].w)));
+    for (const [i,car] of labels.slice(1).entries()) {
+      const first = leaves[i*4], last = leaves[i*4+3];
+      assert.ok(first.x<car.x && car.x<last.x);
+      assert.ok(car.y>first.y+first.h,'Car labels belong below the train');
+    }
     const gaps = leaves.filter((_,i)=>i%2===0).map(({x,w},i)=>leaves[2*i+1].x-x-w);
     assert.ok(gaps.every(gap=>Math.abs(gap-gaps[0])<.001));
     return gaps[0];

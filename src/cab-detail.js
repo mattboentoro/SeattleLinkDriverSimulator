@@ -20,64 +20,83 @@ function instrument(width, height) {
   return lcd;
 }
 
-function statusScreen(c, phase, slide, side) {
-  const closed = phase === 'CLOSED';
-  const color = closed ? green : amber, outline = closed ? '#35ae68' : '#b7782d';
-  const background = closed ? '#03120e' : '#1c1005';
-  c.fillStyle = background;
-  c.fillRect(0, 0, 288, 152);
-  c.lineJoin = c.lineCap = 'round';
+function statusCar(c) {
+  c.strokeStyle = '#8c9eac';
+  c.lineWidth = 1.6;
+  c.stroke(new Path2D('M15 -16H32M24 -16L41 -9L29 -2M22 -2H52M75 -2H104'));
+  c.fillStyle = '#566674';
+  c.fill(new Path2D('M12 30H123V35H116L113 38H102L99 35H37L34 38H23L20 35H12Z'));
 
+  const body = new Path2D('M0 27V21L6 7Q9 0 18 0H125Q131 0 131 6V32H4Q0 32 0 27Z');
+  const paint = c.createLinearGradient(0,0,0,32);
+  paint.addColorStop(0,'#bac8d2');
+  paint.addColorStop(.16,'#f4f8fa');
+  paint.addColorStop(1,'#a3b5c3');
+  c.fillStyle = paint;
+  c.fill(body);
+  c.clip(body);
+  c.fillStyle = '#081725';
+  c.fill(new Path2D('M2 20L8 7H13V20Z'));
+  for (const [x,w] of [[16,8],[26,8],[62,10],[74,10],[112,14]]) {
+    c.beginPath();
+    c.roundRect(x,7,w,13,2);
+    c.fill();
+  }
+  c.fillStyle = '#00a6b0';
+  c.fill(new Path2D('M0 23Q14 27 28 23T56 23T84 23T112 23T140 23V32H0Z'));
+  c.fillStyle = '#102d53';
+  c.fill(new Path2D('M0 26Q14 30 28 26T56 26T84 26T112 26T140 26V32H0Z'));
+}
+
+function statusScreen(c, phase, slide, side) {
+  const closed = phase === 'CLOSED', color = closed ? green : amber;
+  c.fillStyle = closed ? '#0b1525' : '#080d13';
+  c.fillRect(0,0,288,152);
+  c.lineJoin = c.lineCap = 'round';
   c.textAlign = 'center';
   c.fillStyle = color;
-  c.font = closed ? '750 28px Inter, Arial' : '750 22px Inter, Arial';
-  c.shadowColor = closed ? '#18f56980' : '#ef7b1880';
-  c.shadowBlur = 8;
-  c.fillText(`DOORS: ${phase}`, 144 - side*49, 33, closed ? 251 : 162);
-  c.shadowBlur = 0;
-  if (!closed) {
-    c.font = '700 17px Inter, Arial';
-    c.fillText(side < 0 ? 'LEFT SIDE' : 'RIGHT SIDE', 144 + side*76, 33, 77);
-    c.strokeStyle = color;
-    c.lineWidth = 3;
-    c.save();
-    c.translate(144 + side*125, 26);
-    c.scale(side, 1);
-    c.stroke(new Path2D('M-7 0H7M1 -6L7 0L1 6'));
-    c.restore();
+  if (closed) {
+    c.font = '750 23px Inter, Arial';
+    c.fillText('DOORS CLOSED',129,38,182);
+    c.beginPath();
+    c.arc(238,29,10.5,0,Math.PI*2);
+    c.fill();
+    c.strokeStyle = '#083427';
+    c.lineWidth = 2.8;
+    c.stroke(new Path2D('M233 29L237 33L244 25'));
+  } else {
+    c.font = '750 25px Inter, Arial';
+    c.fillText(`${side < 0 ? 'LEFT' : 'RIGHT'} DOORS ${phase}`,144,38,260);
   }
 
-  // One car per row, with all four pairs sliding in sync with its door leaves.
-  const gap = 1.4 + slide*6.5;
-  c.fillStyle = closed ? '#164d36' : '#573717';
-  c.fillRect(14,41,260,1.5);
-  for (const y of [47, 95]) {
+  // Mirror only the car bodies. Each highlighted doorway represents one
+  // articulated half, with the leaves following the actual opening fraction.
+  const y = 77, gap = .8 + 5.2*slide;
+  c.fillStyle = '#596d7e';
+  c.fillRect(10,y+39,268,1.5);
+  c.fillRect(139,y+21,10,8);
+  for (const dir of [1,-1]) {
+    const nose = 144 - dir*134;
     c.save();
-    c.translate(0, y);
-    c.lineWidth = 2.3;
-    c.strokeStyle = outline;
-    const car = new Path2D('M14 35V21L23 5Q25 2 31 2H257Q263 2 265 5L274 21V35Z');
-    c.fillStyle = closed ? '#07291c' : '#361f08';
-    c.fill(car);
-    c.stroke(car);
-    c.stroke(new Path2D('M25 40H72M216 40H263'));
-    c.fillStyle = c.strokeStyle;
-    c.fill(new Path2D('M20 21L27 9H32V21Z M268 21L261 9H256V21Z'));
+    c.translate(nose,y);
+    c.scale(dir,1);
+    statusCar(c);
     c.restore();
-    for (let i = 0; i < 4; i++) {
-      const x = 57 + 58*i;
-      for (const left of [x - gap - 11, x + gap]) {
+    c.font = '700 13px Inter, Arial';
+    c.fillStyle = '#ecf4fc';
+    c.fillText(dir===1 ? 'CAR 1' : 'CAR 2',nose+dir*66,y+58);
+    for (const offset of [48,98]) {
+      const x = nose + dir*offset;
+      c.fillStyle = '#05101a';
+      c.fillRect(x-9,y+4,18,29);
+      for (const left of [x-gap-8,x+gap]) {
         c.fillStyle = color;
-        c.shadowBlur = 7;
-        c.fillRect(left, y+8, 11, 26);
-        c.shadowBlur = 0;
-        c.fillStyle = background;
+        c.fillRect(left,y+4,8,29);
+        c.fillStyle = '#0b1c26';
         c.beginPath();
-        c.roundRect(left+2, y+11, 7, 9, 1.4);
+        c.roundRect(left+1.5,y+7,5,13,1.5);
         c.fill();
       }
-      c.fillStyle = outline;
-      if (i < 3) c.fillRect(x+20, y+9, 18, 11);
     }
   }
 }

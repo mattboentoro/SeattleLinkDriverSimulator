@@ -356,13 +356,15 @@ To its right, the traction state (Hold, Power, Coast or Brake) sits
 below the speed limit box. Both the cab and HUD show 1 mph while
 creeping below 1 mph and 0 only at a full stop. The gauge turns red
 when the overspeed warning is active.
-The angled display on the right shows DOORS: CLOSED in green. Each
-row shows one car's four door pairs moving with the actual doors.
-While opening, open or closing, the display turns amber and shows
-the platform side. The dim screens on the windshield pillars show
-live rear views along the left and right sides of the train, even
-with the doors closed. The mirrors and instruments stay live with
-the controls hidden. The separate door camera appears only on the HUD.
+The angled display on the right shows two cars side by side with
+CAR 1 and CAR 2 fixed beneath them. A green check beside DOORS CLOSED
+confirms that all doors are secured.
+During opening, boarding and closing, the amber heading names the
+platform side and the diagram follows the doors' movement.
+The dim screens on the windshield pillars show live rear views along
+the left and right sides of the train, even with the doors closed.
+The mirrors and instruments stay live with the controls hidden.
+The separate door camera appears only on the HUD.
 
 White signs beside the track show LIMIT above the speed in Highway Gothic.
 On the HUD, LIMIT shows the current speed limit. The NEXT ring appears
