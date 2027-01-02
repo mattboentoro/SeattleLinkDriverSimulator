@@ -1943,6 +1943,25 @@ test('each Pioneer Square balcony has a dark recessed clock facing the stopped c
   }
 });
 
+test('Cabin can turn past the rear and face forward again in either direction', async t => {
+  signCanvas(t);
+  const { View } = await import('../src/view.js');
+  const view = Object.create(View.prototype);
+  view.canvas = { clientWidth: 1280, clientHeight: 720 };
+  for (const side of [-1, 1]) {
+    view.setCamera(2);
+    const swipe = () => view.drag(side * 450, 0); // About a quarter turn.
+    swipe();
+    assert.ok(side * Math.sin(view.pan) < -.99, 'Face the first side window');
+    swipe();
+    assert.ok(Math.cos(view.pan) < -.99, 'Look back down the aisle');
+    swipe();
+    assert.ok(side * Math.sin(view.pan) > .99, 'Continue to the opposite window');
+    swipe();
+    assert.ok(Math.cos(view.pan) > .99, 'Complete the turn');
+  }
+});
+
 // Exercise the same drag limits and eye position as the game, without a renderer.
 function driverCamera(View, dx=0, dy=0, width=1344, height=756, platform=0) {
   const view = Object.create(View.prototype);

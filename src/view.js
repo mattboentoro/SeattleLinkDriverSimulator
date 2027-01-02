@@ -126,7 +126,7 @@ export class View {
       this.pan = clamp(this.pan - dx * s, -cabPan, cabPan);
       this.tilt = clamp(this.tilt - dy * s, -cabDown, cabUp);
     } else if (this.mode === 2) {
-      this.pan = clamp(this.pan - dx * s, -Math.PI, Math.PI);
+      this.pan -= dx * s;
       this.tilt = clamp(this.tilt - dy * s, -.54, .43);
     }
   }
