@@ -629,18 +629,7 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
   #door-monitor { top:auto; width:36vw; }
   #door-monitor span { font-size:8px; }
   #notices .tile { font-size:12px; }
-  .action-area { bottom:calc(var(--bottom) + 150px); gap:7px; }
-  #hud { --pedal-width:min(48vw,206px); }
-  .controller { width:var(--pedal-width); gap:7px; }
-  .instruments { right:calc(var(--right) + var(--pedal-width)); gap:0; height:132px; }
-  .dial { width:calc(43vw - 47px); max-width:145px; }
-  .dial strong { font-size:min(10vw,48px); }
-  .dial .label { font-size:9px; }
-  #traction { font-size:8px; }
-  .limit-stack { flex:1; max-width:64px; }
-  .speed-sign { font-size:clamp(38px,11.5vw,48px); }
-  .speed-sign b { font-size:.31em; }
-  .speed-sign strong { font-size:.65em; }
+  .action-area { bottom:calc(var(--bottom) + var(--control-size) + 12px); gap:7px; }
   .panel-header { padding:16px 17px 12px; }
   .panel-body { padding:2px 17px 19px; }
 }
@@ -702,12 +691,30 @@ dialog[data-win] .result-badge { box-shadow:0 0 1.3em #ffb62573,inset 0 0 .8em #
 @media(max-width:735px),(max-height:500px) {
   .limit-stack { font-size:38px; }
 }
-@media(max-width:735px) {
+@media(max-width:735px),(orientation:portrait) {
   .limit-stack { width:38px; }
   #slow { width:1em; margin-top:5px; transform:none; }
 }
 @media(max-width:350px),(max-width:565px) and (orientation:landscape) {
   .limit-stack { font-size:32px; }
+}
+@media(orientation:portrait) {
+  #hud { --control-size:clamp(88px,23vw,104px); }
+  .instruments { gap:min(2vw,9px); }
+  .dial { width:var(--control-size); }
+  .dial strong { font-size:calc(var(--control-size) / 3); }
+  .dial .label { font-size:9px; }
+  #traction { font-size:8px; }
+  .limit-stack { width:1em; font-size:calc(var(--control-size) * .41); }
+  .speed-sign { font-size:inherit; }
+  .speed-sign b { font-size:.31em; }
+  .speed-sign strong { font-size:.65em; }
+  #slow { font-size:.88em; }
+  .controller { width:min(41vw,176px); gap:6px; }
+  .pedal { min-height:var(--control-size); padding:3px 2px; gap:2px; font-size:14px; border-radius:12px; }
+  .pedal svg { width:1.65em; height:1.65em; }
+  .pedal kbd { margin-top:0; font-size:9px; padding:1px 3px; }
+  .effort { height:6px; }
 }
 @media(max-width:480px) {
   #hud-toggle[aria-expanded="false"] { left:auto; right:var(--right); }

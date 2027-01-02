@@ -384,10 +384,14 @@ async function play(mobile) {
     const layout = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
       const card = box('.route-inset'), name = box('#station'), progress = box('#stop-count');
+      const dial = box('.dial'), limit = box('.speed-sign'), brake = box('#brake-btn'), power = box('#power-btn');
       const controls = [...document.querySelectorAll('.subrow > :not([hidden])')];
       const rects = controls.map(el => el.getBoundingClientRect());
       return {
         width: card.width, height: card.height,
+        compact: Math.max(dial.height,brake.height,power.height) < innerWidth * .3 &&
+          dial.right < limit.left && limit.right + 12 < brake.left && brake.right < power.left &&
+          [brake,power].every(r => r.width >= 44 && r.height >= 44 && r.right <= innerWidth),
         fits: card.right < box('.stats').left && box('.stats').right <= innerWidth &&
           name.right < progress.left && name.height === progress.height && progress.right < card.right &&
           rects.every(r => r.top === rects[0].top && r.bottom < card.bottom && r.right < card.right),
@@ -405,6 +409,7 @@ async function play(mobile) {
       document.querySelector('#door-monitor').getBoundingClientRect().top));
     await page.setViewportSize({ width: 320, height: 568 });
     const small = await hudLayout();
+    assert.ok(small.compact && layout.compact, 'Portrait instruments and pedals should leave a gap and remain tappable');
     await page.setViewportSize({ width: 828, height: 408 });
     const landscape = await hudLayout();
     assert.ok(small.width < layout.width && layout.width < landscape.width);
