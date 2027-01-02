@@ -401,6 +401,7 @@ function draw() {
     el('points').parentElement.classList.remove('gain', 'loss');
   }
   el('toast').hidden = d.time >= toastUntil;
+  el('audio-hint').hidden = !sound.needsResume;
 }
 
 function drawApproach(d) {
@@ -521,6 +522,12 @@ const keys = {
 };
 const touches = new Map();
 function wireControls() {
+  // The game page may not inherit the Start gesture from the route selector.
+  const retryAudio = () => {
+    if (playing() && sound.needsResume) sound.unlock();
+  };
+  for (const type of ['touchend', 'click', 'keydown'])
+    document.addEventListener(type, retryAudio, { passive: true });
   document.addEventListener('dragstart', e => {
     if (e.composedPath().some(node => node instanceof HTMLButtonElement)) e.preventDefault();
   });

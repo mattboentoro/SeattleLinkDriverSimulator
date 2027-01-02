@@ -1,5 +1,16 @@
 import cues from './announcement-cues.json' with { type: 'json' };
 
+// iOS treats Web Audio as ambient (silenced by the ringer switch) by default.
+function setSessionType(type) {
+  const session = navigator.audioSession;
+  if (!session || session.type === type) return;
+  try {
+    session.type = type;
+  } catch (error) {
+    console.warn(`Could not set the audio session to ${type}:`, error);
+  }
+}
+
 // Decode once at the recording's sample rate, without opening the speakers
 // before the player starts a run.
 export async function decodeAnnouncements(bytes) {
@@ -19,10 +30,15 @@ export class Sound {
     this.paused = true;
     this.announcementSources = [];
   }
+  get needsResume() {
+    const state = this.ctx?.state;
+    return this.enabled && (state === 'suspended' || state === 'interrupted');
+  }
   unlock() {
     if (!this.enabled) return;
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return;
+    setSessionType('playback');
     if (!this.ctx) {
       const ctx = this.ctx = new Context();
       this.master = ctx.createGain();
@@ -58,15 +74,16 @@ export class Sound {
       source.connect(patter).connect(this.rain).connect(this.master);
       source.start();
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.needsResume)
+      this.ctx.resume().catch(error => console.warn('Could not resume game audio:', error));
   }
   setPaused(paused) {
     this.paused = paused;
     if (paused || !this.enabled) {
       this.stopAnnouncement();
       this.rain?.gain.setTargetAtTime(0, this.ctx.currentTime, .024);
-    }
-    if (!paused) this.unlock();
+      if (this.ctx) setSessionType('auto');
+    } else this.unlock();
     if (this.ctx) this.master.gain.setTargetAtTime(paused || !this.enabled ? 0 : .44, this.ctx.currentTime, .024);
   }
   toggle() {
@@ -74,7 +91,7 @@ export class Sound {
     this.setPaused(this.paused);
   }
   motion(d) {
-    if (!this.ctx || !this.enabled || this.paused) return;
+    if (this.ctx?.state !== 'running' || !this.enabled || this.paused) return;
     const t = this.ctx.currentTime;
     const freq = 41 + d.v * 4.8;
     this.tones.forEach((osc, i) => osc.frequency.setTargetAtTime(freq * [1, 2.013, 4.01][i], t, .07));

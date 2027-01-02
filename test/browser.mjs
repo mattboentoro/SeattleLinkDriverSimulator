@@ -154,12 +154,17 @@ async function play(mobile) {
     await page.screenshot({ path: resolve('dist', `${mobile ? 'mobile' : 'wide'}-${file}.png`) });
   };
   // Observe the Web Audio schedule without replacing the decoder or speakers.
-  await page.addInitScript(() => {
+  await page.addInitScript(mobile => {
+    // Chrome has Web Audio but may not expose the iPhone audio session API.
+    if (mobile && !navigator.audioSession)
+      Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });
     const stop = OscillatorNode.prototype.stop, start = AudioBufferSourceNode.prototype.start;
     window.doorClips = [];
     OscillatorNode.prototype.stop = function (when) {
-      if (this.type === 'custom' && when > this.context.currentTime)
+      if (this.type === 'custom' && when > this.context.currentTime) {
+        window.gameAudio = this.context;
         window.lastCall = { end: when, clips: [] };
+      }
       return stop.apply(this, arguments);
     };
     AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
@@ -169,7 +174,7 @@ async function play(mobile) {
       }
       return start.apply(this, arguments);
     };
-  });
+  }, mobile);
   const checkAnnouncement = async (...phrases) => {
     const call = await page.evaluate(() => window.lastCall);
     assert.ok(call, 'Missing announcement chime');
@@ -234,6 +239,18 @@ async function play(mobile) {
     await click('#start');
     assert.equal(await get('#station'), start);
     assert.equal(await timer.innerText(), end === 'other' ? '1:30' : '1:00');
+    if (mobile && end === 'other') {
+      assert.equal(await page.evaluate(() => navigator.audioSession.type), 'playback');
+      // Reproduce a stopped audio clock even when Chrome allows autoplay on this machine.
+      const stoppedAt = await page.evaluate(async () => {
+        await window.gameAudio.suspend();
+        return window.gameAudio.currentTime;
+      });
+      await page.waitForSelector('#audio-hint');
+      await page.tap('#scene');
+      await page.waitForFunction(t => window.gameAudio.currentTime > t, stoppedAt);
+      await page.locator('#audio-hint').waitFor({ state: 'hidden' });
+    }
     await click('#view-button');
     assert.equal(await get('#view-name'), 'Chase');
     await screenshot(`elevated-${end}`);
@@ -257,6 +274,7 @@ async function play(mobile) {
     assert.ok(await page.isHidden('#panel'), 'The standalone map is only available before a run');
     await click('#pause-btn');
     assert.equal(await get('#panel-title'), 'Game Paused');
+    if (mobile) assert.equal(await page.evaluate(() => navigator.audioSession.type), 'auto');
     assert.equal(await get('#direction'), `To ${destination}`);
     assert.equal(await get(currentStop), start);
     assert.ok(await page.isHidden('#map-filters') && await page.isHidden('#map-done'));

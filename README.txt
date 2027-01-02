@@ -17,6 +17,10 @@ a short delay before the doors move. Closing takes 3.1 seconds in total.
 After departure you'll hear the next stop, and on approach you'll hear
 which doors to use.
 Pausing or muting cancels the current announcement.
+If you see "Tap for sound" after loading, tap the scene or a control
+to start audio. On supported iPhones, game audio plays in Silent Mode
+at the media volume and may pause other apps' music or podcasts.
+Pausing or muting the game releases the media playback session.
 
 Tap Route Map beside Select Line in either setup dialog, or press M.
 Browse all 39 stations or filter by the green 1 Line or blue 2 Line.
