@@ -15,8 +15,14 @@ export const JOLT_LEVEL = .6;
 const JOLT_SPEED = 2, RELEASE_CUE = .4;
 export const HEADWAY = 120;
 const DWELL = 10, FIRST_ARRIVAL = 15;
+const DOOR_RELEASE = .2, DOOR_WARNING = .7, DOOR_TRAVEL = 2.4;
 const TERMINAL_SPEED = APPROACH_LIMIT / MPH, SWITCH_COAST_MPH = 14;
 const CLOCK_EPSILON = 1e-8;
+
+function doorProgress(seconds) {
+  if (seconds < CLOCK_EPSILON) return 0;
+  return seconds >= DOOR_TRAVEL - CLOCK_EPSILON ? 1 : seconds / DOOR_TRAVEL;
+}
 
 const difficulties = {
   easy:   { extraSeconds: 30, stopChance: .25 },
@@ -215,7 +221,7 @@ export class Drive {
       const from = calls[i - 1], to = calls[i];
       const elapsed = from ? t - from.departure : Infinity;
       if (elapsed < 0) {
-        const slide = Math.min(1, (t - from.arrival) / 1.1, -elapsed / 1.1);
+        const slide = Math.min(doorProgress(t - from.arrival - DOOR_RELEASE), doorProgress(-elapsed));
         trains.push({ s: from.s, side: from.side, slide });
       } else {
         const remaining = to ? to.arrival - t : Infinity;
@@ -254,10 +260,9 @@ export class Drive {
   get nextLimit() {
     const leg = this.leg;
     if (!leg || this.platform) return null;
-    // After the approach board, preview the limit that takes effect on departure.
     const beforeBoard = this.s < leg.slowAt;
     const mph = beforeBoard ? APPROACH_LIMIT : this.legs[this.next]?.limit;
-    if (mph === undefined || mph === this.limit) return null;
+    if (mph === undefined || mph >= this.limit) return null;
     const start = beforeBoard ? Math.max(leg.end - 340, this.junctionCueEnd ?? leg.start) : leg.slowAt;
     const end = beforeBoard ? leg.slowAt : leg.end;
     if (this.s < start || this.s >= end) return null;
@@ -361,10 +366,11 @@ export class Drive {
   moveDoors(dt) {
     this.phaseTime += dt;
     if (this.doors === 'opening') {
-      this.slide = Math.min(1, this.phaseTime / 1.05);
+      this.slide = doorProgress(this.phaseTime - DOOR_RELEASE);
       if (this.slide === 1) {
         this.doors = this.training ? 'ready' : 'boarding';
         this.phaseTime = 0;
+        this.emit('opened', `This is the ${this.route.line} Line to ${this.route.destination}`);
         if (!this.training && this.leg) {
           const { points, label } = stopZone(this.distance);
           this.points(points, label);
@@ -373,12 +379,13 @@ export class Drive {
       }
     } else if (this.doors === 'boarding') {
       this.transfer = Math.min(1, this.phaseTime / this.plan.duration);
-      if (this.transfer === 1) {
+      // Leave time for the chime and the longest destination call on short exchanges.
+      if (this.transfer === 1 && this.phaseTime >= 4.8 - CLOCK_EPSILON) {
         this.doors = 'ready';
         this.emit('ready', 'Boarding complete');
       }
     } else if (this.doors === 'closing') {
-      this.slide = clamp(1 - (this.phaseTime - .4) / 1.1, 0, 1);
+      this.slide = 1 - doorProgress(this.phaseTime - DOOR_WARNING);
       if (!this.slide) {
         this.doors = 'closed';
         this.transfer = 0;

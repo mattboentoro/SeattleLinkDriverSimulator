@@ -2,7 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { doorCenters } from './carbody.js';
 import { PI, Parts, group, keep, ledText, panel, print, random, texture, unlit } from './gfx.js';
-import { codePill, codeWidth, lineBadge } from './signs.js';
+import { codePill, codeWidth, lineBadge, linkServiceMap } from './signs.js';
 import { displayCase } from './transit-display.js';
 
 const cream = 0xede8dd, gray = 0x969a99, rubber = 0x1b2024;
@@ -55,65 +55,6 @@ interior.onBeforeCompile = shader => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
     'totalEmissiveRadiance += diffuseColor.rgb * vec3(.33, .307, .26);');
 };
-
-function lineDiagram(route) {
-  const map = texture(2048, 352, (c, w, h) => {
-    c.fillStyle = '#fffdf3';
-    c.fillRect(0,0,w,h);
-    c.fillStyle = '#183852';
-    c.fillRect(0,0,w,46);
-    c.font = 'bold 32px Arial';
-    c.fillStyle = '#ffffff';
-    c.fillText(`${route.line} LINE   /   ${route.stops[0].name}  to  ${route.destination}`, 22,35);
-    c.fillStyle = route.color;
-    c.fillRect(58,265,w-155,11);
-    for (const [i,st] of route.stops.entries()) {
-      const x = 58+i*(w-155)/(route.stops.length-1);
-      c.save();
-      c.translate(x,270);
-      c.fillStyle = '#ffffff';
-      c.strokeStyle = route.color;
-      c.lineWidth = 5;
-      c.beginPath();
-      c.arc(0,0,12,0,2*PI);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#182c47';
-      c.font = 'bold 23px Arial';
-      c.fillText(st.code, -13,45);
-      c.rotate(-1.13);
-      c.fillText(st.name,22,5,197);
-      c.restore();
-    }
-  });
-  return new T.MeshBasicMaterial({ map, color: 0xfff4dd });
-}
-
-function notice() {
-  const map = texture(512, 364, (c,w,h) => {
-    c.fillStyle = '#fffdf5';
-    c.fillRect(0,0,w,h);
-    c.fillStyle = '#194b6c';
-    c.fillRect(0,0,w,58);
-    c.fillStyle = '#ffffff';
-    c.font = 'bold 35px Arial';
-    c.fillText('Riding Link',21,43);
-    const rows = [['01','Let riders exit first'],['02','Keep the aisle clear'],['03','Hold on while moving']];
-    c.font = 'bold 29px Arial';
-    for (const [i,[code,line]] of rows.entries()) {
-      const y = 112+77*i;
-      c.fillStyle = '#b3422e';
-      c.fillText(code,21,y);
-      c.fillStyle = '#1f3544';
-      c.fillText(line,84,y);
-      c.fillStyle = '#a8b1ae';
-      c.fillRect(20,y+21,w-42,2);
-    }
-    c.fillStyle = '#168e91';
-    c.fillRect(0,h-26,w,26);
-  });
-  return new T.MeshBasicMaterial({ map, color: 0xf0e9dd });
-}
 
 function seat(b, rail, inserts, x, z, dir) {
   const back = z - dir * .235;
@@ -205,13 +146,13 @@ function ceiling(b, rail, light) {
     }
     rail.rod([.533*k,2.473,5.49],[.533*k,2.473,12.55],.022,cream);
     rail.rod([.533*k,2.473,5.49],[.677*k,2.473,4.41],.022,cream);
-    rail.rod([.677*k,2.473,4.41],[.677*k,2.473,3.97],.022,cream);
-    for (const z of [5.99,8.016,11.27]) {
+    for (const z of [5.99,8.016,11.62]) {
       rail.cyl(.533*k,2.581,z,.022,.274,cream);
       rail.cyl(.533*k,2.702,z,.05,.025,gray);
       rail.cyl(.533*k,2.48,z,.033,.061,gray);
     }
-    for (const z of [5.83,6.29,6.73,7.54,8.04,9.29,10.48,11.31]) {
+    // Keep the straps to either side of the view up to the door map.
+    for (const z of [5.83,6.29,6.73,7.54,8.04,9.29,9.8,11.94]) {
       const u = .533*k;
       b.box(u,2.449,z,.039,.067,.052,rubber);
       for (const sign of [-1,1]) {
@@ -341,11 +282,12 @@ export class PassengerInfo {
   }
 }
 
-export function passengerCabin(body, route, info) {
+let doorMap;
+export function passengerCabin(body, info) {
   const root = group(body), b = new Parts(root,interior), rail = new Parts(root,steel);
   root.name = 'Passenger cabin';
   const screen = new Parts(root,dividerGlass), light = new Parts(root,unlit), inserts = new Parts(root,vinyl);
-  const diagram = lineDiagram(route), instructions = notice();
+  doorMap ??= keep(new T.MeshBasicMaterial({ map: keep(linkServiceMap({ overDoor: true })), color: 0xfff8ea }));
   const emergency = print('EMERGENCY', '#ffffff', '#ad392c', 372, 105);
   const number = print('119B', '#f5f0e6', '#292c34', 240, 112);
   b.box(0,2.551,2.42,1.722,.32,.095,cream);
@@ -393,11 +335,12 @@ export function passengerCabin(body, route, info) {
     b.box(1.064*k,2.393,7.51,.285,.112,10.13,0xbabbb7,0,0,k*.49);
     for (const z of doorCenters) {
       b.box(1.079*k,2.579,z,.417,.259,1.87,cream);
-      b.box(1.079*k,2.446,z,.422,.037,1.88,gray);
-      rail.add(rounded,.86*k,2.559,z,.039,.084,.186,cream);
-      b.box(.834*k,2.559,z,.016,.044,.108,rubber);
-      b.add(rounded,1.115*k,2.421,z,.15,.026,.26,cream);
-      b.box(1.115*k,2.401,z,.069,.025,.139,rubber);
+      b.box(1.11*k,2.446,z,.36,.037,1.88,gray);
+      // The printed system map slopes down toward the aisle on the fixed header.
+      b.add(rounded,.841*k,2.512,z,1.79,.391,.068,cream,.68,-k*PI/2);
+      panel(root,doorMap,.812*k,2.488,z,1.6,.34,-k*PI/2,.68).name = 'Door service map';
+      b.add(rounded,1.04*k,2.322,z,.16,.04,.26,cream);
+      b.box(.956*k,2.321,z,.013,.024,.17,rubber);
       led.box(1.256*k,2.417,z,.046,.042,.54,0xffffff);
       for (const dz of [-.761,.761]) {
         b.box(1.272*k,1.488,z+dz,.095,1.886,.109,cream);
@@ -407,9 +350,6 @@ export function passengerCabin(body, route, info) {
     }
     led.finish();
     b.box(1.089*k,2.482,6.995,.359,.393,5.288,cream);
-    panel(root,diagram,.904*k,2.493,5.736,2.267,.365,-k*PI/2);
-    if (k > 0) panel(root,diagram,.904,2.493,8.246,2.267,.365,-PI/2);
-    else for (const z of [7.72,8.28,8.84]) panel(root,instructions,-.904,2.493,z,.487,.36,PI/2);
     for (const z of [4.39,5.68,6.98,8.27,9.57]) {
       b.box(1.254*k,1.906,z,.067,.887,.141,cream);
       b.box(1.199*k,1.92,z,.046,.875,.02,gray);

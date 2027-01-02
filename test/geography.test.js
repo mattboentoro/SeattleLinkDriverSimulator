@@ -2013,9 +2013,9 @@ test('the cab door display shows the platform side and moves the large doors wit
     const drive = new Drive(makeRoute(1),training ? 2 : 0,{training});
     if (!training) draw(drive,'CLOSED');
     drive.toggleDoors();
-    drive.tick(.525);
+    drive.tick(1.4);
     const opening = draw(drive,'OPENING');
-    drive.tick(.55);
+    drive.tick(1.2);
     const open = draw(drive,'OPEN');
     assert.ok(open.every((gap,i)=>gap>opening[i]));
     const version = map.version;
@@ -2023,11 +2023,11 @@ test('the cab door display shows the platform side and moves the large doors wit
     update(drive);
     assert.equal(map.version,version,'Boarding and ready have the same graphic');
     drive.toggleDoors();
-    drive.tick(.2);
+    drive.tick(.7);
     assert.deepEqual(draw(drive,'CLOSING'),open,'The closing chime precedes door motion');
-    drive.tick(.75);
+    drive.tick(1.2);
     assert.deepEqual(draw(drive,'CLOSING'),opening);
-    drive.tick(.6);
+    drive.tick(1.2);
     assert.ok(draw(drive,'CLOSED').every((gap,i)=>gap<opening[i]));
   }
   dispose(cab);
@@ -2065,6 +2065,52 @@ test('the cab display follows speed, traction and changes of speed limit', async
   drive.tick(.25,false,true);
   assert.match(read(),/ MPH LIMIT 25 BRAKE$/);
   dispose(cab);
+});
+
+test('the cabin grab loops hang in front of plain walls above the seats', async t => {
+  signCanvas(t);
+  const { PassengerInfo, passengerCabin } = await import('../src/interior.js');
+  const root = new Group(), ray = new Raycaster();
+  passengerCabin(root, new PassengerInfo(makeRoute(2)));
+  root.updateMatrixWorld(true);
+  for (const side of [-1, 1]) for (const z of [5.83, 7.54]) {
+    // Look through the bottom grip toward each former map or notice.
+    ray.set(new Vector3(0, 1.78, z), new Vector3(side, .78, 0).normalize());
+    const [grip, wall] = ray.intersectObject(root);
+    assert.ok(grip && Math.abs(grip.point.x) < .6, 'Missing hand strap');
+    assert.ok(wall && Math.abs(wall.point.x) > .85 && !wall.object.material.map, 'Sign behind hand strap');
+  }
+  dispose(root);
+});
+
+test('both Link branches are readable above each cabin doorway, independently of the sliding leaves', async t => {
+  signCanvas(t);
+  const { Train } = await import('../src/train.js');
+  const route = makeRoute(1, true), root = new Group(), logo = { naturalWidth: 1, naturalHeight: 1 };
+  setTrack(route);
+  const train = new Train(root, route, { link: logo, agency: logo, nose: logo });
+  const ray = new Raycaster(), eye = new Vector3(0, 1.824, 11.93);
+  const labels = train.cab.getObjectByName('Door service map').material.map.image.labels;
+  for (const name of ['Lynnwood City Center', 'Stadium', 'Federal Way Downtown', 'Judkins Park', 'Downtown Redmond'])
+    assert.ok(labels.includes(name), `Missing ${name} above the doors`);
+  for (const slide of [0, 1]) {
+    train.move(route.stops[1].s, slide, route.stops[1].side);
+    root.updateMatrixWorld(true);
+    for (const { cabin } of train.segments) {
+      const maps = cabin.getObjectsByProperty('name', 'Door service map');
+      for (const side of [-1, 1]) for (const z of doorCenters) {
+        const map = maps.find(m => m.position.x * side > 0 && m.position.z === z);
+        assert.ok(map && map.position.y > 2.4);
+        const from = cabin.localToWorld(z === doorCenters[1] ? eye.clone() : new Vector3(0, eye.y, z));
+        for (const x of [-.46, 0, .46]) for (const y of [-.46, .46]) {
+          const target = map.localToWorld(new Vector3(x, y, 0));
+          ray.set(from, target.sub(from).normalize());
+          assert.ok(ray.intersectObject(cabin.parent)[0]?.object === map, 'Door hardware covers the map');
+        }
+      }
+    }
+  }
+  dispose(root);
 });
 
 test('passenger LCDs wait for the arrival announcement and point to the same doors from either face', async t => {
@@ -2110,12 +2156,12 @@ test('passenger LCDs wait for the arrival announcement and point to the same doo
   checkExit('EXIT');
   drive.s = drive.stop.s;
   drive.toggleDoors();
-  drive.tick(1.1);
+  drive.tick(2.6);
   refresh();
   checkExit('Doors open');
   drive.tick(10);
   drive.toggleDoors();
-  drive.tick(1.6);
+  drive.tick(3.1);
   refresh();
   assert.ok(front.labels.includes('Symphony') && !front.tile && !back.tile);
 });

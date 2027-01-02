@@ -108,7 +108,7 @@ export class Sound {
     this.announcementSources.length = 0;
     this.speech?.cancel();
   }
-  announce(...phrases) {
+  announce(phrases, delay = 0) {
     if (!this.enabled || this.paused) return;
     this.stopAnnouncement();
     const ctx = this.ctx;
@@ -116,41 +116,45 @@ export class Sound {
 
     // A bell-like high-low cue, with a softer octave and a faint third harmonic.
     const tone = ctx.createOscillator(), volume = ctx.createGain();
-    this.bell ??= ctx.createPeriodicWave(new Float32Array(4), Float32Array.of(0, 1, .28, .04));
+    this.bell ??= ctx.createPeriodicWave(new Float32Array(4), Float32Array.of(0, 1, .1, .04));
     tone.setPeriodicWave(this.bell);
     tone.connect(volume).connect(this.master);
-    const start = ctx.currentTime;
-    let at = start;
-    for (const frequency of [440, 330]) {
+    const start = ctx.currentTime + delay;
+    for (const [i, frequency] of [439, 329].entries()) {
+      const at = start + i * .86;
       tone.frequency.setValueAtTime(frequency, at);
       volume.gain.setValueAtTime(0, at);
       volume.gain.linearRampToValueAtTime(.22, at + .022);
       volume.gain.exponentialRampToValueAtTime(.075, at + .36);
       volume.gain.exponentialRampToValueAtTime(.032, at + .76);
       volume.gain.linearRampToValueAtTime(0, at + .82);
-      at += .83;
     }
+    const end = start + 1.68;
     tone.start(start);
-    tone.stop(at);
+    tone.stop(end);
     this.announcementSources.push(tone);
 
+    if (!this.playClips(phrases, end)) tone.onended = () => this.speak(phrases);
+  }
+  playClips(phrases, at = this.ctx?.currentTime) {
+    if (!this.ctx || !this.announcements) return false;
     const missing = phrases.find(phrase => !cues[phrase]);
-    if (missing) console.warn('Missing onboard announcement:', missing);
-    if (!this.announcements || missing) {
-      tone.onended = () => this.speak(phrases);
-      return;
+    if (missing) {
+      console.warn('Missing onboard announcement:', missing);
+      return false;
     }
     // Use the audio clock for the whole call, including the pauses between
     // phrases. Stopping the scheduled sources also cancels words not yet heard.
     for (const phrase of phrases) {
       const [offset, duration] = cues[phrase];
-      const source = ctx.createBufferSource();
+      const source = this.ctx.createBufferSource();
       source.buffer = this.announcements;
       source.connect(this.master);
       source.start(at, offset, duration);
       this.announcementSources.push(source);
       at += duration;
     }
+    return true;
   }
   speak(phrases) {
     this.speech ??= window.speechSynthesis;
@@ -165,10 +169,15 @@ export class Sound {
     this.speech.speak(words);
   }
   event(e, side) {
-    if (e.type === 'next') this.announce('Next stop', e.text);
-    if (e.type === 'arrive') this.announce('Now entering', e.text, side < 0 ? 'Doors to my left' : 'Doors to my right');
-    if (e.type === 'open') this.chime([784, 1046]);
-    if (e.type === 'close') this.chime([984, 784, 984, 784], .235, .29);
+    if (!this.enabled || this.paused) return;
+    if (e.type === 'next') this.announce(['Next stop', e.text]);
+    if (e.type === 'arrive') this.announce(['Now entering', e.text, side < 0 ? 'Doors to my left' : 'Doors to my right']);
+    if (e.type === 'open' || e.type === 'close') {
+      this.stopAnnouncement();
+      if (!this.playClips([e.text]) && e.type === 'close') this.chime([656, 522], .98, 1.3);
+    }
+    // The PA cue sounds just after the doors reach their stops, not on release.
+    if (e.type === 'opened') this.announce([e.text], .3);
     if (e.type === 'ready' || e.type === 'clear') this.chime([927], .2, .52);
     if (e.type === 'points') {
       if (e.change > 0) this.chime([523, 659, 784], .09);

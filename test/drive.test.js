@@ -13,7 +13,7 @@ function serve(d) {
   run(d, 10);
   assert.equal(d.doors, 'ready');
   d.toggleDoors();
-  run(d, 2);
+  run(d, 3.1);
   assert.equal(d.doors, 'closed');
 }
 
@@ -111,14 +111,14 @@ test('an opposing train approaches a mid-route start, dwells and leaves independ
 test('interlocks hold the train and the service reward is paid once, after sealing', () => {
   const d = new Drive(makeRoute(1));
   d.toggleDoors();
-  run(d, 2, true);
+  run(d, 3, true);
   d.toggleDoors();
   assert.equal(d.doors, 'boarding');
   run(d, 9, true);
   assert.equal(d.s, 0);
   assert.equal(d.score, 100);
   d.toggleDoors();
-  run(d, 2);
+  run(d, 3.1);
   assert.equal(d.score, 110);
   assert.equal(d.onboard, 16);
   d.toggleDoors();
@@ -127,6 +127,33 @@ test('interlocks hold the train and the service reward is paid once, after seali
   d.toggleDoors();
   assert.equal(d.doors, 'closed');
   assert.equal(d.score, 110);
+});
+
+test('doors release before sliding, announce the service once fully open and warn before closing', () => {
+  for (const line of [1, 2]) for (const reverse of [false, true]) {
+    const route = makeRoute(line, reverse);
+    const d = new Drive(route, route.stops.findIndex(stop => stop.name === 'Pioneer Square'), { training: true });
+    const calls = () => d.events.filter(e => e.type === 'opened').map(e => e.text);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      d.toggleDoors();
+      run(d, .2);
+      assert.equal(d.slide, 0);
+      run(d, 2.3);
+      assert.ok(d.slide > 0 && d.slide < 1);
+      assert.equal(calls().length, cycle);
+      run(d, .1);
+      assert.equal(d.slide, 1);
+      assert.equal(calls().at(-1), `This is the ${line} Line to ${route.destination}`);
+      d.toggleDoors();
+      run(d, .7);
+      assert.equal(d.slide, 1);
+      run(d, 2.3);
+      assert.ok(d.blocked && d.slide > 0 && d.slide < 1);
+      run(d, .1);
+      assert.equal(d.slide, 0);
+      assert.equal(calls().length, cycle + 1);
+    }
+  }
 });
 
 test('difficulty adjusts the station preview and deadline before rounding to half minutes', () => {
@@ -152,7 +179,7 @@ test('the station clock starts on sealing and previews the next leg as soon as t
   run(d, 75);
   assert.equal(d.stationSeconds, 60);
   d.toggleDoors();
-  d.tick(1.5);
+  d.tick(3.1);
   assert.equal(d.doors, 'closed');
   assert.equal(d.stationSeconds, 60);
   run(d, 59);
@@ -222,7 +249,7 @@ test('the first full opening pays for precision on either side of the target, in
     d.s = d.stop.s + side * offset;
     d.tick(31);
     d.toggleDoors();
-    d.tick(1);
+    d.tick(2.55);
     assert.equal(d.score, 110);
     d.tick(.05);
     assert.equal(d.doors, 'boarding');
@@ -248,7 +275,7 @@ test('Early uses the full stop time but pays after the stop bonus when doors ful
     run(d, 100);
     assert.equal(d.score, 110);
     d.toggleDoors();
-    d.tick(1);
+    d.tick(2.55);
     assert.equal(d.score, 110);
     d.tick(.05);
     assert.equal(d.score, 115 + bonus);
@@ -257,7 +284,7 @@ test('Early uses the full stop time but pays after the stop bonus when doors ful
     assert.deepEqual(rewards.map(e => e.total), bonus ? [110, 115, 125] : [110, 115]);
     run(d, 10);
     d.toggleDoors();
-    run(d, 2);
+    run(d, 3.1);
     assert.equal(d.score, 125 + bonus);
   }
 });
@@ -298,7 +325,7 @@ test('coasting eases down to 15 mph without accelerating a slow or stopped train
   assert.equal(d.jolts, 0);
 });
 
-test('the next limit counts down to the board, including boards moved past crossings', t => {
+test('NEXT counts down to lower limits but never previews a higher departure limit', t => {
   t.mock.method(Math, 'random', () => .9);
   for (const [name, reverse] of [['Lynnwood City Center', false], ['Spring District', false], ['Overlake Village', true]]) {
     const route = makeRoute(2, reverse);
@@ -322,19 +349,19 @@ test('the next limit counts down to the board, including boards moved past cross
     assert.ok(d.nextLimit.remaining > 0 && d.nextLimit.remaining < .01);
     d.s = d.leg.slowAt;
     assert.equal(d.limit, halfway.mph);
-    const departure = d.nextLimit;
-    assert.ok(departure.mph > d.limit);
-    assert.equal(departure.remaining, 1);
-    d.s = d.stop.s - departure.distance / 4;
-    assert.equal(d.nextLimit.remaining, .25);
+    const departure = d.legs[d.next].limit;
+    assert.ok(departure > d.limit);
+    assert.equal(d.nextLimit, null);
+    d.s = (d.leg.slowAt + d.stop.s) / 2;
+    assert.equal(d.nextLimit, null);
     d.s = d.stop.s;
     assert.equal(d.nextLimit, null);
     serve(d);
-    assert.equal(d.limit, departure.mph);
+    assert.equal(d.limit, departure);
   }
 });
 
-test('the final approach has no higher departure limit to preview', () => {
+test('NEXT stays hidden after the final approach board', () => {
   const route = makeRoute(1, true);
   const d = new Drive(route, route.stops.length - 2, { training: true });
   d.completeStop(false);
@@ -568,9 +595,9 @@ test('a short service wins only after unloading and closing the final doors', ()
     [['Station Served', 110], ['Perfect Stop', 120], ['Early', 130]]);
   assert.equal(d.onboard, 0);
   d.toggleDoors();
-  run(d, 1);
+  run(d, 3);
   assert.equal(d.won, false);
-  run(d, 1);
+  run(d, .1);
   assert.equal(d.won, true);
   assert.deepEqual([d.score, d.served, d.missed, d.boarded], [140, 2, 0, passengers]);
   const duration = d.time;
@@ -622,13 +649,13 @@ test('training doors are optional, interlocked and immediately ready without boa
   const d = new Drive(route, origin, { training: true });
   for (let i = 0; i < 2; i++) {
     d.toggleDoors();
-    run(d, 1.2, true);
+    run(d, 2.6, true);
     assert.equal(d.doors, 'ready');
     assert.equal(d.blocked, true);
     assert.equal(d.onboard, 0);
     assert.equal(d.s, route.stops[origin].s);
     d.toggleDoors();
-    run(d, 2);
+    run(d, 3.1);
     assert.equal(d.doors, 'closed');
     assert.equal(d.blocked, false);
     assert.equal(d.next, origin);

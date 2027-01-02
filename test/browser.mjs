@@ -156,13 +156,17 @@ async function play(mobile) {
   // Observe the Web Audio schedule without replacing the decoder or speakers.
   await page.addInitScript(() => {
     const stop = OscillatorNode.prototype.stop, start = AudioBufferSourceNode.prototype.start;
+    window.doorClips = [];
     OscillatorNode.prototype.stop = function (when) {
       if (this.type === 'custom' && when > this.context.currentTime)
         window.lastCall = { end: when, clips: [] };
       return stop.apply(this, arguments);
     };
     AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
-      if (!this.loop && window.lastCall) window.lastCall.clips.push([when, offset, duration]);
+      if (!this.loop) {
+        if (when <= this.context.currentTime) window.doorClips.push([offset, duration]);
+        else window.lastCall?.clips.push([when, offset, duration]);
+      }
       return start.apply(this, arguments);
     };
   });
@@ -196,6 +200,19 @@ async function play(mobile) {
   const origin = page.locator('#training-origin'), visibility = page.locator('#hud-toggle');
   const scoreToast = page.locator('#score-toast'), timer = page.locator('#station-timer');
   const training = page.locator('.subrow [data-training]');
+  const checkToast = async selector => {
+    const toast = page.locator(selector);
+    await toast.waitFor();
+    const { centered, text } = await toast.evaluate(el => {
+      const { left, top, width } = el.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(document.querySelector('.flight')).marginTop);
+      const centered = Math.abs(left + width / 2 - innerWidth / 2) < 1 && Math.abs(top - inset) < 1 &&
+        getComputedStyle(el).pointerEvents === 'none';
+      return { centered, text: el.innerText };
+    });
+    assert.ok(centered, `${selector} should overlay the top center without blocking controls`);
+    return text;
+  };
   const timerStyle = () => page.evaluate(() => {
     const pill = document.getElementById('station-timer');
     const { fontSize, backgroundColor, color } = getComputedStyle(pill);
@@ -374,7 +391,9 @@ async function play(mobile) {
   await click('#view-button');
   await click('#view-button');
   assert.equal(await get('#view-name'), 'Cabin');
+  await checkToast('#toast');
   await page.waitForFunction(() => document.querySelector('#door').textContent.includes('Close'));
+  await checkAnnouncement(`This is the ${mobile ? 2 : 1} Line to ${far}`);
   assert.ok(await page.isHidden('#guide'));
   assert.equal(await get('#onboard'), '16');
   await screenshot('riders');
@@ -384,23 +403,20 @@ async function play(mobile) {
     await page.keyboard.press('d');
   }
   await page.waitForFunction(() => document.querySelector('#points').textContent === '110');
-  assert.equal(await get('#stage'), 'Next Station');
-  assert.equal(await get('#stop-count'), `2 / ${mobile ? 26 : 27}`);
+  const reward = await checkToast('#score-toast');
   if (mobile) {
-    assert.equal(await scoreToast.innerText(), '+10 Station Served');
-    assert.ok(await page.evaluate(() => {
-      const box = selector => document.querySelector(selector).getBoundingClientRect();
-      const toast = box('#score-toast');
-      return Math.abs(toast.left + toast.width / 2 - innerWidth / 2) < 1 && toast.top > box('.flight').bottom;
-    }));
+    assert.equal(reward, '+10 Station Served');
     assert.ok(await scoreToast.locator('.score').isHidden());
   } else {
-    assert.ok(await page.isHidden('#hud') && await scoreToast.isVisible());
-    assert.match(await scoreToast.innerText(), /110\s*\+10\s+Station Served/);
+    assert.ok(await page.isHidden('#hud'));
+    assert.match(reward, /110\s*\+10\s+Station Served/);
     await page.keyboard.press('4');
     assert.ok(await scoreToast.isVisible() && await page.isHidden('#toast'));
     await screenshot('score-gain');
   }
+  assert.deepEqual(await page.evaluate(() => window.doorClips), [cues['Doors opening'], cues['Doors closing']]);
+  assert.equal(await get('#stage'), 'Next Station');
+  assert.equal(await get('#stop-count'), `2 / ${mobile ? 26 : 27}`);
   const countdown = await timerStyle();
   assert.equal(countdown.visible, mobile, 'At departure the timer is visible only with controls shown');
   assert.equal(countdown.fontSize, preview.fontSize);
@@ -641,11 +657,9 @@ async function play(mobile) {
     await page.keyboard.up('Space');
     await page.keyboard.down('Backspace');
     await page.getByText('Intersection Ahead', { exact: true }).waitFor();
-    const pill = await page.locator('#target').boundingBox();
+    await checkToast('#target');
     assert.ok(Number(await approach.getAttribute('aria-valuenow')) >= 50);
     assert.ok(await trainAtTip());
-    const header = await page.locator('.flight').boundingBox();
-    assert.ok(Math.abs(pill.x + pill.width / 2 - viewport.width / 2) < 1 && pill.y > header.y + header.height);
     await page.waitForFunction(() => document.querySelector('#speed').textContent === '0');
     await page.keyboard.up('Backspace');
     await page.getByRole('progressbar', { name: 'Platform Ahead' }).waitFor();
@@ -671,8 +685,8 @@ async function play(mobile) {
     assert.equal(await nextLimit.getAttribute('data-tone'), 'danger');
     await page.waitForFunction(() => document.querySelector('#limit').textContent === '25');
     await checkAnnouncement('Now entering', 'Judkins Park', 'Doors to my left');
-    assert.equal(await nextLimit.getAttribute('data-tone'), 'safe');
-    assert.equal(await get('#next-limit'), '55');
+    assert.ok(await nextLimit.isHidden(), 'Do not preview the increase to 55 mph');
+    assert.ok(await page.isVisible('.speed-sign'));
     await click('#pause-btn');
     await click(pauseHome);
     await click(practice);

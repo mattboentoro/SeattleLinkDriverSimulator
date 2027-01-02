@@ -400,9 +400,9 @@ function airplane(c, x, y, size) {
 // The printed strip is always north-to-south, regardless of the run.
 // After Chinatown the green line continues right and the blue turns back
 // above it, so matching stop numbers on different branches stay distinct.
-export function linkServiceMap() {
-  return texture(2688, 752, (c, w, h) => {
-    const paper = '#fff8e8', text = '#172534';
+export function linkServiceMap({ overDoor = false } = {}) {
+  return texture(overDoor ? 2880 : 2688, 752, (c, w, h) => {
+    const paper = overDoor ? '#fffefa' : '#fff8e8', text = '#172534';
     const south = lines[1].stops, east = lines[2].stops;
     const split = south.findIndex(([name], i) => name !== east[i]?.[0]);
     const lower = 537, upper = 247, first = 104, step = 88, separation = 33;
@@ -412,6 +412,17 @@ export function linkServiceMap() {
     c.fillRect(0, 0, w, h);
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
+    if (overDoor) {
+      c.fillStyle = '#102644';
+      c.fillRect(0, 0, 166, h);
+      c.fillRect(w - 26, 0, 26, h);
+      c.font = platformFont(76, 700);
+      lineBadge(c, 1, 83, 101, 54, 3);
+      lineBadge(c, 2, 83, 237, 54, 3);
+      c.font = `bold 45px ${sans}`;
+      c.fillText('Link', 83, h - 55);
+      c.translate(166, 0);
+    }
 
     function route(n, points) {
       c.beginPath();
@@ -503,10 +514,12 @@ export function linkServiceMap() {
       c.textAlign = 'left';
       c.fillText(i===2 ? 'Airport' : `Sounder ${symbol} Line`,2370,y);
     }
-    c.font = `bold 49px ${sans}`;
-    c.fillText('Link',46,73);
-    c.font = `600 32px ${sans}`;
-    c.fillText('Service map',47,118);
+    if (!overDoor) {
+      c.font = `bold 49px ${sans}`;
+      c.fillText('Link',46,73);
+      c.font = `600 32px ${sans}`;
+      c.fillText('Service map',47,118);
+    }
   });
 }
 

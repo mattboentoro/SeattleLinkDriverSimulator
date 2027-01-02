@@ -291,7 +291,7 @@ function buildHalf(route, info, marks) {
   nose(body, route, marks);
   equipment(b);
   cabPartition(b);
-  passengerCabin(body, route, info);
+  passengerCabin(body, info);
   b.box(0, .36, 6.56, 2.68, .27, 12.09, 0x57616d);
   b.box(0, .51, 6.48, 2.68, .06, 12.22, 0x657584);
   b.box(0, .79, .83, 2.51, .94, .41, enamel);

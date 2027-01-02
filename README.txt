@@ -8,10 +8,14 @@ Drive Again keeps your difficulty. Practice Mode lets you pick a starting
 station instead.
 The website loads Link-Driver.html only when you start a run. This
 self-contained file includes its own 3D menu and requires WebGL 2.
-Listen for a descending two-note chime before each announcement. Both
-lines use the same onboard voice, included in the game for offline play.
-At the start you'll hear the station, line and destination. After departure
-you'll hear the next stop, and on approach you'll hear which doors to use.
+Listen for a descending two-note chime before each station announcement.
+Both lines use the same onboard voice, included in the game for offline play.
+At the start you'll hear the station, line and destination. The doors
+unlock and slide open in 2.6 seconds. Once open, the chime introduces the
+line and destination. Two higher descending bells warn of closing, with
+a short delay before the doors move. Closing takes 3.1 seconds in total.
+After departure you'll hear the next stop, and on approach you'll hear
+which doors to use.
 Pausing or muting cancels the current announcement.
 
 Tap Route Map beside Select Line in either setup dialog, or press M.
@@ -309,8 +313,9 @@ panel appears on the edge nearest the platform doors at the start of the
 "Now entering" announcement, even with sound off. Its arrow points toward
 the doors from either face of the display. Blue door lights turn green on
 the boarding side when the doors are open. A smaller amber display above
-the far cab door repeats the station name. Drag to look around the car,
-including the wheelchair-access decal on the right.
+the far cab door repeats the station name. Drag to look up above either
+doorway for the printed map of both Link lines, or look to the right
+for the wheelchair-access decal.
 
 Practice Mode
 Choose a starting station from the dropdown or use Select on the Route Map.
@@ -329,6 +334,8 @@ On desktop, press H in either mode to hide or show the controls and
 door camera. Hover at the top edge with a mouse or trackpad to reveal
 Hide Controls or Show Controls. Driving, camera and pause keys still
 work. Training also accepts H in browser device emulation.
+Score updates, approach alerts, warnings and camera tips stack at the
+top center. You can still use the controls beneath them.
 In passenger service, a 2.5-second notification shows how many points you
 gained or lost and why. With controls hidden, it also shows the star and
 your new score. Otherwise the total stays in the score tile. If you earn
@@ -346,10 +353,9 @@ overspeed warning is active.
 Both screens stay live even with the controls hidden.
 
 White signs beside the track show LIMIT above the speed in Highway Gothic.
-On the HUD, LIMIT shows the current speed limit. The ring around NEXT
-counts down the remaining distance. A lower limit starts orange and turns
-red at 25% remaining. A higher limit stays green. On a station approach,
-the green ring previews the departure limit. Keep to LIMIT until it changes.
+On the HUD, LIMIT shows the current speed limit. The NEXT ring appears
+only for a lower limit ahead. It counts down the remaining distance in
+orange and turns red at 25% remaining. Keep to LIMIT until it changes.
 In Main Game, speeding costs 5 points per interval.
 
 The bottom bar tracks your approach. A small Link train moves with the
@@ -588,12 +594,15 @@ folder, using the folder name as the PNG filename (e.g. young_asian_male.png).
 
 Onboard announcements
 The game synthesizes the two-note cue with Web Audio. The timing and
-phrasing are based on publicly released Link train sounds:
+phrasing are based on publicly released Link train sounds and the
+door cycle shown in Ironrail Chaser's video of car 223:
 https://kevin.wallace.seattle.wa.us/foi/link-sounds/
-The voice is original synthesized speech, not a recording from a train
-or video. The game plays phrases from src\announcements.mp3 using the
-offsets and durations in src\announcement-cues.json. Browser speech is
-a fallback if the device cannot decode the track.
+https://www.youtube.com/shorts/LIDBSGol0TY
+The voice, door chimes, sliding motors and latches are synthesized, not
+recordings from a train or video. The game plays clips from
+src\announcements.mp3 using the offsets and durations in
+src\announcement-cues.json. Browser speech and simple door tones are
+fallbacks if the device cannot decode the track.
 
 To regenerate both files, use a separate Python environment with numpy,
 onnxruntime, scipy and soundfile (0.13+ with MP3 support). Download

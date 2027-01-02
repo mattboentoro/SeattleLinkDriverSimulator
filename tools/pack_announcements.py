@@ -1,4 +1,4 @@
-"""Render one offline voice track. See README.txt for the optional Kokoro inputs."""
+"""Render the onboard voice and door sounds. See README.txt for the optional Kokoro inputs."""
 import json
 from pathlib import Path
 import sys
@@ -74,6 +74,51 @@ def speaker(audio):
     return x
 
 
+def door_sound(closing):
+    # Car 223: the lock releases before opening; the closing bell leads the slide.
+    lead, travel = (.7 if closing else .2), 2.4
+    end = lead + travel
+    t = np.arange(round((end + .16) * RATE)) / RATE
+    rng = np.random.default_rng(52 if closing else 51)
+
+    def noise(low, high):
+        band = butter(2, [low, high], fs=RATE, btype='bandpass', output='sos')
+        x = sosfilt(band, rng.standard_normal(len(t)))
+        return x / x.std()
+
+    def strike(at, decay, attack=.002):
+        age = np.maximum(t - at, 0)
+        return (1 - np.exp(-age / attack)) * np.exp(-age / decay)
+
+    # The roller sound and motor pitch follow the speed of the sliding leaves.
+    progress = np.clip((t - lead) / travel, 0, 1)
+    speed = 4 * progress * (1 - progress)
+    phase = 2 * np.pi * np.cumsum(106 + (132 if closing else 162) * speed) / RATE
+    rumble, rollers, hiss = noise(65, 340), noise(430, 1650), noise(2100, 6700)
+    motor = .007 * np.sin(phase) + .004 * np.sin(phase * 3.01)
+    x = speed * (motor + .037 * rumble + .012 * rollers + .005 * hiss)
+    x += (.11 * rollers + .039 * hiss) * strike(lead, .045)
+    if closing:
+        # Two sustained bells about a second apart. The first rings most
+        # strongly at the octave; the lower bell has a clearer fundamental.
+        for at, hz, fundamental, octave in [(.015, 656, .102, .166), (.995, 522, .19, .092)]:
+            phase = 2 * np.pi * hz * (t - at)
+            x += fundamental * np.sin(phase) * strike(at, .57, .023)
+            x += octave * np.sin(2 * phase) * strike(at, .45, .034)
+            x += .029 * np.sin(4 * phase) * strike(at, .24, .016)
+        x += (.23 * rumble + .08 * rollers) * strike(end - .036, .044)
+        x += (.12 * rumble + .17 * rollers + .09 * hiss) * strike(end + .012, .023)
+    else:
+        # A dull bolt release and a second, lighter catch. No opening beep.
+        x += (.26 * rumble + .105 * rollers + .078 * hiss) * strike(.015, .042)
+        x += (.14 * noise(335, 605) + .065 * hiss) * strike(.158, .04)
+        x += .048 * hiss * strike(lead, .12)
+        x += (.17 * rumble + .039 * rollers) * strike(end - .105, .035)
+    for delay, gain in [(408, .15), (912, .08)]:
+        x[delay:] += gain * x[:-delay]
+    return .85 * np.tanh(x) * np.clip((end + .15 - t) / .06, 0, 1)
+
+
 def pack(folder):
     vocab = json.loads((folder / 'tokenizer.json').read_text(encoding='utf-8'))['model']['vocab']
     options = ort.SessionOptions()
@@ -88,22 +133,29 @@ def pack(folder):
         'Doors to my left': 'dˈɔɹz tə mI lˈɛft.',
         'Doors to my right': 'dˈɔɹz tə mI ɹˈIt.',
     }
+    boarding = {}
     for line, number, south in [(1, 'wˈʌn', 'Federal Way Downtown'), (2, 'tˈu', 'Downtown Redmond')]:
         for end in (south, 'Lynnwood City Center'):
-            phrases[f'{line} Line to {end}'] = f'{number} lˈIn tə {STATIONS[end]}.'
+            service = f'{line} Line to {end}'
+            phrases[service] = f'{number} lˈIn tə {STATIONS[end]}.'
+            boarding[f'This is the {service}'] = f'ðɪs ɪz ðə {phrases[service]}'
     phrases.update({name: phones + '.' for name, phones in STATIONS.items()})
+    phrases.update(boarding)
 
-    clips, cues = [], {}
-    offset = 0
+    clips = {}
     for name, phones in phrases.items():
         tokens = [vocab[p] for p in phones]
         audio, = model.run(None, {'input_ids': np.array([[0, *tokens, 0]], dtype=np.int64),
                                   'style': voice[len(tokens)], 'speed': np.array([.96], np.float32)})
-        clip = speaker(audio[0])
-        clips.append(clip)
+        clips[name] = speaker(audio[0])
+    clips['Doors opening'] = door_sound(False)
+    clips['Doors closing'] = door_sound(True)
+
+    offset, cues = 0, {}
+    for name, clip in clips.items():
         cues[name] = [offset / RATE, len(clip) / RATE]
         offset += len(clip)
-    sf.write(SRC / 'announcements.mp3', np.concatenate(clips), RATE,
+    sf.write(SRC / 'announcements.mp3', np.concatenate(list(clips.values())), RATE,
              bitrate_mode='VARIABLE', compression_level=.45)
     (SRC / 'announcement-cues.json').write_text(json.dumps(cues, separators=(',', ':')) + '\n')
 

@@ -302,7 +302,7 @@ function start(training, origin, difficulty) {
   camera(0);
   draw();
   beginLoop();
-  sound.announce(drive.stop.name, `${route.line} Line to ${route.destination}`);
+  sound.announce([drive.stop.name, `${route.line} Line to ${route.destination}`]);
 }
 
 function clearInputs() {
@@ -378,7 +378,7 @@ function draw() {
     const percent = nextLimit.remaining * 100;
     text(el('next-limit'), nextLimit.mph);
     el('limit-progress').setAttribute('stroke-dasharray', `${percent} 100`);
-    preview.dataset.tone = nextLimit.mph > d.limit ? 'safe' : percent <= 25 ? 'danger' : 'caution';
+    preview.dataset.tone = percent <= 25 ? 'danger' : 'caution';
     preview.setAttribute('aria-valuenow', Math.ceil(percent));
     preview.setAttribute('aria-valuetext', `${nextLimit.mph} mph in ${feet(nextLimit.distance)}`);
   }
@@ -447,7 +447,6 @@ function cycleCamera() {
 function camera(mode) {
   recenter.hidden = true;
   view.setCamera(mode, terrainAt(route, drive.s).station?.side ?? drive.stop.side);
-  hud.classList.toggle('passenger', mode === 2);
   text(el('view-name'), CAMERAS[mode]);
   if (mode === 3) toast('Drag to orbit · pinch or scroll to zoom', true);
   else if (mode === 2) toast('Drag to look around the cabin', true);
