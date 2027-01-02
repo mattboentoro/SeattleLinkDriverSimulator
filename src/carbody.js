@@ -82,13 +82,32 @@ function taper(g) {
   return g;
 }
 
-export function windowTrim(inner, outer, depth) {
-  const outline = d => roundedOutline(windowWidth + d, windowHeight + d, .028 + d);
-  const section = outline(outer);
-  section.holes.push(new T.Path(outline(inner).getPoints(6).reverse()));
-  return taper(new T.ExtrudeGeometry(section, {
-    depth, bevelSize: .0015, bevelThickness: .002, bevelSegments: 2, curveSegments: 6
-  }).translate(0, 0, -depth));
+// Sweep the rubber lips and rolled fiberglass return around the original
+// aperture. Each section gives the offset, depth toward the driver and
+// baked contact light, so the recess stays shaded at oblique angles.
+export function windowTrim(profile, side = 0) {
+  const vertices = [], indices = [], colors = [];
+  for (const [d,depth,light] of profile) {
+    const path = side ? cabSideWindow(d) : roundedOutline(windowWidth+d,windowHeight+d,.028+d);
+    const points = path.getPoints(12).slice(0,-1);
+    if (side>0) points.reverse();
+    const start = vertices.length/3, count = points.length;
+    for (const [i,{x,y}] of points.entries()) {
+      if (side) vertices.push(side*(1.244-depth),y,x);
+      else vertices.push(x,y,depth);
+      colors.push(light,light,light);
+      if (!start) continue;
+      const a = start+i, b = start+(i+1)%count;
+      indices.push(a-count,b-count,a,b-count,b,a);
+    }
+  }
+  const trim = new T.BufferGeometry();
+  trim.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  trim.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  trim.setIndex(indices);
+  if (!side) return taper(trim);
+  trim.computeVertexNormals();
+  return trim;
 }
 
 export function windscreen() {

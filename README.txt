@@ -541,8 +541,10 @@ response with a cool-neutral grade. Roads, lots and platforms are damp
 from a morning shower: low spots hold shallow puddles that reflect the sky.
 Every trip starts with normal daylight, even from an intermediate station.
 Some runs get a brief, light shower on a random stretch of open track
-in the middle half of the journey. Rain beads on the cab glass and fades
-with the simulation clock. It does not change braking or scoring.
+in the middle half of the journey. In Driver view the wiper automatically
+clears rain from the windshield, finishes its sweep and parks on the right.
+Rain and the wiper pause with the simulation. Rain does not change braking
+or scoring.
 On desktop browsers, contact shading also adds one bounce of nearby color
 and a light film grain; touch devices skip both to stay smooth. If frames
 stay below 40 fps for more than a second and a half while driving, the game
@@ -554,10 +556,11 @@ Lake Washington reflects the surroundings; smaller water surfaces reflect
 the sky. Wind and ripples follow the simulation clock, including pause.
 
 The panoramic cab glass carries wiper arcs, rain, sun glare and faint
-reflections of the live instruments. The rounded leading edges of both
-side windows follow the sloping windshield pillars. The wraparound
-desk uses the noon sky for highlights and baked contact shading around
-the controls. The two instrument displays light their own bezels.
+reflections of the live instruments. The fixed side windows sit in
+recessed rubber seals above solid molded walls, with no cab side doors.
+Sunlight and sky fill enter through the windshield and both side windows.
+The window trim and console have baked contact shading, and the two
+instrument displays light their own bezels.
 
 The panorama and four detail channels in src\surface-detail.webp are
 from Poly Haven (CC0). The 2x2 atlas in src\ground-cover.webp combines

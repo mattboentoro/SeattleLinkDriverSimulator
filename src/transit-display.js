@@ -78,9 +78,11 @@ export function displayGlass(shader) {
     float band = uv.x - .23*uv.y + .28*eye.x - .55;
     vec2 thumb = (uv - vec2(.79,.23)) * aspect;
     float print = (.5 + .5*cos(320.*length(thumb))) * exp(-90.*dot(thumb,thumb));
-    vec3 reflection = sky * (.014 + .06 * fresnel + .057 * exp(-84.*band*band))
-      + vec3(.007 * print * daylight);
-    lcd *= 1. - .23 * fresnel;
+    vec3 reflection = sky * (.008 + .04 * fresnel + .029 * exp(-84.*band*band))
+      + vec3(.003 * print * daylight);
+    // Sharpen the small lettering on the angled instruments, not their reflections.
+    vec3 ink = texture2D(map,uv,-.48).rgb;
+    lcd = mix(lcd,ink*1.69 + .061*halo,smoothstep(1.,3.,footprint))*(1.-.18*fresnel);
     #else
     float d = uv.x - .24 * uv.y - .34 + .36 * eye.x;
     float glint = 1. - smoothstep(0., .009 + fwidth(d), abs(d));

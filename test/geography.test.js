@@ -2008,8 +2008,24 @@ test('Driver frames the track above the speedometer and looks through both raked
   }
   const up = driverCamera(View,0,-250);
   assert.ok(hit(up,0,.91)?.object.material.transparent===false && hit(up,0,.67)?.object===glass);
+  const down = driverCamera(View,0,350);
+  const rail = new Vector3(0,1.225,.817).project(down);
+  const bar = hit(down,rail.x,rail.y);
+  assert.ok(bar?.object.geometry.type==='TubeGeometry' && bar.point.y<1.3,'Grab bar belongs in the footwell');
   assert.equal(hit(camera,-.835,-.36)?.object.name,'Left mirror');
   assert.equal(hit(camera,.835,-.36)?.object.name,'Right mirror');
+  for (const k of [-1,1]) {
+    const screen = cab.getObjectByName(k<0 ? 'Left mirror' : 'Right mirror');
+    for (const eye of [down,up,driverCamera(View,k*350,0),driverCamera(View,k*350,-250)]) {
+      const p = screen.getWorldPosition(new Vector3()).project(eye);
+      assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1,'Pillar monitor out of frame');
+      assert.ok(hit(eye,p.x,p.y)?.object===screen,'Bezel covers the rear view');
+    }
+    const front = screen.localToWorld(new Vector3(.55,0,.1));
+    ray.set(front,screen.getWorldDirection(new Vector3()).negate());
+    const rim = ray.intersectObject(cab).find(h=>h.object.isMesh);
+    assert.ok(rim && rim.distance<.094,'Glass should sit behind the bezel');
+  }
   for (const k of [-1,1]) for (const dy of [0,-250]) {
     const side = driverCamera(View,k*350,dy);
     const at = (y,z) => {
@@ -2019,12 +2035,16 @@ test('Driver frames the track above the speedometer and looks through both raked
     };
     assert.ok(!at(1.93,.93) && !at(2.45,1.23),'Side window blocked by the car shell');
     assert.ok(at(2.38,.93),'The leading edge must rake back at the top');
-    if (!dy) assert.ok(at(1.45,1.56),'Missing sill');
+    if (!dy) {
+      assert.ok(at(1.45,1.56),'Missing sill');
+      const wall = at(1.34,1.52);
+      assert.ok(wall?.object.material.normalMap && !wall.object.material.transparent,'Missing molded side wall');
+    }
   }
   dispose(train.root);
 });
 
-test('the cab mirrors show independent rear views on the correct sides, even with the doors closed', async t => {
+test('each cab mirror looks back along its own side while boarding and driving', async t => {
   signCanvas(t);
   const { Train } = await import('../src/train.js');
   const { outdoorTime } = await import('../src/daylight.js');
@@ -2036,17 +2056,17 @@ test('the cab mirrors show independent rear views on the correct sides, even wit
   const train = new Train(scene,route,{link:logo,agency:logo,nose:logo});
   const drive = new Drive(route,0,{training:true});
   const targets = new Set(), ray = new Raycaster();
-  let target, rear;
+  let target, rear, feed;
   const renderer = {
     shadowMap:{autoUpdate:true}, getRenderTarget:()=>null, setRenderTarget:t=>{ target=t; },
     render(world,camera) {
       assert.ok(world===scene);
       rear=camera;
+      feed=target.texture;
       targets.add(target);
     }
   };
-  for (const moving of [false,true]) {
-    if (moving) drive.tick(2,true);
+  function checkMirrors() {
     outdoorTime.value=drive.time;
     train.showCab(drive);
     train.move(drive.s,drive.slide,drive.stop.side);
@@ -2056,7 +2076,7 @@ test('the cab mirrors show independent rear views on the correct sides, even wit
       const map = screen.material.map;
       rear = null;
       screen.onBeforeRender(renderer,scene);
-      assert.ok(rear && targets.has(map.renderTarget) && !screen.layers.test(rear.layers));
+      assert.ok(rear && feed===map && !screen.layers.test(rear.layers));
       assert.ok(!target && renderer.shadowMap.autoUpdate && scene.matrixWorldAutoUpdate && !scene.fog);
       map.updateMatrix();
       function sight(x) {
@@ -2071,10 +2091,53 @@ test('the cab mirrors show independent rear views on the correct sides, even wit
       assert.ok(!sight(.5+side*.25),'Train blocks the platform side of the mirror');
     }
   }
+  checkMirrors();
+  drive.toggleDoors();
+  drive.tick(2.6);
+  checkMirrors();
+  drive.toggleDoors();
+  drive.tick(3.1);
+  drive.tick(2,true);
+  checkMirrors();
   assert.equal(targets.size,2);
   for (const target of targets) target.addEventListener('dispose',()=>targets.delete(target));
   dispose(train.root);
   assert.equal(targets.size,0,'Release both camera buffers when replacing the train');
+});
+
+test('rain sweeps the upright wiper across the track, then parks it on the right', async t => {
+  signCanvas(t);
+  const { cabDetail } = await import('../src/cab-detail.js');
+  const { rainfall } = await import('../src/daylight.js');
+  const previous = rainfall.value;
+  t.after(()=>{ rainfall.value=previous; });
+  const drive = new Drive(makeRoute(1),0,{training:true});
+  const cab = new Group(), update = cabDetail(cab);
+  const blade = cab.getObjectByName('Wiper blade'), arms = cab.getObjectsByProperty('name','Wiper arm');
+  const {wipePhase} = cab.getObjectByName('Cab windscreen').material.uniforms;
+  const parked = blade.position.clone();
+  const pivots = arms.map(arm=>arm.position.clone());
+  drive.shower={at:drive.s,end:drive.s+200,startTime:null,duration:8};
+  function frame(seconds) {
+    drive.tick(seconds);
+    rainfall.value=drive.rain;
+    update(drive);
+    return blade.position.clone();
+  }
+  assert.ok(parked.x>.6 && frame(1).equals(parked));
+  const middle = frame(.45), phase = wipePhase.value;
+  assert.ok(Math.abs(middle.x)<.1 && middle.y>parked.y && phase>0);
+  assert.ok(frame(0).equals(middle) && wipePhase.value===phase,'Pause must freeze both the blade and cleared glass');
+  assert.ok(frame(.45).x<-.6 && blade.rotation.z===0,'Blade must stay upright on the far stroke');
+  assert.equal(arms.length,2);
+  for (const [i,arm] of arms.entries())
+    assert.ok(arm.position.equals(pivots[i]) && arm.rotation.z>1,'Both arms pivot at the sill');
+  assert.ok(frame(.9).distanceTo(parked)<.001);
+  assert.ok(frame(5.95).x<0,'Keep wiping when the train is stopped');
+  assert.ok(frame(.25).x<0 && !drive.rain,'Finish the stroke rather than snapping back');
+  assert.ok(frame(1.2).equals(parked));
+  assert.equal(wipePhase.value,0);
+  dispose(cab);
 });
 
 test('the throttle travels forward under power and back under braking without hiding the gauges', async t => {
